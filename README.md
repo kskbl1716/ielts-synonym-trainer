@@ -1,0 +1,100 @@
+# 雅思同义替换训练营
+
+IELTS Synonym Trainer is a browser-based study tool for vocabulary, synonym recognition, listening, spelling, and spaced review. Original application code is MIT-licensed. Vocabulary datasets and third-party components have separate terms; see [licensing and content sources](THIRD_PARTY_NOTICES.md).
+
+面向雅思学习者的浏览器学习工具。项目将词汇浏览、同义替换练习、听写、错题复习和学习统计放在同一套学习流程中，由 [kskbl1716](https://github.com/kskbl1716) 维护。
+
+- [在线学习：GitHub Pages](https://kskbl1716.github.io/ielts-synonym-trainer/)
+- [备用入口：Vercel](https://ielts-trainer-liard.vercel.app/)
+- [更新记录](CHANGELOG.md)
+- [报告问题或提出建议](https://github.com/kskbl1716/ielts-synonym-trainer/issues)
+
+## 适合怎样使用
+
+1. 在「词书」中选择学习范围，或在「词库」中按主题、难度和词根筛选。
+2. 用闪卡或背诵模式熟悉词义，再做选择、配对、听写或同义替换挑战。
+3. 从首页进入今日待复习词，用错题本重复练习薄弱项目。
+4. 查看学习统计和今日报告，并定期导出学习进度。
+
+## 已实现的功能
+
+下表依据仓库中的 v11.7 代码整理。词条和词书数量于 2026-10-21 从当前数据文件核对；功能列表不代表本次已完成浏览器端验收。
+
+| 功能 | 说明 |
+| --- | --- |
+| 词库与词书 | 6,533 个词条、13 本词书。支持听力/书写专区，以及主题、难度、词根和搜索筛选。词书之间可以包含同一词条。 |
+| 学习模式 | 闪卡、背诵，以及选择、配对、听力、听写、看词选义和听音选义练习。 |
+| 同义替换挑战 | 句内替换选择题，支持正向、反向和混合练习，以及连续答对计数。 |
+| 复习调度 | 根据答题记录安排 1、3、7、15、30 天的复习间隔；答错的词进入错题本和当日复习队列。 |
+| 学习反馈 | 五级掌握度、学习热力图、复习看板、错题主题分析和每日学习报告。 |
+| 词汇辅助 | 词根词缀、记忆提示、近义词辨析，以及单词和例句朗读。 |
+| 个性化 | 星标收藏、每日目标、深浅色主题、字号、手机布局、语音与语速设置、键盘快捷键。 |
+| 进度管理 | 浏览器本地保存、JSON 导入导出，以及基于 Supabase 的可选账号同步。 |
+
+发音取决于设备与浏览器提供的语音。每日提醒需要通知权限和打开的页面；关闭页面后不会由本站继续发送提醒。记忆曲线和复习间隔用于辅助安排学习，不构成成绩或记忆效果保证。
+
+## 本地预览
+
+已提交的静态文件可以直接用于预览，无需先执行构建。需要 Git 和 Python 3。
+
+```sh
+git clone https://github.com/kskbl1716/ielts-synonym-trainer.git
+cd ielts-synonym-trainer
+python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
+```
+
+打开 <http://localhost:8000/>。按 `Ctrl+C` 停止服务器。
+
+此命令只提供 `outputs/` 中的站点文件。页面仍包含现有云服务配置；本地预览不会自动创建独立后端。开发时使用独立的浏览器测试配置，不登录日常学习账号。需要验证云同步时，应先配置自己的测试后端。
+
+## 项目结构
+
+| 路径 | 职责 |
+| --- | --- |
+| `index.html`、`words.js`、`supabase.js` | 仓库根目录的站点发布副本。 |
+| `outputs/index.html` | 页面骨架、内联核心逻辑和功能注入结果；当前也作为构建输入。 |
+| `outputs/words.js` | 生成的词库数据。 |
+| `outputs/supabase.js` | 第三方 Supabase 浏览器 SDK 副本。 |
+| `work/features.js`、`work/features.css`、`work/modal.html` | 扩展功能、样式和弹窗。 |
+| `work/cloud.js` | 账号与云端同步逻辑。 |
+| `work/books.js`、词表与词根数据文件 | 词书元数据及构建期内容。 |
+| `work/build.js` | 合并词库并将扩展代码注入 `outputs/index.html`。 |
+| `work/app.js` | 旧版页面脚本快照。构建从中提取原始 173 个词条，不直接注入其整套页面逻辑。 |
+| `work/qa-all.js`、`work/e2e-*.js` | 现有静态、构建和浏览器检查脚本。 |
+| `.github/workflows/pages.yml` | 使用站点文件白名单部署 GitHub Pages。 |
+
+## 构建与验证现状
+
+当前构建没有独立的完整 HTML 模板，不能先删除 `outputs/` 再构建。修改词库时应修改源数据，再生成产物。
+
+现有构建入口为 `node work/build.js`，但当前公开快照缺少它引用的 `work/supabase.js`。构建源码将 SDK 版本标为 `2.112.3`；完整重建前还需要核对上游来源、版本和许可声明。不要将当前快照描述成“克隆后即可完整重建”。
+
+现有检查入口为 `node work/qa-all.js`，目前有以下限制：
+
+- 它会执行构建，因此受上述缺失文件影响；构建失败可能留下部分生成文件。请在独立工作副本中运行。
+- 浏览器测试需要本地 HTTP 服务和监听 `9223` 的 Chrome/Edge 调试实例。部分脚本还需要 Node.js 的 `fetch` 和 `WebSocket` 全局对象。
+- 测试清单引用的 `work/e2e-fix-resagain.js` 和 `work/e2e-fix-phint.js` 未包含在当前快照中。
+- 未检测到浏览器调试环境时，脚本会跳过浏览器测试并返回失败状态，不能视为全量测试通过。
+- 部分浏览器测试会清空测试站点的 `localStorage`。必须使用专用测试配置，避免操作真实学习进度。
+
+`work/release.js` 会提交并推送更改，包含历史发布环境约定。它不是本地预览命令。当前 Pages 工作流会在 `main` 收到推送后触发部署。
+
+## 学习数据与云同步
+
+未登录时，学习进度保存在当前浏览器中。清理站点数据、更换浏览器或更换访问地址后，不应假定原有进度仍可用。建议先通过「数据管理」导出 JSON 备份。
+
+登录后，代码支持向 Supabase 同步进度。同步是否可用取决于后端状态、认证与访问规则；本次文档整理没有验证线上同步。自行部署时需要配置自己的后端和访问策略。
+
+## 参与维护
+
+欢迎通过 Issue 描述问题、使用场景和改进建议。报告缺陷时请提供页面入口、操作步骤、预期结果、实际结果及浏览器版本；不要上传登录凭据或含个人信息的学习备份。
+
+提交功能修改时，请附上对应的验证结果。涉及答题记录、导入导出或进度合并的修改，需要检查旧进度兼容性和重复导入。涉及学习内容时，请同时提供来源与授权信息。
+
+## 许可
+
+本项目维护者拥有权利的原创程序代码及其技术说明采用 [MIT License](LICENSE)。它允许使用、修改和商业使用，并要求保留版权与许可声明。
+
+**词库、词书、释义、例句、词根说明等学习内容不纳入本次 MIT 授权。** 这也包括嵌入 JavaScript 或 HTML 的学习内容。第三方软件依赖保留其原有许可。
+
+来源登记、适用范围和待核实事项见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。目前不能将包含所有词表和依赖的整个仓库描述成“全部 MIT”或“所有素材均可商用”。
