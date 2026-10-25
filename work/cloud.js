@@ -14,6 +14,14 @@
   var sessionUser = null;
   var pushTimer = null;
   var loadingCloud = false;
+  var generation = 0;
+  var syncFlight = null;
+  var dirty = false;
+  var saveRevision = 0;
+  var retryTimer = null;
+  var retryCount = 0;
+  var MAX_RETRIES = 4;
+  var authSerial = 0;
   var lastPushErrAt = 0;
   var offlineShown = false;
   var cloudUp = null; /* 2026-09-30: null=未探测 / true=可达 / false=连不上（后端被暂停等） */
@@ -110,7 +118,7 @@
     /* v11.6: 上次同步时间（localStorage 记录） */
     function lastSyncText(){
       try{
-        var v = localStorage.getItem('ielts-lastsync');
+        var v = localStorage.getItem(syncStampKey());
         if(!v) return '';
         var d = new Date(v), s = Math.round((Date.now() - d) / 1000);
         if(s < 60) return '刚刚';
@@ -119,15 +127,15 @@
         return '昨天';
       }catch(e){ return ''; }
     }
-    var syncInfo = '<div class="cc-row"><span>🔄 上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b></span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
+    var syncInfo = '<div class="cc-row"><span>🔄 ' + (loadingCloud ? '正在同步' : dirty ? '有本机修改待同步' : '上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b>') + '</span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
     if(sessionUser){
-      card.innerHTML = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">学习进度与设置会自动云端同步，换设备 / 清缓存不丢失。</div>' + syncInfo;
+      card.innerHTML = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">只同步当前账号的进度。未登录时的本机数据单独保留；退出后可查看和导出。清缓存前请确认同步成功或导出备份。</div>' + syncInfo;
     } else {
       card.innerHTML = '<div class="cc-row"><span>☁️ 未登录（数据仅存本机）</span><button class="btn btn-primary btn-sm" id="cc-login" type="button">登录 / 注册</button></div><div class="cc-sub">登录后进度自动云端备份，换设备不丢失。</div>';
     }
     var l = document.getElementById('cc-login'); if(l) l.addEventListener('click', openLoginModal);
     var o = document.getElementById('cc-logout'); if(o) o.addEventListener('click', doLogout);
-    var sy = document.getElementById('cc-sync'); if(sy) sy.addEventListener('click', function(){ loadFromCloud(); });
+    var sy = document.getElementById('cc-sync'); if(sy) sy.addEventListener('click', function(){ retryCount = 0; loadFromCloud(); });
     /* 2026-09-30：后端不可达时把「云端备份」的承诺说清楚，别让用户以为已经备份了 */
     if(cloudUp === false){
       card.innerHTML += '<div class="cc-sub">⚠️ 云端当前不可达（后端可能被暂停或维护中）。<b>本地数据不受影响</b>，建议先用「数据管理 → 导出备份」留一份。</div>';
@@ -188,7 +196,7 @@
           lmMsg(r.error.message === 'Invalid login credentials' ? '邮箱或密码错误' : (r.error.message || '登录失败，请重试'), false);
         } else {
           closeLoginModal();
-          toast('✅ 登录成功，进度已同步');
+          toast('✅ 登录成功，正在读取当前账号进度');
         }
       } else {
         var r2 = await c.auth.signUp({ email: email, password: pass });
@@ -226,164 +234,178 @@
     /* SIGNED_OUT 事件里会更新 UI */
   }
 
-  /* ---------- 云端同步 ---------- */
-  var origSaveState = (typeof saveState === 'function') ? saveState : function(){};
-  saveState = function(){ origSaveState(); schedulePush(); };
-
-  function schedulePush(){
-    if(!sessionUser || loadingCloud) return;
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(pushNow, 900);
+  /* ---------- 按账号隔离的版本合并与条件同步 ---------- */
+  function syncStampKey(){ return 'ielts-lastsync:user:' + (sessionUser ? sessionUser.id : 'guest'); }
+  function active(token){ return !!sessionUser && token.generation === generation && token.userId === sessionUser.id; }
+  function syncToken(){ return { userId: sessionUser.id, generation: generation }; }
+  function refreshProgressUI(){
+    if(typeof renderHeaderStats === 'function') renderHeaderStats();
+    if(typeof renderStats === 'function') renderStats();
+    if(typeof renderSettings === 'function') renderSettings();
+    if(typeof applyAppearance === 'function') applyAppearance();
+    if(typeof applyPracticePrefs === 'function') applyPracticePrefs();
+    if(typeof renderLearnList === 'function') renderLearnList();
+    if(typeof renderHome === 'function') renderHome();
+    if(typeof renderBooks === 'function') renderBooks();
   }
-  async function pushNow(){
-    var c = getClient();
-    if(!c || !sessionUser || loadingCloud) return;
-    try{
-      var payload = {
-        user_id: sessionUser.id,
-        data: JSON.parse(JSON.stringify(state)),
-        updated_at: new Date().toISOString()
-      };
-      var r = await c.from(TABLE).upsert(payload, { onConflict: 'user_id' });
-      if(r && r.error) throw r.error;
-      try{ localStorage.setItem('ielts-lastsync', new Date().toISOString()); }catch(e){}
-      renderCloudCard();
-    }catch(e){
-      console.error('[cloud] push error', e);
-      var now = Date.now();
-      if(now - lastPushErrAt > 15000){ lastPushErrAt = now; toast('☁️ 云端同步失败（' + (cloudUp === false ? '云端不可达，可能维护中' : '网络问题') + '），数据仍安全保存在本机'); }
-    }
-  }
-  /* v11: 复习调度/错题本合并——按条目 last 日期较新者胜（缺省取有的一方） */
-  function mergeByLast(a, b){
-    var out = {};
-    var keys = new Set(Object.keys(a || {}).concat(Object.keys(b || {})));
-    keys.forEach(function(k){
-      var av = a && a[k], bv = b && b[k];
-      if(!av){ out[k] = bv; return; }
-      if(!bv){ out[k] = av; return; }
-      out[k] = (String(bv.last || '') > String(av.last || '')) ? bv : av;
-    });
-    return out;
-  }
-  /* v11.1: 每日活动计数合并——按天取较大计数 */
-  function mergeActivity(a, b){
-    var out = {};
-    var keys = new Set(Object.keys(a || {}).concat(Object.keys(b || {})));
-    keys.forEach(function(k){ out[k] = Math.max((a && a[k]) || 0, (b && b[k]) || 0); });
-    return out;
-  }
-  /* v11.6: dayStats 按日合并（今日正确率 {n,c,w}）——n 较大者胜并保留其 c/w */
-  function mergeDayStats(a, b){
-    var out = {};
-    var keys = new Set(Object.keys(a || {}).concat(Object.keys(b || {})));
-    keys.forEach(function(k){
-      var av = (a && a[k]) || {n:0,c:0,w:0}, bv = (b && b[k]) || {n:0,c:0,w:0};
-      out[k] = (bv.n > av.n) ? bv : av;
-    });
-    return out;
-  }
-  /* v11.7fix: 背诵进度合并——每本书按 last 日期较新者胜（幂等，避免丢弃本机背诵累计） */
-  function mergeRecite(a, b){
-    var out = { books: {} };
-    var ba = (a && a.books) || {}, bb = (b && b.books) || {};
-    Object.keys(ba).concat(Object.keys(bb)).forEach(function(id){
-      var av = ba[id], bv = bb[id];
-      if(!av){ out.books[id] = bv; return; }
-      if(!bv){ out.books[id] = av; return; }
-      out.books[id] = (String(bv.last || '') > String(av.last || '')) ? bv : av;
-    });
-    return out;
-  }
-  function mergeState(cloud, local){
-    var base = JSON.parse(JSON.stringify(cloud && typeof cloud === 'object' ? cloud : {}));
-    var out = Object.assign(defaultState(), base);
-    var st = {};
-    Object.keys(base.stats || {}).forEach(function(w){ st[w] = base.stats[w]; });
-    Object.keys(local.stats || {}).forEach(function(w){
-      var l = local.stats[w], b = st[w];
-      if(!b){ st[w] = l; return; }
-      /* v11.7fix: correct/wrong 分别取 max（不丢错题、保持幂等），seen=correct+wrong 保底不小于原值 */
-      var correct = Math.max((l && l.correct) || 0, (b && b.correct) || 0);
-      var wrong = Math.max((l && l.wrong) || 0, (b && b.wrong) || 0);
-      var seen = Math.max(correct + wrong, (l && l.seen) || 0, (b && b.seen) || 0);
-      st[w] = { seen: seen, correct: correct, wrong: wrong };
-    });
-    out.stats = st;
-    out.wordbook = Array.from(new Set((base.wordbook || []).concat(local.wordbook || [])));
-    out.starred = Array.from(new Set((base.starred || []).concat(local.starred || [])));
-    out.checkins = Array.from(new Set((base.checkins || []).concat(local.checkins || []))).sort();
-    var lLast = local.lastDate || '', bLast = base.lastDate || '';
-    if(lLast > bLast){
-      /* v11.7fix: 本机日期更新时连续天数取 max，避免小值覆盖云端大 streak */
-      out.streak = Math.max(local.streak || 0, base.streak || 0);
-      out.lastDate = local.lastDate;
-      out.daily = Object.assign({ date: '', count: 0 }, local.daily || {});
-    } else if(lLast === bLast && lLast){
-      out.streak = Math.max(local.streak || 0, base.streak || 0);
-      var lc = (local.daily && local.daily.date === lLast) ? (local.daily.count || 0) : 0;
-      var bc = (base.daily && base.daily.date === lLast) ? (base.daily.count || 0) : 0;
-      if(lc > bc) out.daily = Object.assign({ date: '', count: 0 }, local.daily || {});
-    }
-    if(local.goal != null && local.goal !== DEFAULT_GOAL) out.goal = local.goal;
-    if(local.settings && typeof local.settings === 'object'){
-      var d = defaultSettings(), ls = local.settings, bs = (base.settings && typeof base.settings === 'object') ? base.settings : {};
-      var merged = Object.assign({}, d, bs);
-      Object.keys(d).forEach(function(k){ if(ls[k] !== undefined && ls[k] !== d[k]) merged[k] = ls[k]; });
-      out.settings = merged;
-    }
-    out.review = mergeByLast(base.review, local.review);
-    out.notebook = mergeByLast(base.notebook, local.notebook);
-    out.activity = mergeActivity(base.activity, local.activity);
-    out.dayStats = mergeDayStats(base.dayStats, local.dayStats);
-    out.recite = mergeRecite(base.recite, local.recite);
-    return out;
-  }
-  async function loadFromCloud(){
-    var c = getClient();
-    if(!c || !sessionUser || loadingCloud) return;
-    loadingCloud = true;
-    try{
-      var r = await c.from(TABLE).select('data, updated_at').eq('user_id', sessionUser.id).maybeSingle();
-      if(r && r.error) throw r.error;
-      if(r && r.data && r.data.data){
-        var raw = r.data.data;
-        var cloudState = (typeof raw === 'string') ? JSON.parse(raw) : raw;
-        state = mergeState(cloudState, state);
-        origSaveState();
-        if(typeof renderHeaderStats === 'function') renderHeaderStats();
-        if(typeof renderStats === 'function') renderStats();
-        if(typeof renderSettings === 'function') renderSettings();
-        if(typeof applyAppearance === 'function') applyAppearance();
-        if(typeof applyPracticePrefs === 'function') applyPracticePrefs();
-        toast('☁️ 已同步云端进度');
-        try{ localStorage.setItem('ielts-lastsync', new Date().toISOString()); }catch(e){}
-        renderCloudCard();
-      } else {
-        pushNow();
-      }
-    }catch(e){
-      console.error('[cloud] load error', e);
-      toast('☁️ 云端数据读取失败，请检查网络');
-    }
-    loadingCloud = false;
+  var origSaveState = (typeof saveState === 'function') ? saveState : function(){ return false; };
+  saveState = function(){
+    var saved = origSaveState();
+    if(saved === false) return false;
+    saveRevision++;
+    dirty = true;
+    retryCount = 0;
     schedulePush();
+    return true;
+  };
+  window.__ieltsProgressImported = function(){
+    saveRevision++;
+    dirty = true;
+    retryCount = 0;
+    schedulePush();
+  };
+  function schedulePush(){
+    if(!sessionUser) return;
+    clearTimeout(pushTimer);
+    var token = syncToken();
+    pushTimer = setTimeout(function(){ if(active(token)) pushNow(); }, 900);
   }
+  function mergeState(cloud, local){ return ProgressState.merge(cloud, local); }
+  function retrySync(token){
+    if(!active(token) || retryCount >= MAX_RETRIES) return;
+    clearTimeout(retryTimer);
+    var delay = Math.min(1000 * Math.pow(2, retryCount++), 8000);
+    retryTimer = setTimeout(function(){ if(!active(token)) return; retryTimer = null; pushNow(); }, delay);
+  }
+  function syncError(error, token){
+    if(!active(token)) return;
+    dirty = true;
+    console.error('[cloud] sync failed', error && (error.code || error.name) || 'sync_error');
+    var now = Date.now();
+    if(now - lastPushErrAt > 15000){
+      lastPushErrAt = now;
+      toast('☁️ 尚未同步成功，本机数据已保留。联网后会重试，也可点「立即同步」或导出备份。');
+    }
+    retrySync(token);
+  }
+  async function runSync(token){
+    var c = getClient();
+    // A limited CAS loop prevents two devices from overwriting an unseen revision.
+    // No unconditional upsert fallback: permission/schema errors must retain local data.
+    for(var conflict = 0; conflict < 4; conflict++){
+      if(!active(token)) return;
+      var read = await c.from(TABLE).select('data, updated_at').eq('user_id', token.userId).maybeSingle();
+      if(!active(token)) return;
+      if(read && read.error) throw read.error;
+      var row = read && read.data;
+      var remote = row && row.data;
+      if(typeof remote === 'string') remote = JSON.parse(remote);
+      // A malformed remote record is an error, never an empty account to overwrite.
+      if(row) ProgressState.validate(remote);
+      var merged = remote ? mergeState(remote, state) : ProgressState.migrate(state);
+      if(!acceptProgressState(merged)) throw new Error('local_persistence_failed');
+      if(!active(token)) return;
+      refreshProgressUI();
+      var revision = saveRevision;
+      var snapshot = JSON.parse(JSON.stringify(state));
+      var needsWrite = dirty || !row || JSON.stringify(ProgressState.migrate(remote)) !== JSON.stringify(snapshot);
+      if(!needsWrite){
+        dirty = false;
+        retryCount = 0;
+        localStorage.setItem(syncStampKey(), new Date().toISOString());
+        return;
+      }
+      var previous = row && row.updated_at ? new Date(row.updated_at).getTime() : 0;
+      if(!Number.isFinite(previous)) throw new Error('invalid_cloud_revision');
+      // Always advance the token; PostgreSQL can return a +00:00 offset and microseconds.
+      var stamp = new Date(Math.max(Date.now(), previous + 1)).toISOString();
+      var payload = { data: snapshot, updated_at: stamp };
+      var write;
+      if(row){
+        if(!row.updated_at) throw new Error('missing_cloud_revision');
+        write = await c.from(TABLE).update(payload).eq('user_id', token.userId).eq('updated_at', row.updated_at).select('updated_at');
+      } else {
+        payload.user_id = token.userId;
+        write = await c.from(TABLE).insert(payload).select('updated_at');
+      }
+      if(!active(token)) return;
+      if(write && write.error){
+        if(write.error.code === '23505' || write.error.status === 409) continue;
+        throw write.error;
+      }
+      var changed = write && write.data;
+      if(!changed || (Array.isArray(changed) && !changed.length)) continue;
+      if(revision !== saveRevision){ dirty = true; continue; }
+      dirty = false;
+      retryCount = 0;
+      localStorage.setItem(syncStampKey(), new Date().toISOString());
+      return;
+    }
+    throw new Error('cloud_revision_conflict');
+  }
+  function synchronize(){
+    var c = getClient();
+    if(!c || !sessionUser) return Promise.resolve(false);
+    if(syncFlight) return syncFlight.promise;
+    clearTimeout(pushTimer);
+    clearTimeout(retryTimer);
+    var token = syncToken();
+    var flight = { token: token, promise: null };
+    syncFlight = flight;
+    loadingCloud = true;
+    renderCloudCard();
+    flight.promise = runSync(token).then(function(){
+      if(!active(token)) return false;
+      toast('☁️ 当前账号进度已同步');
+      return true;
+    }).catch(function(error){ syncError(error, token); return false; }).finally(function(){
+      if(syncFlight !== flight) return;
+      syncFlight = null;
+      loadingCloud = false;
+      renderCloudCard();
+      // A save after the last acknowledged snapshot must not be lost.
+      if(dirty && !retryTimer && retryCount < MAX_RETRIES && active(token)) schedulePush();
+    });
+    return flight.promise;
+  }
+  function pushNow(){ return synchronize(); }
+  function loadFromCloud(){ return synchronize(); }
   function onAuth(event, session){
-    sessionUser = session ? session.user : null;
+    authSerial++;
+    var nextUser = session ? session.user : null;
+    var previousId = sessionUser && sessionUser.id;
+    var nextId = nextUser && nextUser.id;
+    if(previousId !== nextId){
+      // Persistence keys, queued callbacks and UI learning sessions share this boundary.
+      generation++;
+      clearTimeout(pushTimer); pushTimer = null;
+      clearTimeout(retryTimer); retryTimer = null;
+      syncFlight = null; loadingCloud = false; retryCount = 0;
+      if(typeof cancelLearningSession === 'function') cancelLearningSession();
+      if(!switchProgressNamespace(nextId || null)){
+        sessionUser = null;
+        window.__CURRENT_USER_EMAIL__ = '';
+        toast('无法读取当前账号的本机数据，请导出备份后重试；没有上传其他账号数据。');
+        renderAuthUI(); renderCloudCard();
+        return;
+      }
+      dirty = !!nextId;
+      saveRevision++;
+    }
+    sessionUser = nextUser;
     window.__CURRENT_USER_EMAIL__ = sessionUser ? (sessionUser.email || '') : '';
     if(sessionUser){
-      setTimeout(loadFromCloud, 250);
+      var token = syncToken();
+      setTimeout(function(){ if(active(token)) loadFromCloud(); }, 250);
       var si = document.getElementById('learn-search');
       var em = sessionUser.email || '';
       if(si && si.value && em && si.value.trim().toLowerCase() === em.toLowerCase()){
         si.value = '';
         if(typeof learnQuery !== 'undefined') learnQuery = '';
-        if(typeof renderLearnList === 'function') renderLearnList();
       }
     }
-    renderAuthUI();
-    renderCloudCard();
+    refreshProgressUI();
+    renderAuthUI(); renderCloudCard();
   }
   function initAuth(){
     var c = getClient();
@@ -396,8 +418,9 @@
           onAuth(event, null);
         }
       });
+      var serial = authSerial;
       c.auth.getSession().then(function(res){
-        if(res && res.data && res.data.session) onAuth('INITIAL_SESSION', res.data.session);
+        if(serial === authSerial && res && res.data && res.data.session) onAuth('INITIAL_SESSION', res.data.session);
       }).catch(function(e){ console.error('[cloud] getSession', e); });
     }catch(e){ console.error('[cloud] initAuth', e); }
   }
@@ -424,6 +447,12 @@
     var now = Date.now();
     if(now - lastAutoSyncAt < 30000) return;
     lastAutoSyncAt = now;
+    loadFromCloud();
+  });
+  window.addEventListener('online', function(){
+    if(!sessionUser) return;
+    retryCount = 0;
+    clearTimeout(retryTimer); retryTimer = null;
     loadFromCloud();
   });
 

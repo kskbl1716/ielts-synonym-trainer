@@ -284,6 +284,14 @@ html = html.replace(UTIL_ANCHOR, booksConst);
 const dictConst = '\n\nconst DICT = {\n' + Object.keys(DICT).map(k => '  ' + jsStr(k) + ':[' + DICT[k].map(jsStr).join(',') + ']').join(',\n') + '\n};\n\n' + UTIL_ANCHOR;
 html = html.replace(UTIL_ANCHOR, dictConst);
 
+/* State helpers must execute before the first loadState, not in late features. */
+const persistenceStart = html.indexOf('/* ================= 数据持久化 ================= */');
+const persistenceEnd = html.indexOf('function wordStat(', persistenceStart);
+if (persistenceStart < 0 || persistenceEnd < 0) throw new Error('Persistence anchors missing');
+const progressJS = ['work/progress-state.js','work/progress-runtime.js'].map(p=>minify(fs.readFileSync(p,'utf8'))).join('\n');
+if (progressJS.includes('</script')) throw new Error('progress helper contains script close tag');
+html = html.slice(0,persistenceStart) + '/* ================= 数据持久化 ================= */\n' + progressJS + '\n' + html.slice(persistenceEnd);
+
 /* ---------- 4. 注入 CSS（SEO：<style> 整体移到 body 末尾，head 只留 ~1KB 引导样式） ---------- */
 const styleBlocks = [];
 {

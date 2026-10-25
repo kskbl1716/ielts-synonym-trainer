@@ -18,7 +18,7 @@ IELTS Synonym Trainer is a browser-based study tool for vocabulary, synonym reco
 
 ## 已实现的功能
 
-下表依据 v11.9 整理。词条和词书数量于 2026-10-25 核对，验证范围见更新记录。
+下表依据 v11.9.1 整理。词条和词书数量于 2026-10-25 核对，验证范围见更新记录。
 
 | 功能 | 说明 |
 | --- | --- |
@@ -59,6 +59,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 | `work/cloud.js` | 账号与云端同步逻辑。 |
 | `work/books.js`、词表与词根数据文件 | 词书元数据及构建期内容。 |
 | `work/build.js` | 合并词库并将扩展代码注入 `outputs/index.html`。 |
+| `work/progress-state.js`、`work/progress-runtime.js` | 校验与合并学习状态；提供独立页面保存日志、账号空间和备份恢复。 |
 | `work/app.js` | 旧版页面脚本快照。构建从中提取原始 173 个词条，不直接注入其整套页面逻辑。 |
 | `work/qa-all.js`、`work/e2e-*.js` | 现有静态、构建和浏览器检查脚本。 |
 | `.github/workflows/pages.yml` | 使用站点文件白名单部署 GitHub Pages。 |
@@ -67,7 +68,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 
 新增词书保留原书 50 个 Word List 和 3,540 个词的顺序。复用原词库 2,204 个词条，追加 1,336 个词条。词书、词库、闪卡和练习可选单元；从词书进入练习时默认使用看词选义。
 
-新增词条均有中文、英文释义、词性、音标和例句。其中 123 条英文释义和 175 条例句由本站编写，经过模型复核，未经过独立人工编辑验收。新增近义关系只启用 `work/new-oriental-reviewed.json` 登记的 24 组；其余 1,312 个新增词条可用于背诵、正向闪卡、听写和词义练习，不进入同义替换、同义选择、听力替换、同义配对和反向闪卡。
+新增词条均有中文、英文释义、词性、音标和例句。其中 123 条英文释义和 175 条例句由本站编写，经过模型复核，未经过独立人工编辑验收。新增近义关系只启用 `work/new-oriental-reviewed.json` 登记的 24 组；其余 1,312 个新增词条可用于背诵、正向闪卡、听写和词义练习，不进入同义替换、同义选择、听力替换和同义配对。普通反向闪卡不选入这些词；到期或错题复习遇到这些词时自动使用正向卡片。
 
 `work/new-oriental-ielts.json` 是构建数据，包含单元、追加词条、来源哈希与加工记录。`work/import-new-oriental.js` 是一次性转换入口，原始资料不随本仓库保存。正常构建不需要重新下载资源。内容来源和许可范围见 [来源登记](THIRD_PARTY_NOTICES.md)。
 
@@ -81,6 +82,20 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 
 运行 `node work/qa-content.js` 可检查全部词条的出题约束，无需浏览器或外部包。这项检查不证明所有同义关系在语义上正确。`work/e2e-content-fix.js` 使用 Playwright 与 Chrome，在临时浏览器上下文中拦截外部网络，验证本次修复的浏览器交互；依赖需由本地测试环境提供。
 
+v11.9.1 的修复回归可单独运行：
+
+```sh
+node work/qa-progress-state.js
+node work/qa-answer-transaction.js
+node work/qa-cloud.js
+node work/e2e-progress-reliability.js
+node work/e2e-learning-reliability.js
+node work/e2e-match-reliability.js
+node work/qa-cloud-browser.cjs
+```
+
+前三项使用 Node.js；其余项目需要 Playwright 和 Chrome。浏览器检查拦截外部网络，使用临时浏览器与合成进度，不应改成真实账号或日常浏览器配置。云端检查模拟 SDK/服务端响应，验证真实前端运行时；未验证生产数据库权限与持久化。
+
 现有检查入口为 `node work/qa-all.js`，目前有以下限制：
 
 - 它会执行构建；构建失败可能留下部分生成文件。请在独立工作副本中运行。
@@ -93,9 +108,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 
 ## 学习数据与云同步
 
-未登录时，学习进度保存在当前浏览器中。清理站点数据、更换浏览器或更换访问地址后，不应假定原有进度仍可用。建议先通过「数据管理」导出 JSON 备份。
+未登录时，学习进度保存在当前浏览器中。清理站点数据、更换浏览器或更换访问地址后，不应假定原有进度仍可用。建议先通过「数据管理」导出 JSON 备份。新版使用每页面独立保存日志防止标签页覆盖；日志和合并信息会占用额外存储。空间不足时会提示并暂留本页未保存进度，请导出或恢复存储后重试，勿刷新或关闭页面。长期日志压缩仍待后续优化。
 
-登录后，代码支持向 Supabase 同步进度。同步是否可用取决于后端状态、认证与访问规则；本次文档整理没有验证线上同步。自行部署时需要配置自己的后端和访问策略。
+登录后，代码支持向 Supabase 同步进度。本地缓存按账号隔离；访客数据不会自动混入新账号，可通过导出、登录目标账号后导入来迁移。请先备份并确认目标账号。同步是否可用取决于后端状态、认证与访问规则；v11.9.1 使用隔离模拟验证账号切换、合并、冲突和断网恢复，没有使用真实账号验证后端持久化或访问规则。更新后请刷新其他已打开的旧版标签页，避免旧客户端继续使用旧合并协议。自行部署时需要配置自己的后端和访问策略。
 
 ## 参与维护
 
