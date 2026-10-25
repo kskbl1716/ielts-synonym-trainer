@@ -13,6 +13,7 @@
    注意：freq-en.txt 是公共数据，不纳入推送清单/仓库。 */
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { LV_OVERRIDES } = require('./lv-overrides.js');
 
 const FREQ_PATH = path.join(__dirname, 'lv', 'freq-en.txt');
@@ -36,6 +37,19 @@ function rankMap() {
 }
 
 function assignLv(all) {
+  // 内容修复不应依赖一次新的词频下载而改变已有难度。缺少词频文件时严格复用已提交等级。
+  if (!fs.existsSync(FREQ_PATH)) {
+    const previous = path.join(__dirname,'..','words.js');
+    const pairs = vm.runInNewContext(fs.readFileSync(previous,'utf8')+'\nWORDS.map(w=>[w.w,Number(w.lv)])', {}, {timeout:3000});
+    const levels = new Map(pairs);
+    for (const w of all) {
+      const lv = levels.get(w.w);
+      if (![1,2,3].includes(lv)) throw new Error('Missing saved level for '+w.w+'; restore freq-en.txt to classify new words');
+      w.lv = lv;
+    }
+    console.log('lv: preserved committed levels for '+all.length+' existing entries (freq-en.txt unavailable)');
+    return all;
+  }
   const rank = rankMap();
   let c1 = 0, c2 = 0, c3 = 0;
   for (const w of all) {

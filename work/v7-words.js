@@ -33,7 +33,7 @@ const V7L = [
 {t:"travel",w:"embassy",s:["consulate","diplomatic mission"],c:"大使馆",e:"Apply for the visa at the consulate.",k:"consulate",p:"ˈembəsi",pos:"n.",d:"the office of a country's officials abroad",z:"l"},
 {t:"health",w:"emergency",s:["crisis","accident","urgent situation"],c:"紧急情况",e:"In a crisis, call this number.",k:"crisis",p:"ɪˈmɜːdʒənsi",pos:"n.",d:"a sudden serious situation",z:"l"},
 {t:"academic",w:"engine",s:["motor","power unit"],c:"发动机",e:"The motor needs servicing.",k:"motor",p:"ˈendʒɪn",pos:"n.",d:"the machine that makes a vehicle move",z:"l"},
-{t:"work",w:"engineer",s:["technician","designer","planner"],c:"工程师",e:"A technician checked the wiring.",k:"technician",p:"ˌendʒɪˈnɪə",pos:"n.",d:"a person who designs or repairs machines",z:"l"},
+{t:"work",w:"engineer",s:["technician"],c:"工程师",e:"A technician checked the wiring.",k:"technician",p:"ˌendʒɪˈnɪə",pos:"n.",d:"a person who designs or repairs machines",z:"l"},
 {t:"work",w:"expert",s:["specialist","authority","professional"],c:"专家",e:"A specialist examined the report.",k:"specialist",p:"ˈekspɜːt",pos:"n.",d:"a person with special knowledge",z:"l"},
 {t:"work",w:"factory",s:["plant","works","mill"],c:"工厂",e:"The plant employs two hundred people.",k:"plant",p:"ˈfæktri",pos:"n.",d:"a building where goods are made",z:"l"},
 {t:"shopping",w:"fashion",s:["style","trend","craze"],c:"时尚",e:"This style is popular this year.",k:"style",p:"ˈfæʃn",pos:"n.",d:"a popular way of dressing or behaving",z:"l"},

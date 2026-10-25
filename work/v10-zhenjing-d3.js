@@ -2,7 +2,7 @@
 /* V10 M5-3 zhenjing 雅思真经（MIT 来源，切片 d3，75 词） */
 const V10ZJ_D3 = [
   {t:'env',w:'dioxide',s:['oxide','carbon dioxide'],c:'二氧化物',e:'Carbon dioxide is produced when we burn fossil fuels.',k:'dioxide',p:'daɪˈɒksaɪd',pos:'n.',d:'a chemical compound containing two oxygen atoms per molecule',z:'w',b:['zhenjing']},
-  {t:'env',w:'vegetation',s:['vegetation','plants','plant life'],c:'植物；草木',e:'There is not much vegetation in deserts',k:'vegetation',p:'ˌvedʒɪˈteɪʃn',pos:'n.',d:'plants in general, especially those growing in a particular area',z:'l',b:['zhenjing']},
+  {t:'env',w:'vegetation',s:['plants','plant life'],c:'植物；草木',e:'There is not much vegetation in deserts',k:'vegetation',p:'ˌvedʒɪˈteɪʃn',pos:'n.',d:'plants in general, especially those growing in a particular area',z:'l',b:['zhenjing']},
   {t:'env',w:'herb',s:['plant','seasoning','medicinal plant'],c:'药草；香草',e:'She grows fresh herbs in her garden for cooking.',k:'herb',p:'hɜːb',pos:'n.',d:'a plant used for flavour in cooking or for its medicinal qualities',z:'l',b:['zhenjing']},
   {t:'env',w:'perennial',s:['lasting','enduring','perpetual'],c:'多年生植物；长期的',e:'These perennials should be planted where they can naturalise',k:'perennial',p:'pəˈreniəl',pos:'n.',d:'a plant that lives for several years; lasting for a long time',z:'l',b:['zhenjing']},
   {t:'env',w:'botany',s:['plant science','plant biology'],c:'植物学',e:'She studied botany at university because she loves plants.',k:'botany',p:'ˈbɒtəni',pos:'n.',d:'the scientific study of plants',z:'w',b:['zhenjing']},

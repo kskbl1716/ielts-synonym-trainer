@@ -98,6 +98,8 @@ function runE2E(){
 (async () => {
   checkSyntax();
   checkWords();
+  try { execSync('node work/qa-content.js', {cwd:ROOT,stdio:'inherit'}); T('全词库出题约束',true); }
+  catch(e) { T('全词库出题约束',false,e.message); }
   checkReleaseArtifacts();
   checkBuildIdempotent();
   if (await e2eReady()){

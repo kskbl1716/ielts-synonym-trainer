@@ -84,6 +84,9 @@ const V10OX = [].concat(
 );
 const BOOK_IDS = new Set(BOOKS.map(b => b.id));
 const OUT = 'outputs/index.html';
+// 公开仓库已包含固定的 SDK 副本；优先使用开发副本，否则复用已提交的根目录副本。
+const SDK_SOURCE = ['work/supabase.js','supabase.js'].find(p => fs.existsSync(p));
+if (!SDK_SOURCE) throw new Error('Missing local Supabase SDK; restore the committed supabase.js before building');
 const CSS_MARK = '/* ===== v2: 单词详情弹窗 / 备份 ===== */';
 const HTML_MARK = '<!-- ============ 单词详情弹窗 v2 ============ -->';
 const JS_MARK = '/* ================= v2: 单词详情弹窗 ================= */';
@@ -320,6 +323,6 @@ html = html.slice(0, scriptEnd) + '\n' + jsAll + '\n' + html.slice(scriptEnd);
 
 /* ---------- 7. 静态资源落盘 + 写回 ---------- */
 /* supabase 从 jsdelivr CDN 改自托管（钉死 2.112.3，避免 @2 浮动版本在无发布时偷偷升级登录功能） */
-fs.copyFileSync('work/supabase.js', 'outputs/supabase.js');
+fs.copyFileSync(SDK_SOURCE, 'outputs/supabase.js');
 fs.writeFileSync(OUT, html, 'utf8');
 console.log('build OK, size:', Buffer.byteLength(html));

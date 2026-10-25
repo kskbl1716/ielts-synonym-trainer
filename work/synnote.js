@@ -2,6 +2,7 @@
 /* P4 近义词辨析 note（~150 簇）：{ word: { note: 辨析说明, with: 近义词 } }
    单词详情弹窗展示「🔀 近义词辨析」区；build 期注入 w.note */
 const SYNNOTE = {
+  'engineer': {note:'语境限定：本例句中 engineer 指检查设备的技术人员，可与 technician 联系记忆。两者的职业资质与职责不完全相同；planner（规划者）和 designer（设计师）不是 engineer 的通用同义词。', with:'technician'},
   'important': {note:'辨析：important 泛指重要；crucial 至关重要（决定成败）；vital 生死攸关；essential 必不可少', with:'crucial, vital, essential, significant'},
   'big': {note:'辨析：big 泛指大；large 侧重面积/数量；huge 巨大；enormous 庞大；massive 大规模', with:'large, huge, enormous, massive'},
   'good': {note:'辨析：good 泛指好；excellent 极好；outstanding 杰出；superior 优越', with:'excellent, outstanding, superior'},

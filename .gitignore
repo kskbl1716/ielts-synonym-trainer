@@ -4,6 +4,7 @@ work/.chrome-profile/
 work/.edge-profile/
 # 测试截图
 work/*.png
+work/content-qa/
 
 work/.push-filelist.txt
 work/.existing-words.txt

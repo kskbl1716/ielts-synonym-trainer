@@ -366,9 +366,9 @@ function scheduleReminder(){
   }, target - now);
 }
 function applyAppearance(){
-  const s = sett();
   const root = document.documentElement;
   const apply = ()=>{
+    const s = sett();
     root.classList.add('th-trans');
     root.dataset.theme = (s.theme==='auto') ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : s.theme;
     /* v11.3 布局：≤640px 手机布局；手动 layout 可强制（auto/手机/桌面） */
@@ -377,13 +377,9 @@ function applyAppearance(){
     clearTimeout(applyAppearance._t); applyAppearance._t = setTimeout(()=>root.classList.remove('th-trans'), 450);
   };
   apply();
-  if(s.theme==='auto'){
-    if(!applyAppearance._mq){ applyAppearance._mq = window.matchMedia('(prefers-color-scheme: dark)'); applyAppearance._mq.addEventListener('change', apply); }
-  }
-  if((s.layout || 'auto') === 'auto'){
-    if(!applyAppearance._mq2){ applyAppearance._mq2 = window.matchMedia('(max-width:640px)'); applyAppearance._mq2.addEventListener('change', apply); }
-  }
-  root.dataset.font = s.font || 'm';
+  if(!applyAppearance._mq){ applyAppearance._mq = window.matchMedia('(prefers-color-scheme: dark)'); applyAppearance._mq.addEventListener('change', apply); }
+  if(!applyAppearance._mq2){ applyAppearance._mq2 = window.matchMedia('(max-width:640px)'); applyAppearance._mq2.addEventListener('change', apply); }
+  root.dataset.font = sett().font || 'm';
 }
 function renderSettings(){
   const s = sett();
@@ -415,7 +411,7 @@ function renderSettings(){
     const c1 = _lvCount['1'], c2 = _lvCount['2'], c3 = _lvCount['3'];
     let m1=0,m2=0,m3=0,m4=0,m5=0;
     WORDS.forEach(w=>{ const l=masteryLevel(w.w); if(l===5)m5++; else if(l===4)m4++; else if(l===3)m3++; else if(l===2)m2++; else m1++; });
-    ab.innerHTML = '📚 词库共 <b>'+WORDS.length+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v11.7<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
+    ab.innerHTML = '📚 词库共 <b>'+WORDS.length+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v11.8<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
   }
   renderVoiceInfo();
 }
@@ -1071,6 +1067,7 @@ var FEATURES = [
   ]}
 ];
 var FEATURE_LOG = [
+  {v:'v11.8', t:'修复出题答案泄露与反向解释、词库自我同义和工程师词条、深色模式选中与反馈状态'},
   {v:'v11.7', t:'同义替换专项挑战 / 键盘快捷键 / 错题入复习队列 / 词书完成度环形 / 每日一词高级化'},
   {v:'v11.6', t:'发音设置补全 / 闪卡修正 / 新手引导 / 今日学习报告 / 技术体验（搜索·导出·云同步）'},
   {v:'v11.5', t:'增强：单词星标 / 每日提醒 / 错题主题分析'},
@@ -1382,6 +1379,7 @@ applyRoute();
 
 /* ================= v10.3: 首页更新内容 ================= */
 var UPDATES = [
+  {d:'2026-10-25', v:'v11.8', t:'修复同义替换题答案提前显示、题干与例句不一致、反向解释错误；修正 engineer 等词条；优化深色模式选中和答题反馈颜色'},
   {d:'2026-08-12', v:'v11.7', t:'同义替换专项挑战（句内替换·连击）+ 键盘快捷键（WASD/方向键/空格）+ 错题自动进复习队列 + 词书完成度环形 + 每日一词改高级词汇'},
   {d:'2026-08-12', v:'v11.6', t:'体验完善：发音设置补全（语音检测/试听/具体语音）+ 闪卡正面去中文 + 新手引导 + 今日学习报告 + 搜索强化/导出图片PDF/云同步优化'},
   {d:'2026-08-11', v:'v11.5', t:'增强：单词星标收藏（词库按⭐筛选）+ 每日提醒（浏览器通知）+ 错题主题分析（统计页看薄弱主题）'},
@@ -1869,38 +1867,102 @@ maybeShowOnboard(); // v11.6 新手引导：首次访问展示
 
 /* ---- A. 同义替换挑战（练习类型 syn）：句内替换 4 选 1，正/反向 + 连击 ---- */
 var synCombo = 0, synBest = 0;
-function synDistractors(correct, shown, n){
-  const pool = [];
-  WORDS.forEach(function(w){ (w.s||[]).forEach(function(s){ if(s!==correct && s!==shown && !pool.includes(s)) pool.push(s); }); });
-  return shuffle(pool).slice(0, n);
+function practiceKey(value){ return String(value||'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' '); }
+function practiceSynonyms(entry){
+  const seen = new Set([practiceKey(entry.w)]);
+  return (entry.s||[]).filter(function(s){ const key=practiceKey(s); if(!key||seen.has(key)) return false; seen.add(key); return true; });
+}
+function practiceUsableSynonyms(entry){
+  return practiceSynonyms(entry).filter(function(s){return !practiceSpan(s,entry.w)&&!practiceSpan(entry.w,s);});
+}
+function practiceEntryUsable(entry, type){
+  return !['mcq','syn','listen'].includes(type) || practiceUsableSynonyms(entry).length>0;
+}
+function practicePattern(phrase){
+  const escaped = String(phrase||'').trim().split(/\s+/).map(function(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }).join('\\s+');
+  return escaped ? '(^|[^a-z0-9])('+escaped+')(?=$|[^a-z0-9])' : null;
+}
+function practiceSpan(text, phrase){
+  const pattern = practicePattern(phrase);
+  const m = pattern && new RegExp(pattern,'i').exec(String(text||''));
+  return m ? {index:m.index+m[1].length,length:m[2].length} : null;
+}
+var _practiceOptions = null;
+function practiceOptionIndex(){
+  if(_practiceOptions) return _practiceOptions;
+  const aliases = new Map(), heads = new Map(), syns = new Map();
+  WORDS.forEach(function(w){
+    heads.set(practiceKey(w.w),w.w);
+    const group = [w.w].concat(practiceSynonyms(w));
+    group.forEach(function(term){ const key=practiceKey(term); if(!aliases.has(key)) aliases.set(key,new Set()); group.forEach(function(other){ aliases.get(key).add(practiceKey(other)); }); });
+    practiceSynonyms(w).forEach(function(s){ if(!syns.has(practiceKey(s))) syns.set(practiceKey(s),s); });
+  });
+  _practiceOptions = {aliases,heads:Array.from(heads.values()),syns:Array.from(syns.values())};
+  return _practiceOptions;
+}
+function practiceDistractors(entry, correct, shown, n, kind){
+  const index=practiceOptionIndex(), blocked=new Set([entry.w,shown,correct].concat(entry.s||[]).map(practiceKey));
+  [shown,correct].forEach(function(term){ const related=index.aliases.get(practiceKey(term)); if(related) related.forEach(function(key){blocked.add(key);}); });
+  const pool=kind==='words'?index.heads:index.syns, result=[], seen=new Set();
+  function take(s){const key=practiceKey(s);if(blocked.has(key)||seen.has(key))return;seen.add(key);result.push(s);}
+  for(let i=0;i<64 && result.length<n;i++) take(pool[Math.floor(Math.random()*pool.length)]);
+  for(let i=0;i<pool.length && result.length<n;i++) take(pool[i]);
+  return result;
+}
+function practiceUnavailable(){
+  prac.q=null;
+  $('#quiz-body').innerHTML='<div class="empty">当前词条没有足够的可用选项，请返回并扩大练习范围。<div><button class="btn btn-ghost" id="practice-unavailable-back">返回练习设置</button></div></div>';
+  $('#practice-unavailable-back').addEventListener('click',quitPractice);
+}
+function practiceOptionsValid(q){
+  return q && q.opts.length===4 && new Set(q.opts.map(practiceKey)).size===4 && q.opts.filter(function(s){return practiceKey(s)===practiceKey(q.correct);}).length===1 && !practiceSpan(q.shown,q.correct);
+}
+function makeSynQuestion(w, forward, target){
+  const synonyms=practiceUsableSynonyms(w);
+  if(!synonyms.length) return null;
+  const selected=target || synonyms[Math.floor(Math.random()*synonyms.length)];
+  if(!synonyms.includes(selected)) return null;
+  const shown=forward?w.w:selected,correct=forward?selected:w.w;
+  let promptExample='',promptKeyword='',mode='word';
+  if(practiceKey(selected)===practiceKey(w.k) && practiceSpan(w.e,selected)){
+    if(forward){
+      const gap=String(w.e).replace(new RegExp(practicePattern(selected),'gi'),'$1_____');
+      if(!practiceSpan(gap,correct)){promptExample=gap;mode='gap';}
+    }else if(!practiceSpan(w.e,correct)){
+      promptExample=w.e;promptKeyword=selected;mode='sentence';
+    }
+  }
+  const q={type:'syn',fwd:forward,correct,shown,w:w.w,cn:w.c,e:w.e,k:w.k,s:w.s,note:w.note||'',mode,promptExample,promptKeyword};
+  q.opts=shuffle([correct].concat(practiceDistractors(w,correct,shown,3,'syns')));
+  return practiceOptionsValid(q)?q:null;
 }
 function renderSyn(word){
   const w = word || prac.queue[prac.idx];
-  const s = (w.s && w.s.length) ? w.s : [w.w];
   const dir = pDir === 'forward' ? true : (pDir === 'reverse' ? false : (Math.random() < 0.5));
-  const shown = dir ? w.w : s[Math.floor(Math.random()*s.length)];
-  const correct = dir ? s[Math.floor(Math.random()*s.length)] : w.w;
-  const opts = shuffle([correct].concat(synDistractors(correct, shown, 3)));
-  prac.q = { type:'syn', fwd:dir, correct, opts, shown, w:w.w, cn:w.c, e:w.e, k:w.k, s:w.s };
+  prac.q = makeSynQuestion(w,dir);
+  if(!prac.q){ practiceUnavailable(); return; }
+  const q=prac.q;
+  const hint=q.mode==='gap'?'根据句意，选出与上方单词意思相近的表达，补全空白':q.mode==='sentence'?'选出句中加粗表达对应的基础词':(q.fwd?'选出意思相近的表达':'选出对应的基础词')+' · 例句答后显示';
   if(prac.idx === 0){ synCombo = 0; synBest = 0; }
   $('#quiz-body').innerHTML =
     '<div class="syn-combo" id="syn-combo">'+(synCombo>=2 ? '🔥 连击 '+synCombo : '')+'</div>'+
     '<div class="q-card">'+
       '<div class="syn-q-word"><span class="w">'+escapeHtml(prac.q.shown)+'</span> <button class="icon-btn" id="syn-speak" type="button">🔊</button></div>'+
-      (prac.q.e ? '<div class="syn-q-ex"><span class="syn-q-ex-text">📝 '+highlight(prac.q.e, prac.q.k)+'</span>'+sentenceSpeakButton(prac.q.e)+'</div>' : '')+
-      '<div class="syn-q-hint">'+(prac.q.fwd ? '选出能替换句中加粗词的高分同义表达' : '选出加粗表达对应的基础词')+'</div>'+
-      '<div class="opts">'+prac.q.opts.map(function(o,i){ return '<button class="opt" data-opt="'+escapeHtml(o)+'"><span class="k">'+(i+1)+'</span>'+escapeHtml(o)+'</button>'; }).join('')+'</div>'+
+      (q.promptExample ? '<div class="syn-q-ex"><span class="syn-q-ex-text">📝 '+highlight(q.promptExample,q.promptKeyword)+'</span>'+(q.mode==='sentence'?sentenceSpeakButton(q.promptExample):'')+'</div>' : '')+
+      '<div class="syn-q-hint">'+hint+'</div>'+
+      '<div class="options">'+prac.q.opts.map(function(o,i){ return '<button class="opt" data-opt="'+escapeHtml(o)+'"><span class="k">'+(i+1)+'</span>'+escapeHtml(o)+'</button>'; }).join('')+'</div>'+
       '<div class="feedback" id="feedback"></div>'+
       '<div class="next-row hidden" id="next-row"><button class="btn btn-primary btn-sm" id="next-btn">下一题 →</button></div>'+
     '</div>';
   const sp = $('#syn-speak'); if(sp) sp.addEventListener('click', function(){ speak(prac.q.shown); });
-  const exSp = $('#quiz-body .syn-q-ex .sentence-speak'); if(exSp) exSp.addEventListener('click', function(){ speak(prac.q.e); });
+  const exSp = $('#quiz-body .syn-q-ex .sentence-speak'); if(exSp) exSp.addEventListener('click', function(){ speak(prac.q.promptExample); });
   const nb = $('#next-btn'); if(nb) nb.addEventListener('click', nextQuestion);
   bindOptionClicks();
 }
 /* 连击：包装 answer（syn 模式按对错累计/清零） */
 const _v117_ans = answer;
 answer = function(btn){
+  if(!prac || prac.answered || !prac.q) return;
   const isSyn = prac && prac.type === 'syn';
   const wasRight = isSyn && !prac.answered && prac.q && btn.dataset.opt === prac.q.correct;
   _v117_ans(btn);
