@@ -27,11 +27,11 @@ function checkSyntax(){
 
 /* 2. 词数断言（词库已外置到 outputs/words.js，不再内联于 index.html） */
 function checkWords(){
-  if (!fs.existsSync(WORDS_JS)) { T('词库计数 6533', false, 'outputs/words.js 不存在'); return; }
+  if (!fs.existsSync(WORDS_JS)) { T('词库计数 7869', false, 'outputs/words.js 不存在'); return; }
   const src = fs.readFileSync(WORDS_JS, 'utf8');
   const ws = src.match(/const WORDS_RAW=\[([\s\S]*?)\n\];/);
   const count = ws ? (ws[1].match(/\n\[/g) || []).length : 0;
-  T('词库计数 6533', count === 6533, 'count=' + count);
+  T('词库计数 7869', count === 7869, 'count=' + count);
   try { new Function(src); T('words.js 语法', true, Math.round(src.length / 1024) + ' KB'); }
   catch (e) { T('words.js 语法', false, e.message); }
   /* 外链引用必须在 index.html 里存在，否则页面拿不到词库 */
@@ -100,6 +100,8 @@ function runE2E(){
   checkWords();
   try { execSync('node work/qa-content.js', {cwd:ROOT,stdio:'inherit'}); T('全词库出题约束',true); }
   catch(e) { T('全词库出题约束',false,e.message); }
+  try { execSync('node work/qa-new-oriental.js', {cwd:ROOT,stdio:'inherit'}); T('新东方词书与旧词兼容',true); }
+  catch(e) { T('新东方词书与旧词兼容',false,e.message); }
   checkReleaseArtifacts();
   checkBuildIdempotent();
   if (await e2eReady()){

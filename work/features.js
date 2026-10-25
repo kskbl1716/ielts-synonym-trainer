@@ -13,7 +13,9 @@ var _lvCount = { '1': 0, '2': 0, '3': 0 };
 })();
 function dictOf(w){ return Object.prototype.hasOwnProperty.call(DICT, w) ? DICT[w] : null; }
 function sentenceSpeakButton(sentence, id){
-  return '<button class="icon-btn sentence-speak"'+(id?' id="'+id+'"':'')+' data-speak="'+escapeHtml(sentence||'')+'" type="button" aria-label="朗读例句" title="朗读例句">🔊 例句</button>';
+  // 背诵卡先创建隐藏按钮，再随当前单词填入例句。
+  if(!sentence && !id) return '';
+  return '<button class="icon-btn sentence-speak'+(sentence?'':' hidden')+'"'+(id?' id="'+id+'"':'')+' data-speak="'+escapeHtml(sentence||'')+'" type="button" aria-label="朗读例句" title="朗读例句">🔊 例句</button>';
 }
 function openWordDetail(word){
   const entry = WORDS_BY_W[word] || null;
@@ -41,7 +43,8 @@ function openWordDetail(word){
   if(entry && (entry.rt||entry.af||entry.mn)) html += '<div class="wm-sec"><div class="wm-sec-t">🔤 词根词缀</div><div class="wm-root">'+(entry.rt?'<div class="wm-rt">'+escapeHtml(entry.rt)+'</div>':'')+(entry.af?'<div class="wm-af">'+escapeHtml(entry.af)+'</div>':'')+(entry.mn?'<div class="wm-mn">💡 '+escapeHtml(entry.mn)+'</div>':'')+'</div></div>';
   if(entry && entry.s.length) html += '<div class="wm-sec"><div class="wm-sec-t">同义替换（点击发音 · 📖 可看详情）</div><div class="wm-syns">'+synChips+'</div></div>';
   if(entry && entry.note) html += '<div class="wm-sec"><div class="wm-sec-t">🔀 近义词辨析</div><div class="wm-note">'+escapeHtml(entry.note)+'</div></div>';
-  if(entry) html += '<div class="wm-sec"><div class="wm-sec-t">例句（听力语境）<button class="icon-btn wm-say" data-speak="'+escapeHtml(entry.e)+'" type="button">🔊 朗读</button></div><p class="wc-ex">'+highlight(entry.e, entry.k)+'</p></div>';
+  if(entry && entry.e) html += '<div class="wm-sec"><div class="wm-sec-t">例句<button class="icon-btn wm-say" data-speak="'+escapeHtml(entry.e)+'" type="button">🔊 朗读</button></div><p class="wc-ex">'+highlight(entry.e, entry.k)+'</p></div>';
+  if(entry && !entry.s.length) html += '<div class="wm-sec"><div class="wm-sec-t">学习方式</div><div class="wm-note">可背诵、听写和练习词义；本词尚未收录适用于替换练习的近义表达。</div></div>';
   if(entry) html += '<div class="wm-meta">'+topicName(entry.t)+lvBadge(entry)+masteryBadge(entry)+
     (entry.rt?'<span class="wm-root-tag">🔤 '+escapeHtml(entry.rt)+'</span>':'')+
     '<div class="wm-books">'+(entry.b||['default']).map(bid=>'<button class="book-tag" data-book="'+escapeHtml(bid)+'">'+escapeHtml(bookName(bid))+'</button>').join('')+'</div></div>';
@@ -151,7 +154,8 @@ $('#wordbook-list').addEventListener('click', e=>{
 function renderFlashCard(){
   const e = flash.list[flash.idx];
   const fwd = flashDir==='forward';
-  const shown = fwd ? e.w : e.s[Math.floor(Math.random()*e.s.length)];
+  const syns=practiceUsableSynonyms(e);
+  const shown = fwd ? e.w : syns[Math.floor(Math.random()*syns.length)];
   flash.curKey = shown;
   $('#flash-card').classList.remove('flipped');
   $('#flash-front').innerHTML = '<div class="f-word">'+escapeHtml(shown)+'</div>'+
@@ -411,7 +415,7 @@ function renderSettings(){
     const c1 = _lvCount['1'], c2 = _lvCount['2'], c3 = _lvCount['3'];
     let m1=0,m2=0,m3=0,m4=0,m5=0;
     WORDS.forEach(w=>{ const l=masteryLevel(w.w); if(l===5)m5++; else if(l===4)m4++; else if(l===3)m3++; else if(l===2)m2++; else m1++; });
-    ab.innerHTML = '📚 词库共 <b>'+WORDS.length+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v11.8<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
+    ab.innerHTML = '📚 词库共 <b>'+WORDS.length+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v11.9<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
   }
   renderVoiceInfo();
 }
@@ -533,8 +537,11 @@ renderQuestion = function(){
 };
 function distractorCn(entry, n){
   const others = shuffle(WORDS.filter(x=>x.w!==entry.w));
-  const out = [];
-  for(const o of others){ if(!out.includes(o.c)){ out.push(o.c); if(out.length>=n) return out; } }
+  const out = [], seen = new Set([practiceKey(entry.c)]);
+  for(const o of others){
+    const key = practiceKey(o.c);
+    if(key && !seen.has(key)){ seen.add(key); out.push(o.c); if(out.length>=n) return out; }
+  }
   return out;
 }
 function renderDict(q){
@@ -734,19 +741,47 @@ renderSettings = function(){ _rsV8(); renderFeedbackPanel(); };
 var learnBook='all', flashBook='all', pBook='all';
 var learnLv='all', flashLv='all', pLv='all';   // 难度分级筛选（1基础 2进阶 3高级）
 var curBookId = null, curBookQuery = '';
+var bookUnits = {learn:'all',flash:'all',practice:'all',detail:'all'};
 var bookLimit = 100;           // 词书详情列表分页步长
 var lastBookQ = '';            // 记录上次词书内查询，变化时重置分页
 var bookLv = 'all', lastBookLv = '';  // 词书详情难度筛选 + 变化时重置分页
 function lvName(lv){ return {1:'基础',2:'进阶',3:'高级'}[lv] || '未分级'; }
 function lvBadge(w){ return w.lv ? '<span class="lv-badge lv-'+w.lv+'">'+lvName(w.lv)+'</span>' : ''; }
-function levelChips(active){
-  const cnt = lv => lv==='all' ? WORDS.length : (_lvCount[lv] || 0);
+function levelChips(active, words){
+  const cnt = lv => words ? (lv==='all'?words.length:words.filter(w=>String(w.lv)===lv).length) : (lv==='all' ? WORDS.length : (_lvCount[lv] || 0));
   return [['all','📚 全部',cnt('all')],['1','🔵 基础',cnt('1')],['2','🟢 进阶',cnt('2')],['3','🔴 高级',cnt('3')]].map(x=>
     '<button class="chip'+(active===x[0]?' on':'')+'" data-lv="'+x[0]+'">'+x[1]+' <i>'+x[2]+'</i></button>').join('');
 }
 function bookById(id){ return (typeof BOOKS==='undefined' || !Array.isArray(BOOKS)) ? null : BOOKS.find(b=>b.id===id) || null; }
 function bookName(id){ const b = bookById(id); return b ? b.name : String(id); }
-function bookWords(id){ if(!_bookWordsCache[id]) _bookWordsCache[id] = WORDS.filter(w=>(w.b||['default']).includes(id)); return _bookWordsCache[id]; }
+function bookWords(id){
+  if(!_bookWordsCache[id]){
+    const book=bookById(id);
+    _bookWordsCache[id]=book&&book.units ? book.units.flatMap(u=>u.words).map(w=>WORDS_BY_W[w]).filter(Boolean) : WORDS.filter(w=>(w.b||['default']).includes(id));
+  }
+  return _bookWordsCache[id];
+}
+function scopedBookWords(id,slot){
+  const book=bookById(id),unit=book&&book.units&&book.units.find(u=>u.id===bookUnits[slot]);
+  return unit?unit.words.map(w=>WORDS_BY_W[w]).filter(Boolean):bookWords(id);
+}
+function filterBookUnit(list,id,slot){
+  const allowed=new Set(list.map(w=>w.w));
+  return scopedBookWords(id,slot).filter(w=>allowed.has(w.w));
+}
+function unitPickerAfter(anchor,id){
+  let el=$('#'+id);
+  if(!el){el=document.createElement('div');el.id=id;anchor.after(el);}
+  return el;
+}
+function renderUnitPicker(el,id,slot,changed){
+  if(!el)return;
+  const book=bookById(id);
+  if(!book||!book.units){el.innerHTML='';return;}
+  if(!book.units.some(u=>u.id===bookUnits[slot]))bookUnits[slot]='all';
+  el.innerHTML='<label class="book-unit-picker">学习单元 <select aria-label="学习单元"><option value="all">全书 · '+book.words+' 词</option>'+book.units.map(u=>'<option value="'+u.id+'"'+(u.id===bookUnits[slot]?' selected':'')+'>'+escapeHtml(u.title)+' · '+u.words.length+' 词</option>').join('')+'</select></label>';
+  el.querySelector('select').onchange=e=>{bookUnits[slot]=e.target.value;bookLimit=100;learnLimit=100;changed();};
+}
 function bookSourceShort(b){
   const s = b.source || '';
   const i = s.lastIndexOf('/');
@@ -759,7 +794,7 @@ function bookChips(active){
 const _v10lp = learnPool;
 learnPool = function(){
   let list = _v10lp();
-  if(learnBook!=='all') list = list.filter(w=>(w.b||['default']).includes(learnBook));
+  if(learnBook!=='all') list = filterBookUnit(list,learnBook,'learn');
   return list;
 };
 const _v10rl = renderLearn;
@@ -767,6 +802,7 @@ renderLearn = function(){
   _v10rl();
   const el = $('#learn-books'); if(!el) return;
   el.innerHTML = bookChips(learnBook);
+  renderUnitPicker(unitPickerAfter(el,'learn-book-unit'),learnBook,'learn',renderLearn);
   el.onclick = e=>{ const b=e.target.closest('[data-book]'); if(b){ learnBook=b.dataset.book; renderLearn(); } };
 };
 const _v10lv_lp = learnPool;
@@ -842,6 +878,7 @@ renderFlashSetup = function(){
   _v10rfs();
   const el = $('#flash-books'); if(!el) return;
   el.innerHTML = bookChips(flashBook);
+  renderUnitPicker(unitPickerAfter(el,'flash-book-unit'),flashBook,'flash',renderFlashSetup);
   el.onclick = e=>{ const b=e.target.closest('[data-book]'); if(b){ flashBook=b.dataset.book; renderFlashSetup(); } };
   const flv = $('#flash-levels');
   if(flv){ flv.innerHTML = levelChips(flashLv); flv.onclick = e=>{ const b=e.target.closest('[data-lv]'); if(b){ flashLv=b.dataset.lv; renderFlashSetup(); } }; }
@@ -851,7 +888,8 @@ const _v10sf = startFlash;
 startFlash = function(){
   let pool = flashTopic==='all' ? WORDS : WORDS.filter(w=>w.t===flashTopic);
   if(flashZone!=='all') pool = pool.filter(w=>w.z===flashZone);
-  if(flashBook!=='all') pool = pool.filter(w=>(w.b||['default']).includes(flashBook));
+  if(flashBook!=='all') pool = filterBookUnit(pool,flashBook,'flash');
+  if(flashDir==='reverse') pool=pool.filter(w=>practiceUsableSynonyms(w).length>0);
   if(flashLv!=='all') pool = pool.filter(w=>String(w.lv)===flashLv);
   if(pool.length < 2){ toast('该范围词太少，无法开始'); return; }
   flash = {list:shuffle(pool), idx:0, known:0, unknown:0};
@@ -864,6 +902,11 @@ renderPracticeSetup = function(){
   _v10rps();
   const el = $('#p-books'); if(!el) return;
   el.innerHTML = bookChips(pBook);
+  renderUnitPicker(unitPickerAfter(el,'practice-book-unit'),pBook,'practice',renderPracticeSetup);
+  const available=practicePool().filter(w=>practiceEntryUsable(w,pType));
+  let hint=$('#practice-available');
+  if(!hint){hint=document.createElement('p');hint.id='practice-available';hint.className='muted';$('#p-start').parentNode.before(hint);}
+  hint.textContent='当前范围 '+practicePool().length+' 词 · 此题型可练 '+available.length+' 词'+(['syn','mcq','listen','match'].includes(pType)?'（仅使用已收录近义表达的词）':'');
   el.onclick = e=>{ const b=e.target.closest('[data-book]'); if(b){ pBook=b.dataset.book; renderPracticeSetup(); } };
   const plv = $('#p-levels');
   if(plv){ plv.innerHTML = levelChips(pLv); plv.onclick = e=>{ const b=e.target.closest('[data-lv]'); if(b){ pLv=b.dataset.lv; renderPracticeSetup(); } }; }
@@ -877,7 +920,7 @@ renderPracticeSetup = function(){
 const _v10pp = practicePool;
 practicePool = function(){
   let list = _v10pp();
-  if(pBook!=='all') list = list.filter(w=>(w.b||['default']).includes(pBook));
+  if(pBook!=='all') list = filterBookUnit(list,pBook,'practice');
   if(pLv!=='all') list = list.filter(w=>String(w.lv)===pLv);
   return list;
 };
@@ -913,6 +956,7 @@ function openBookDetail(id){
   const detail = $('#books-detail');
   if(!b || !shelf || !detail) return;
   curBookId = id;
+  bookUnits.detail='all';
   curBookQuery = '';
   bookLimit = 100; lastBookQ = '';
   bookLv = 'all'; lastBookLv = '';
@@ -938,6 +982,7 @@ function openBookDetail(id){
         '<button class="btn btn-primary" id="book-practice-btn">✍️ 开始练习</button>'+
       '</div>'+
     '</div>'+
+    '<div id="book-unit-controls"></div>'+
     '<div style="margin-bottom:10px"><input id="book-search" type="text" placeholder="🔍 搜索本书单词 / 同义词 / 中文释义…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>'+
     '<div class="chips" id="book-levels" style="margin-bottom:10px"></div>'+
     '<div class="book-word-list" id="book-word-list"></div>'+
@@ -947,13 +992,14 @@ function openBookDetail(id){
 function renderBookWordList(){
   const box = $('#book-word-list');
   if(!box || !curBookId) return;
-  const ws = bookWords(curBookId);
+  const ws = scopedBookWords(curBookId,'detail');
+  renderUnitPicker($('#book-unit-controls'),curBookId,'detail',renderBookWordList);
   if(!ws.length){ box.innerHTML = '<div class="empty">该词书将在后续版本接入</div>'; return; }
   const q = curBookQuery.trim().toLowerCase();
   if(lastBookQ !== q){ lastBookQ = q; bookLimit = 100; }
   if(lastBookLv !== bookLv){ lastBookLv = bookLv; bookLimit = 100; }
   const lvEl = $('#book-levels');
-  if(lvEl){ lvEl.innerHTML = levelChips(bookLv); lvEl.onclick = e=>{ const b=e.target.closest('[data-lv]'); if(b){ bookLv=b.dataset.lv; renderBookWordList(); } }; }
+  if(lvEl){ lvEl.innerHTML = levelChips(bookLv,ws); lvEl.onclick = e=>{ const b=e.target.closest('[data-lv]'); if(b){ bookLv=b.dataset.lv; renderBookWordList(); } }; }
   let list = q ? ws.filter(w=>w.w.toLowerCase().includes(q) || w.c.includes(curBookQuery.trim()) || w.s.some(s=>s.toLowerCase().includes(q)) || w.e.toLowerCase().includes(q) || (w.rt||'').toLowerCase().includes(q) || (w.af||'').toLowerCase().includes(q) || (w.d||'').toLowerCase().includes(q) || (w.note||'').toLowerCase().includes(q) || (w.mn||'').toLowerCase().includes(q) || (w.pos||'').toLowerCase().includes(q)) : ws;
   if(bookLv!=='all') list = list.filter(w=>String(w.lv)===bookLv);
   if(!list.length){ box.innerHTML = '<div class="empty">'+(bookLv!=='all' ? '该难度下没有单词' : '没有找到与「<b>'+escapeHtml(curBookQuery.trim())+'</b>」匹配的单词')+'</div>'; return; }
@@ -975,6 +1021,11 @@ function renderBookWordList(){
 function startBookPractice(){
   if(!curBookId) return;
   pBook = curBookId;
+  bookUnits.practice=bookUnits.detail;
+  if(bookById(curBookId).units){
+    pTopics.clear();pLv='all';pZone='all';pType='word2cn';
+    $$('#p-types .type-card').forEach(c=>{const input=c.querySelector('input');input.checked=input.value===pType;c.classList.toggle('sel',input.checked);});
+  }
   saveSett({book: curBookId});
   renderPracticeSetup();
   switchView('practice');
@@ -1067,6 +1118,7 @@ var FEATURES = [
   ]}
 ];
 var FEATURE_LOG = [
+  {v:'v11.9', t:'新增新东方雅思词书、原书单元选择与基础词条；已复核近义表达用于替换练习'},
   {v:'v11.8', t:'修复出题答案泄露与反向解释、词库自我同义和工程师词条、深色模式选中与反馈状态'},
   {v:'v11.7', t:'同义替换专项挑战 / 键盘快捷键 / 错题入复习队列 / 词书完成度环形 / 每日一词高级化'},
   {v:'v11.6', t:'发音设置补全 / 闪卡修正 / 新手引导 / 今日学习报告 / 技术体验（搜索·导出·云同步）'},
@@ -1149,9 +1201,11 @@ function reciteStore(){
 }
 function startRecite(){
   if(!curBookId) return;
-  const ws = bookWords(curBookId);
+  const ws = scopedBookWords(curBookId,'detail');
   if(ws.length===0){ toast('该词书暂无单词，将在后续版本接入'); return; }
   recite.book = curBookId;
+  bookUnits.recite=bookUnits.detail;
+  for(const id of ['book-unit-controls','book-levels']){const el=$('#'+id);if(el)el.classList.add('hidden');}
   const cover = document.querySelector('.book-detail-cover');
   if(cover) cover.classList.add('hidden');
   const sb = $('#book-search');
@@ -1166,7 +1220,7 @@ function startRecite(){
 function brSetup(){
   const br = $('#book-recite');
   if(!br) return;
-  const ws = bookWords(recite.book);
+  const ws = scopedBookWords(recite.book,'recite');
   const st = reciteStore();
   const rb = st.books[recite.book];
   const stats = (rb && rb.rounds) ? ('本书累计背诵 '+rb.rounds+' 轮 · 累计正确率 '+Math.round(rb.correct/(rb.correct+rb.wrong)*100)+'%') : '尚未背诵过';
@@ -1289,7 +1343,7 @@ function renderReciteCard(){
   const cEl = $('#br-cn'); if(cEl) cEl.textContent = e.c || '';
   const xEl = $('#br-ex'); if(xEl) xEl.innerHTML = e.e ? highlight(e.e, e.k) : '';
   const sp = $('#br-speak'); if(sp) sp.dataset.speak = e.w;
-  const exSp = $('#br-ex-speak'); if(exSp) exSp.dataset.speak = e.e || '';
+  const exSp = $('#br-ex-speak'); if(exSp){exSp.dataset.speak=e.e||'';exSp.classList.toggle('hidden',!e.e);}
 }
 function showReciteResult(){
   const total = recite.correct + recite.wrong;
@@ -1322,6 +1376,7 @@ function brResult(acc, total, wrongN){
   '</div>';
 }
 function exitRecite(){
+  for(const id of ['book-unit-controls','book-levels']){const el=$('#'+id);if(el)el.classList.remove('hidden');}
   const cover = document.querySelector('.book-detail-cover');
   if(cover) cover.classList.remove('hidden');
   const sb = $('#book-search');
@@ -1379,6 +1434,7 @@ applyRoute();
 
 /* ================= v10.3: 首页更新内容 ================= */
 var UPDATES = [
+  {d:'2026-10-25', v:'v11.9', t:'新增新东方雅思乱序版：50 个单元、3540 词（补入 1336 词）；支持按单元背诵、闪卡和练习；新增 24 组已复核近义表达，其余新词可练基础词义'},
   {d:'2026-10-25', v:'v11.8', t:'修复同义替换题答案提前显示、题干与例句不一致、反向解释错误；修正 engineer 等词条；优化深色模式选中和答题反馈颜色'},
   {d:'2026-08-12', v:'v11.7', t:'同义替换专项挑战（句内替换·连击）+ 键盘快捷键（WASD/方向键/空格）+ 错题自动进复习队列 + 词书完成度环形 + 每日一词改高级词汇'},
   {d:'2026-08-12', v:'v11.6', t:'体验完善：发音设置补全（语音检测/试听/具体语音）+ 闪卡正面去中文 + 新手引导 + 今日学习报告 + 搜索强化/导出图片PDF/云同步优化'},
@@ -1876,7 +1932,7 @@ function practiceUsableSynonyms(entry){
   return practiceSynonyms(entry).filter(function(s){return !practiceSpan(s,entry.w)&&!practiceSpan(entry.w,s);});
 }
 function practiceEntryUsable(entry, type){
-  return !['mcq','syn','listen'].includes(type) || practiceUsableSynonyms(entry).length>0;
+  return !['mcq','syn','listen','match'].includes(type) || practiceUsableSynonyms(entry).length>0;
 }
 function practicePattern(phrase){
   const escaped = String(phrase||'').trim().split(/\s+/).map(function(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }).join('\\s+');
@@ -2017,3 +2073,5 @@ document.addEventListener('keydown', function(e){
     }
   }
 });
+
+$('#p-types').addEventListener('click',()=>renderPracticeSetup());

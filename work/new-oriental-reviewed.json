@@ -1,0 +1,662 @@
+{
+  "reviewDate": "2026-10-25",
+  "reviewer": "Codex model review; not a human editorial sign-off",
+  "source": "Princeton WordNet 3.0 common synsets; original example sentences and definitions written for this site",
+  "pairs": [
+    {
+      "w": "counteract",
+      "s": [
+        "neutralize"
+      ],
+      "pos": "v.",
+      "c": "抵消；中和",
+      "e": "The treatment can neutralize the effects of the poison.",
+      "k": "neutralize",
+      "wordnet": [
+        {
+          "offset": "02543874",
+          "pos": "v",
+          "lemmas": [
+            "counteract",
+            "countervail",
+            "neutralize",
+            "counterbalance"
+          ],
+          "gloss": "oppose and mitigate the effects of by contrary actions; \"This will counteract the foolish actions of my colleagues\""
+        }
+      ],
+      "d": "to act against an effect and reduce it",
+      "note": "本条近义表达限定于“抵消；中和”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "barely",
+      "s": [
+        "hardly"
+      ],
+      "pos": "adv.",
+      "c": "几乎不；勉强",
+      "e": "She could hardly hear the announcement.",
+      "k": "hardly",
+      "wordnet": [
+        {
+          "offset": "00002621",
+          "pos": "r",
+          "lemmas": [
+            "barely",
+            "hardly",
+            "just",
+            "scarcely",
+            "scarce"
+          ],
+          "gloss": "only a very short time before; \"they could barely hear the speaker\"; \"we hardly knew them\"; \"just missed being hit\"; \"had scarcely rung the bell when the door flew open\"; \"would have scarce arrived before she would have found some excuse to leave\"- W.B.Yeats"
+        }
+      ],
+      "d": "only just; almost not",
+      "note": "本条近义表达限定于“几乎不；勉强”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "suitably",
+      "s": [
+        "appropriately"
+      ],
+      "pos": "adv.",
+      "c": "适当地；合适地",
+      "e": "The visitors were appropriately dressed for the ceremony.",
+      "k": "appropriately",
+      "wordnet": [
+        {
+          "offset": "00139508",
+          "pos": "r",
+          "lemmas": [
+            "appropriately",
+            "suitably",
+            "fittingly",
+            "befittingly",
+            "fitly"
+          ],
+          "gloss": "in an appropriate manner; \"he was appropriately dressed\""
+        }
+      ],
+      "d": "in a way that is appropriate for the situation",
+      "note": "本条近义表达限定于“适当地；合适地”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "traverse",
+      "s": [
+        "cross"
+      ],
+      "pos": "v.",
+      "c": "横穿；穿越",
+      "e": "The hikers will cross the valley before sunset.",
+      "k": "cross",
+      "wordnet": [
+        {
+          "offset": "01912159",
+          "pos": "v",
+          "lemmas": [
+            "traverse",
+            "track",
+            "cover",
+            "cross",
+            "pass over",
+            "get over",
+            "get across",
+            "cut through",
+            "cut across"
+          ],
+          "gloss": "travel across or pass over; \"The caravan covered almost 100 miles each day\""
+        },
+        {
+          "offset": "02685390",
+          "pos": "v",
+          "lemmas": [
+            "cross",
+            "traverse",
+            "span",
+            "sweep"
+          ],
+          "gloss": "to cover or extend over an area or time period; \"Rivers traverse the valley floor\", \"The parking lot spans 3 acres\"; \"The novel spans three centuries\""
+        }
+      ],
+      "d": "to travel across an area",
+      "note": "本条近义表达限定于“横穿；穿越”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "unravel",
+      "s": [
+        "untangle"
+      ],
+      "pos": "v.",
+      "c": "解开缠结",
+      "e": "She tried to untangle the wet rope.",
+      "k": "untangle",
+      "wordnet": [
+        {
+          "offset": "01520844",
+          "pos": "v",
+          "lemmas": [
+            "unravel",
+            "unknot",
+            "unscramble",
+            "untangle",
+            "unpick"
+          ],
+          "gloss": "become or cause to become undone by separating the fibers or threads of; \"unravel the thread\""
+        }
+      ],
+      "d": "to separate threads or strands that are tangled",
+      "note": "本条近义表达限定于“解开缠结”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "ingenuity",
+      "s": [
+        "inventiveness"
+      ],
+      "pos": "n.",
+      "c": "独创力；巧思",
+      "e": "The design shows considerable inventiveness.",
+      "k": "inventiveness",
+      "wordnet": [
+        {
+          "offset": "05633672",
+          "pos": "n",
+          "lemmas": [
+            "inventiveness",
+            "ingeniousness",
+            "ingenuity",
+            "cleverness"
+          ],
+          "gloss": "the power of creative imagination"
+        }
+      ],
+      "d": "the ability to produce clever and original ideas",
+      "note": "本条近义表达限定于“独创力；巧思”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "utilization",
+      "s": [
+        "use"
+      ],
+      "pos": "n.",
+      "c": "利用；使用",
+      "e": "The report examines the use of renewable energy.",
+      "k": "use",
+      "wordnet": [
+        {
+          "offset": "00947128",
+          "pos": "n",
+          "lemmas": [
+            "use",
+            "usage",
+            "utilization",
+            "utilisation",
+            "employment",
+            "exercise"
+          ],
+          "gloss": "the act of using; \"he warned against the use of narcotic drugs\"; \"skilled in the utilization of computers\""
+        }
+      ],
+      "d": "the act of using something",
+      "note": "本条近义表达限定于“利用；使用”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "geometrical",
+      "s": [
+        "geometric"
+      ],
+      "pos": "adj.",
+      "c": "几何的",
+      "e": "The tiles form a geometric pattern.",
+      "k": "geometric",
+      "wordnet": [
+        {
+          "offset": "02735208",
+          "pos": "a",
+          "lemmas": [
+            "geometric",
+            "geometrical"
+          ],
+          "gloss": "of or relating to or determined by geometry"
+        },
+        {
+          "offset": "01981009",
+          "pos": "s",
+          "lemmas": [
+            "geometric",
+            "geometrical"
+          ],
+          "gloss": "characterized by simple geometric forms in design and decoration; \"a buffalo hide painted with red and black geometric designs\""
+        }
+      ],
+      "d": "relating to geometry or geometric shapes",
+      "note": "本条近义表达限定于“几何的”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "squander",
+      "s": [
+        "waste"
+      ],
+      "pos": "v.",
+      "c": "浪费",
+      "e": "The council should not waste public money.",
+      "k": "waste",
+      "wordnet": [
+        {
+          "offset": "01158181",
+          "pos": "v",
+          "lemmas": [
+            "consume",
+            "squander",
+            "waste",
+            "ware"
+          ],
+          "gloss": "spend extravagantly; \"waste not, want not\""
+        },
+        {
+          "offset": "02268351",
+          "pos": "v",
+          "lemmas": [
+            "waste",
+            "blow",
+            "squander"
+          ],
+          "gloss": "spend thoughtlessly; throw away; \"He wasted his inheritance on his insincere friends\"; \"You squandered the opportunity to get and advanced degree\""
+        }
+      ],
+      "d": "to waste money, time or an opportunity",
+      "note": "本条近义表达限定于“浪费”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "countless",
+      "s": [
+        "innumerable"
+      ],
+      "pos": "adj.",
+      "c": "无数的",
+      "e": "The island is home to innumerable seabirds.",
+      "k": "innumerable",
+      "wordnet": [
+        {
+          "offset": "00301951",
+          "pos": "s",
+          "lemmas": [
+            "countless",
+            "infinite",
+            "innumerable",
+            "innumerous",
+            "multitudinous",
+            "myriad",
+            "numberless",
+            "uncounted",
+            "unnumberable",
+            "unnumbered",
+            "unnumerable"
+          ],
+          "gloss": "too numerous to be counted; \"incalculable riches\"; \"countless hours\"; \"an infinite number of reasons\"; \"innumerable difficulties\"; \"the multitudinous seas\"; \"myriad stars\"; \"untold thousands\""
+        }
+      ],
+      "d": "too many to count",
+      "note": "本条近义表达限定于“无数的”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "venerate",
+      "s": [
+        "revere"
+      ],
+      "pos": "v.",
+      "c": "崇敬",
+      "e": "Local residents revere the poet for her work.",
+      "k": "revere",
+      "wordnet": [
+        {
+          "offset": "01778568",
+          "pos": "v",
+          "lemmas": [
+            "reverence",
+            "fear",
+            "revere",
+            "venerate"
+          ],
+          "gloss": "regard with feelings of respect and reverence; consider hallowed or exalted or be in awe of; \"Fear God as your father\"; \"We venerate genius\""
+        }
+      ],
+      "d": "to regard someone with deep respect",
+      "note": "本条近义表达限定于“崇敬”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "rehearse",
+      "s": [
+        "practise"
+      ],
+      "pos": "v.",
+      "c": "排练",
+      "e": "The musicians practise the piece before the concert.",
+      "k": "practise",
+      "wordnet": [
+        {
+          "offset": "01723224",
+          "pos": "v",
+          "lemmas": [
+            "rehearse",
+            "practise",
+            "practice"
+          ],
+          "gloss": "engage in a rehearsal (of)"
+        }
+      ],
+      "d": "to practise a performance before presenting it",
+      "note": "本条近义表达限定于“排练”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "elude",
+      "s": [
+        "evade"
+      ],
+      "pos": "v.",
+      "c": "逃避；躲避",
+      "e": "The suspect managed to evade the police.",
+      "k": "evade",
+      "wordnet": [
+        {
+          "offset": "00809654",
+          "pos": "v",
+          "lemmas": [
+            "hedge",
+            "fudge",
+            "evade",
+            "put off",
+            "circumvent",
+            "parry",
+            "elude",
+            "skirt",
+            "dodge",
+            "duck",
+            "sidestep"
+          ],
+          "gloss": "avoid or try to avoid fulfilling, answering, or performing (duties, questions, or issues); \"He dodged the issue\"; \"she skirted the problem\"; \"They tend to evade their responsibilities\"; \"he evaded the questions skillfully\""
+        },
+        {
+          "offset": "02074377",
+          "pos": "v",
+          "lemmas": [
+            "elude",
+            "evade",
+            "bilk"
+          ],
+          "gloss": "escape, either physically or mentally; \"The thief eluded the police\"; \"This difficult idea seems to evade her\"; \"The event evades explanation\""
+        }
+      ],
+      "d": "to avoid being caught by someone",
+      "note": "本条近义表达限定于“逃避；躲避”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "stroll",
+      "s": [
+        "saunter"
+      ],
+      "pos": "v.",
+      "c": "悠闲地散步",
+      "e": "The visitors saunter along the river after lunch.",
+      "k": "saunter",
+      "wordnet": [
+        {
+          "offset": "01917980",
+          "pos": "v",
+          "lemmas": [
+            "stroll",
+            "saunter"
+          ],
+          "gloss": "walk leisurely and with no apparent aim"
+        }
+      ],
+      "d": "to walk slowly for pleasure",
+      "note": "本条近义表达限定于“悠闲地散步”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "refurbishment",
+      "s": [
+        "renovation"
+      ],
+      "pos": "n.",
+      "c": "翻新；整修",
+      "e": "The library is closed for renovation.",
+      "k": "renovation",
+      "wordnet": [
+        {
+          "offset": "14424517",
+          "pos": "n",
+          "lemmas": [
+            "renovation",
+            "restoration",
+            "refurbishment"
+          ],
+          "gloss": "the state of being restored to its former good condition; \"the inn was a renovation of a Colonial house\""
+        }
+      ],
+      "d": "work done to restore a building to good condition",
+      "note": "本条近义表达限定于“翻新；整修”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "remnant",
+      "s": [
+        "remainder"
+      ],
+      "pos": "n.",
+      "c": "剩余部分",
+      "e": "The remainder of the fabric was stored in a box.",
+      "k": "remainder",
+      "wordnet": [
+        {
+          "offset": "03286383",
+          "pos": "n",
+          "lemmas": [
+            "end",
+            "remainder",
+            "remnant",
+            "oddment"
+          ],
+          "gloss": "a piece of cloth that is left over after the rest has been used or sold"
+        }
+      ],
+      "d": "a small piece of fabric left after the rest is used",
+      "note": "本条近义表达限定于“剩余部分”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "awareness",
+      "s": [
+        "consciousness"
+      ],
+      "pos": "n.",
+      "c": "意识；认识",
+      "e": "The campaign increased public consciousness of the risks.",
+      "k": "consciousness",
+      "wordnet": [
+        {
+          "offset": "05675905",
+          "pos": "n",
+          "lemmas": [
+            "awareness",
+            "consciousness",
+            "cognizance",
+            "cognisance",
+            "knowingness"
+          ],
+          "gloss": "having knowledge of; \"he had no awareness of his mistakes\"; \"his sudden consciousness of the problem he faced\"; \"their intelligence and general knowingness was impressive\""
+        }
+      ],
+      "d": "knowledge or understanding of a situation",
+      "note": "本条近义表达限定于“意识；认识”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "dissonant",
+      "s": [
+        "discordant"
+      ],
+      "pos": "adj.",
+      "c": "不和谐的",
+      "e": "A discordant note interrupted the melody.",
+      "k": "discordant",
+      "wordnet": [
+        {
+          "offset": "01164250",
+          "pos": "s",
+          "lemmas": [
+            "discordant",
+            "disharmonious",
+            "dissonant",
+            "inharmonic"
+          ],
+          "gloss": "lacking in harmony"
+        }
+      ],
+      "d": "lacking musical harmony",
+      "note": "本条近义表达限定于“不和谐的”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "marvel",
+      "s": [
+        "wonder"
+      ],
+      "pos": "n.",
+      "c": "令人惊叹的事物",
+      "e": "The ancient bridge is an engineering wonder.",
+      "k": "wonder",
+      "wordnet": [
+        {
+          "offset": "07289588",
+          "pos": "n",
+          "lemmas": [
+            "wonder",
+            "marvel"
+          ],
+          "gloss": "something that causes feelings of wonder; \"the wonders of modern science\""
+        }
+      ],
+      "d": "something that causes great admiration or surprise",
+      "note": "本条近义表达限定于“令人惊叹的事物”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "outrage",
+      "s": [
+        "indignation"
+      ],
+      "pos": "n.",
+      "c": "愤慨",
+      "e": "The announcement caused widespread indignation.",
+      "k": "indignation",
+      "wordnet": [
+        {
+          "offset": "07517737",
+          "pos": "n",
+          "lemmas": [
+            "indignation",
+            "outrage"
+          ],
+          "gloss": "a feeling of righteous anger"
+        }
+      ],
+      "d": "strong anger at something considered unfair",
+      "note": "本条近义表达限定于“愤慨”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "triumph",
+      "s": [
+        "victory"
+      ],
+      "pos": "n.",
+      "c": "胜利",
+      "e": "The team celebrated its first victory of the season.",
+      "k": "victory",
+      "wordnet": [
+        {
+          "offset": "07473441",
+          "pos": "n",
+          "lemmas": [
+            "victory",
+            "triumph"
+          ],
+          "gloss": "a successful ending of a struggle or contest; \"a narrow victory\"; \"the general always gets credit for his army's victory\"; \"clinched a victory\"; \"convincing victory\"; \"the agreement was a triumph for common sense\""
+        }
+      ],
+      "d": "a successful result in a struggle or contest",
+      "note": "本条近义表达限定于“胜利”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "treasure",
+      "s": [
+        "cherish"
+      ],
+      "pos": "v.",
+      "c": "珍爱",
+      "e": "Many residents cherish memories of the old market.",
+      "k": "cherish",
+      "wordnet": [
+        {
+          "offset": "01776214",
+          "pos": "v",
+          "lemmas": [
+            "care for",
+            "cherish",
+            "hold dear",
+            "treasure"
+          ],
+          "gloss": "be fond of; be attached to"
+        }
+      ],
+      "d": "to value something deeply",
+      "note": "本条近义表达限定于“珍爱”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "confidential",
+      "s": [
+        "secret"
+      ],
+      "pos": "adj.",
+      "c": "保密的",
+      "e": "The documents contain secret information.",
+      "k": "secret",
+      "wordnet": [
+        {
+          "offset": "01859571",
+          "pos": "s",
+          "lemmas": [
+            "confidential",
+            "secret"
+          ],
+          "gloss": "(of information) given in confidence or in secret; \"this arrangement must be kept confidential\"; \"their secret communications\""
+        }
+      ],
+      "d": "intended to be kept private",
+      "note": "本条近义表达限定于“保密的”这一义项；其他义项和搭配需另行判断。"
+    },
+    {
+      "w": "eternal",
+      "s": [
+        "everlasting"
+      ],
+      "pos": "adj.",
+      "c": "永恒的",
+      "e": "The poem explores the idea of everlasting love.",
+      "k": "everlasting",
+      "wordnet": [
+        {
+          "offset": "01755024",
+          "pos": "s",
+          "lemmas": [
+            "ageless",
+            "aeonian",
+            "eonian",
+            "eternal",
+            "everlasting",
+            "perpetual",
+            "unending",
+            "unceasing"
+          ],
+          "gloss": "continuing forever or indefinitely; \"the ageless themes of love and revenge\"; \"eternal truths\"; \"life everlasting\"; \"hell's perpetual fires\"; \"the unending bliss of heaven\""
+        }
+      ],
+      "d": "continuing for ever",
+      "note": "本条近义表达限定于“永恒的”这一义项；其他义项和搭配需另行判断。"
+    }
+  ]
+}

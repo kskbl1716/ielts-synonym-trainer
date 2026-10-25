@@ -14,7 +14,7 @@ vm.runInContext(data+'\n'+shuffle+'\n'+helpers,context,{timeout:5000});
 const result=vm.runInContext(`(function(){
   const stats={entries:WORDS.length,pairs:0,questionCases:0,excludedPairs:0,gap:0,sentence:0,word:0};
   function check(ok,message){if(!ok)throw new Error(message);}
-  check(WORDS.length===6533,'word count changed');
+  check(WORDS.length===7869,'word count changed');
   check(new Set(WORDS.map(w=>practiceKey(w.w))).size===WORDS.length,'duplicate word IDs');
   check(!WORDS.find(w=>w.w==='engineer').s.some(s=>['planner','designer'].includes(s)),'engineer bad pair remains');
   for(const w of WORDS){

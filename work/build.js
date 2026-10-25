@@ -15,6 +15,7 @@ const { V10PART2_ADD } = require('./v10-part2-add.js');
 const { PART2_WORDS } = require('./v10-part2-words.js');
 const { V10PHRASAL } = require('./v10-phrasal-words.js');
 const { SYNNOTE } = require('./synnote.js');
+const NEW_ORIENTAL = require('./new-oriental-ielts.json');
 const V10LISTEN = [].concat(
   require('./v10-listening-a1.js').V10LIST_A1,
   require('./v10-listening-a2.js').V10LIST_A2,
@@ -170,15 +171,20 @@ const existing = entries.map(l => {
   return obj;
 });
 const all = existing.concat(NEW.map(w => Object.assign({}, w, { z: w.z || 'l' }))).concat(V4NEW).concat(V5NEW).concat(V6NEW).concat(V7NEW).concat(V8NEW).concat(V10LISTEN).concat(V10JQ).concat(V10ZJ).concat(V10AWL).concat(V10B9).concat(V10OX).concat(V10NAWL).concat(V10SPOKEN_ADD).concat(V10CAMB_ADD).concat(V10CHART_ADD).concat(V10PART2_ADD).concat(V10PHRASAL);
+// 新词只追加；已有词只增加词书归属，保持原词条标识和内容。
+const orientalHeads = new Set(NEW_ORIENTAL.units.flatMap(u=>u.words));
+all.forEach(w=>{ if(orientalHeads.has(w.w)){ if(!Array.isArray(w.b))w.b=['default']; w.b=[...w.b,'new-oriental-ielts']; } });
+all.push(...NEW_ORIENTAL.entries.map(w=>({...w,b:w.b.slice()})));
 const seen = new Set();
 all.forEach(w => {
   if (seen.has(w.w)) throw new Error('duplicate word: ' + w.w);
   seen.add(w.w);
   if (!Array.isArray(w.b) || !w.b.length) w.b = ['default']; // 老词默认归入「内置词库」
   w.b.forEach(id => { if (!BOOK_IDS.has(id)) throw new Error('bad book id ' + id + ' for ' + w.w); });
-  ['t','w','s','c','e','k','p','pos','d','z'].forEach(f => { if (w[f] === undefined || w[f] === '') throw new Error('missing field ' + f + ' for ' + w.w); });
+  ['t','w','c','p','pos','z'].forEach(f => { if (w[f] === undefined || w[f] === '') throw new Error('missing field ' + f + ' for ' + w.w); });
+  ['e','k','d'].forEach(f=>{ if(typeof w[f]!=='string')throw new Error('bad optional field '+f+' for '+w.w); });
   if (w.z !== 'l' && w.z !== 'w') throw new Error('bad zone for ' + w.w);
-  if (!Array.isArray(w.s) || !w.s.length) throw new Error('bad synonyms for ' + w.w);
+  if (!Array.isArray(w.s) || (!w.s.length && !w.b.includes('new-oriental-ielts'))) throw new Error('bad synonyms for ' + w.w);
 });
 const zc = all.reduce((a,w)=>{ a[w.z]=(a[w.z]||0)+1; return a; }, {});
 console.log('existing:', existing.length, '| new:', NEW.length, '| v4new:', V4NEW.length, '| total:', all.length, '| zones:', JSON.stringify(zc));
@@ -232,7 +238,7 @@ all.forEach(w => {
   w.mn = d ? d.mn : '';
 });
 /* ---------- 1.47 近义词辨析 note（P4）：查表注入，缺省空串（可选字段） ---------- */
-all.forEach(w => { w.note = SYNNOTE[w.w] ? SYNNOTE[w.w].note : ''; });
+all.forEach(w => { w.note = SYNNOTE[w.w] ? SYNNOTE[w.w].note : (w.note||''); });
 
 /* ---------- 1.5 词书校验 ---------- */
 const bc = {};
@@ -259,7 +265,11 @@ const WORDS_RAW_LIT = 'const WORDS_K=' + JSON.stringify(WORDS_K) + ';\nconst WOR
    收益：改 UI/修 bug 时用户不再重下整个词库，词库靠 ETag 命中 304。
    注意：外链是同步阻塞 script，执行顺序仍严格早于下方内联代码，WORDS 的
    顶层 const 在全局词法环境中对后续 script 可见，行为与内联时一致。 */
-fs.writeFileSync('outputs/words.js', WORDS_RAW_LIT, 'utf8');
+const contentNotices='/*\nNew Oriental book membership: WordCatcher v0.16.0 compiled catalog (2026-09-19 import); original source terms retained.\n'+
+  'New word difficulty ranks derived from hermitdave/FrequencyWords content/2018/en/en_50k.txt; content CC-BY-SA-4.0: https://creativecommons.org/licenses/by-sa/4.0/ . Existing word levels retained.\n'+
+  '24 new synonym relations checked against Princeton WordNet 3.0; authored examples and sense restrictions: work/new-oriental-reviewed.json .\n'+
+  fs.readFileSync('work/licenses/WordNet-3.0-LICENSE.txt','utf8')+'\n*/\n';
+fs.writeFileSync('outputs/words.js', contentNotices+WORDS_RAW_LIT, 'utf8');
 console.log('words.js written, size:', Buffer.byteLength(WORDS_RAW_LIT));
 /* 标记必须落在 script 内部（它们是 JS 注释，裸露在 HTML 里会显示成正文）：
    WORDS_START 收尾上半段 script → 外链 → 重开 script 并补回 'use strict'

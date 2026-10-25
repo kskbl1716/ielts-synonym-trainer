@@ -36,6 +36,15 @@ The MIT grant covers only original application code and its technical documentat
 | 口语 Part 2 专题 | 按六类口语话题汇编 | 自有 | 不纳入本次 MIT 授权；内容许可另行确认。 |
 | 学术短语动词 | 按学术短语动词汇编 | 自有 | 不纳入本次 MIT 授权；内容许可另行确认。 |
 
+## 新东方雅思词书与本次补充（2026-10-25）
+
+- 原书单元与词序来自用户当时提供的目录，经 WordCatcher 2026-09-19 转换。现从 [WordCatcher v0.16.0 公开包](https://github.com/kskbl1716/word-catcher-releases/releases/tag/v0.16.0)提取雅思部分，保留 50 单元、3540 词的编排。转换资源整体 SHA-256 为 `3de5ec75b919ca8d42c9b2ff2ecd7bb34a8234b91f42e4054fdb6481238b6f2d`。本仓库不保存原始 HTML 或另一册四级内容。
+- 基础内容沿用已提取的词书字段；新编 123 条英文释义与 175 条例句，见 `work/new-oriental-definitions.tsv` 和 `work/new-oriental-examples.tsv`。24 组近义表达的限定义项、证据和本站编写例句见 `work/new-oriental-reviewed.json`。模型复核不等于独立人工编辑验收。
+- 近义词集合的核对依据为 [Princeton WordNet 3.0](https://wordnet.princeton.edu/)。保存其[完整许可](work/licenses/WordNet-3.0-LICENSE.txt)，生成的两份 `words.js` 也保留许可正文。数据镜像下载自 [NLTK 数据包](https://github.com/nltk/nltk_data/blob/gh-pages/packages/corpora/wordnet.zip)。未把上下位关系、相近词形或全部关联词自动导入为同义词。
+- 仅追加词条的难度使用 [hermitdave/FrequencyWords 2018 英语词频](https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/en/en_50k.txt)排名，沿用本站阈值；旧词难度不变。其内容按 [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供，此项派生字段保留该许可。来源文件哈希保存在导入记录中；未将其内容误标为代码的 MIT 许可。
+- refurbishment 和 ingest 的音标分别参照 [Cambridge refurbishment](https://dictionary.cambridge.org/dictionary/english/refurbishment) 与 [Cambridge ingest 发音](https://dictionary.cambridge.org/us/pronunciation/english/ingest)核对。未复制音频、网页或其整段释义。
+- 原词书、目录编排与原有释义保留各自来源条款，不受本项目代码 MIT 授权覆盖。旧包中的资源审核登记不自动扩展为新网站的转载范围；本地接入不表示已经发布，也不构成独立版权认证。
+
 ## 第三方软件
 
 仓库包含 `supabase.js` 和 `outputs/supabase.js`。它们属于第三方 SDK，不是本项目维护者的原创代码。`work/build.js` 注释将版本标为 `2.112.3`，但当前公开快照缺少构建所需的 `work/supabase.js`，且未发现随上述打包文件保存的独立许可文本。

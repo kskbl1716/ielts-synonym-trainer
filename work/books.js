@@ -16,6 +16,7 @@ const BOOKS = [
   {id:'camb',      name:'剑桥18-20话题词', desc:'剑桥 18-20 真题高频话题词',  icon:'📕', zone:'both', source:'本工具链按剑桥 18-20 高频话题汇编（非抓取原文）', license:'自有', words:200},
   {id:'chart',     name:'写作图表词',     desc:'雅思写作 Task1 图表描述语言', icon:'📈', zone:'w',    source:'本工具链按 Task1 图表语言汇编',     license:'自有',           words:302},
   {id:'part2',     name:'口语 Part2 专题', desc:'人物/地点/物品/经历/事件/活动', icon:'🗂️', zone:'l',    source:'本工具链按口语 Part2 六大话题汇编', license:'自有',           words:344},
-  {id:'phrasal',   name:'学术短语动词',   desc:'雅思高频学术短语动词',       icon:'🔗', zone:'both', source:'本工具链按学术短语动词汇编',       license:'自有',           words:171}
+  {id:'phrasal',   name:'学术短语动词',   desc:'雅思高频学术短语动词',       icon:'🔗', zone:'both', source:'本工具链按学术短语动词汇编',       license:'自有',           words:171},
+  {id:'new-oriental-ielts',name:'新东方雅思词汇（乱序版）',desc:'词根＋联想记忆法 · 原书 50 个 Word List',icon:'📘',zone:'both',source:'用户提供的原书目录 · WordCatcher v0.16.0 词表',license:'学习内容保留原来源条款',words:3540,units:require('./new-oriental-ielts.json').units}
 ];
 module.exports = { BOOKS };

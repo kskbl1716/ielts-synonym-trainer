@@ -43,11 +43,11 @@ function assignLv(all) {
     const pairs = vm.runInNewContext(fs.readFileSync(previous,'utf8')+'\nWORDS.map(w=>[w.w,Number(w.lv)])', {}, {timeout:3000});
     const levels = new Map(pairs);
     for (const w of all) {
-      const lv = levels.get(w.w);
+      const lv = levels.has(w.w) ? levels.get(w.w) : Number(w.lv);
       if (![1,2,3].includes(lv)) throw new Error('Missing saved level for '+w.w+'; restore freq-en.txt to classify new words');
       w.lv = lv;
     }
-    console.log('lv: preserved committed levels for '+all.length+' existing entries (freq-en.txt unavailable)');
+    console.log('lv: preserved saved/imported levels for '+all.length+' existing entries (freq-en.txt unavailable)');
     return all;
   }
   const rank = rankMap();
