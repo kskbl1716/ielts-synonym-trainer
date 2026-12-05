@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for f in index.html words.js supabase.js sw.js robots.txt sitemap.xml BingSiteAuth.xml .nojekyll; do
+          for f in index.html words.js supabase.js sw.js icon.svg manifest.webmanifest robots.txt sitemap.xml BingSiteAuth.xml .nojekyll; do
             if [ -f "$f" ]; then cp "$f" _site/; else echo "::warning::缺少 $f"; fi
           done
           if [ ! -f _site/index.html ]; then
