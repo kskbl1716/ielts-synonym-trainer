@@ -5,7 +5,7 @@
    说明：
    - 提交信息必填（完整信息含 Co-Authored-By 尾部）
    - 额外文件参数：本次新增的、未纳入 git 跟踪的文件（如 TROUBLESHOOTING.md）
-   - --e2e：若本地 8000 服务器 + 9223 调试浏览器都在，先跑 e2e-v7.ps1 再发布；不在则警告跳过
+   - --e2e：若本地 8000 服务器 + 9223 调试浏览器都在，先跑 qa-all.js 再发布；不在则警告跳过
    - 已跟踪文件的改动用 `git add -u` 全收；push 走 push-gh.js（GitHub 主域被墙，勿用 git push）
 */
 const { execSync } = require('child_process');
@@ -33,11 +33,15 @@ fs.copyFileSync('outputs/words.js', 'words.js');
 console.log('▶ copy outputs/words.js → words.js');
 fs.copyFileSync('outputs/supabase.js', 'supabase.js');
 console.log('▶ copy outputs/supabase.js → supabase.js');
+if (fs.existsSync('outputs/sw.js')) {
+  fs.copyFileSync('outputs/sw.js', 'sw.js');
+  console.log('▶ copy outputs/sw.js → sw.js');
+}
 
 /* 2. 可选 e2e（需 server+browser 在跑） */
 if (doE2E){
   if (up('http://127.0.0.1:8000/') && up('http://127.0.0.1:9223/json')){
-    run('powershell.exe -NoProfile -ExecutionPolicy Bypass -File work/e2e-v7.ps1');
+    run('node work/qa-all.js');
   } else {
     console.warn('⚠️ 本地 server(8000) 或调试浏览器(9223) 未在跑，跳过 e2e（建议先手动跑）。');
   }
@@ -45,7 +49,7 @@ if (doE2E){
 
 /* 3. git commit（本地留痕） */
 run('git add -u');
-run('git add outputs/words.js words.js');
+run('git add outputs/words.js words.js outputs/sw.js sw.js');
 if (extraFiles.length) run('git add ' + extraFiles.map(f => '"' + f.replace(/"/g, '\\"') + '"').join(' '));
 run('git commit -m "' + msg.replace(/"/g, '\\"') + '"');
 

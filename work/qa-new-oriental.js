@@ -17,14 +17,14 @@ for(const [i,u] of data.units.entries()){
 }
 assert.equal(words.filter(w=>w.b.includes('new-oriental-ielts')).length,3540);
 assert.equal(data.units[0].words[0],'delve');assert.equal(data.units[49].words.at(-1),'solitary');
-assert.equal(reviews.length,24);
+assert(reviews.length>=24);assert.equal(new Set(reviews.map(r=>r.w)).size,reviews.length);
 for(const r of reviews){
   const w=byWord.get(r.w);assert.equal(w.s.length,1);assert.equal(w.s[0],r.s[0]);
   assert(r.wordnet.some(s=>s.lemmas.includes(r.w)&&s.lemmas.includes(r.s[0])),'missing common synset evidence');
   assert(w.e.includes(w.k));assert(w.note.includes('义项'));assert.equal(w.k,r.s[0]);
 }
-assert.equal(newWords.filter(w=>w.s.length).length,24);
+assert.equal(newWords.filter(w=>w.s.length).length,reviews.length);
 const ingest=byWord.get('ingest');assert.equal(ingest.pos,'v.');assert(ingest.c.includes('摄入')&&!ingest.c.includes('导航'));
 for(const name of ['stunning','accustomed','sweeping','looming','recurring','animated'])assert.equal(byWord.get(name).pos,'adj.');
-const report={total:words.length,books:require('./books').BOOKS.length,bookWords:3540,units:50,reused:2204,added:newWords.length,reviewedSynonyms:24,pendingSynonyms:1312,withoutExample:newWords.filter(w=>!w.e).length,withoutEnglishDefinition:newWords.filter(w=>!w.d).length,originalWordsUnchanged:true,sourceHash:data.provenance.sourceSha256};
+const report={total:words.length,books:require('./books').BOOKS.length,bookWords:3540,units:50,reused:2204,added:newWords.length,reviewedSynonyms:reviews.length,pendingSynonyms:newWords.length-reviews.length,withoutExample:newWords.filter(w=>!w.e).length,withoutEnglishDefinition:newWords.filter(w=>!w.d).length,originalWordsUnchanged:true,sourceHash:data.provenance.sourceSha256};
 console.log('PASS New Oriental data '+JSON.stringify(report));

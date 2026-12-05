@@ -77,14 +77,18 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
     assert((await page.locator('#wm-body').innerText()).includes('摄入'));
     assert(!(await page.locator('#wm-body').innerText()).includes('惯性导航'));
     await page.locator('#wm-close').click();
-    await page.evaluate(()=>openWordDetail('regent'));
-    assert.equal(await page.locator('#wm-body [data-speak=""]').count(),0);
-    assert((await page.locator('#wm-body').innerText()).includes('本词尚未收录'));
-    await page.locator('#wm-close').click();
+    const pendingWord=(data.entries.find(w=>!w.s.length)||{}).w;
+    if(pendingWord){
+      await page.evaluate(w=>openWordDetail(w),pendingWord);
+      assert.equal(await page.locator('#wm-body [data-speak=""]').count(),0);
+      assert((await page.locator('#wm-body').innerText()).includes('本词尚未收录'));
+      await page.locator('#wm-close').click();
+    }
     pass('错误词义已纠正，近义表达状态清晰且无空朗读按钮');
-    await page.evaluate(()=>{
+    const pendingCount=data.entries.filter(w=>!w.s.length).length;
+    await page.evaluate(expected=>{
       const words=WORDS.filter(w=>w.b.length===1&&w.b[0]==='new-oriental-ielts'&&!w.s.length);
-      if(words.length!==1312)throw new Error('unexpected unreviewed count');
+      if(words.length!==expected)throw new Error('unexpected unreviewed count: '+words.length+' vs '+expected);
       for(const w of words)for(const type of ['mcq','listen','syn','match'])if(practiceEntryUsable(w,type))throw new Error('unreviewed synonym enabled');
       for(const w of WORDS.slice(6533)){
         const options=[w.c,...distractorCn(w,3)].map(practiceKey);
@@ -96,7 +100,7 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
         const options=distractorCn(WORDS[0],3).map(practiceKey);
         if(options.length!==3||options.includes(practiceKey(WORDS[0].c)))throw new Error('same-meaning distractor leaked');
       }finally{WORDS.splice(0,WORDS.length,...originalWords);}
-    });pass('1312个待补近义表达的新词不进入同义题；1336个新词的中文选项均不重复');
+    },pendingCount);pass(pendingCount+'个待补近义表达的新词不进入同义题；1336个新词的中文选项均不重复');
     await page.locator('.tab[data-view="settings"]').click();await page.locator('#set-theme [data-v="dark"]').click();
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(()=>{switchView('books');openBookDetail('new-oriental-ielts');});

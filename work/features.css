@@ -87,7 +87,7 @@ html[data-theme="dark"] .opt .k{color:var(--primary-hi)}
 html[data-theme="dark"] :is(.opt.correct,.opt.wrong) .k{color:#0b111c}
 html[data-theme="dark"] .tab.active{color:#fff}
 html[data-theme="dark"] .goal-presets .btn.active,html[data-theme="dark"] #set-goal-presets .btn.active{background:var(--primary-l);color:var(--primary-hi);border-color:var(--primary-hi)}
-html[data-theme="dark"] :is(.search-wrap input,.goal-custom input,.dict-row input){background:var(--card-2);color:var(--ink)}
+html[data-theme="dark"] :is(.search-wrap input,.goal-custom input,.dict-row input,#book-search,#fb-contact){background:var(--card-2);color:var(--ink)}
 html[data-theme="dark"] .cal-cell{background:var(--card-2);color:var(--ink)}
 html[data-theme="dark"] .checkin-now{background:var(--card-2);border-color:var(--line-2)}
 html[data-theme="dark"] .tip{background:#2a2415;border-color:#4a3c1d;color:#f0d9a8}
@@ -150,7 +150,8 @@ html[data-theme="dark"] .cloud-card{background:#16202e;border-color:#2a3a52}
 .cc-sub{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6}
 /* ===== v7.1: 意见反馈 ===== */
 #feedback-panel textarea{width:100%;box-sizing:border-box;min-height:96px;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:14px;background:var(--card);color:var(--ink);resize:vertical}
-#feedback-panel textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(44,79,143,.12)}
+#feedback-panel textarea:focus,#fb-contact:focus,#book-search:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(44,79,143,.12)}
+#fb-contact,#book-search{width:100%;box-sizing:border-box;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:14px;background:var(--card);color:var(--ink);transition:.18s}
 .fb-select{padding:9px 11px;border:1.5px solid var(--line);border-radius:11px;font:inherit;font-size:14px;background:var(--card);color:var(--ink)}
 .fb-status{margin-left:10px;font-size:13px;color:var(--muted)}
 .fb-status.ok{color:var(--green)}
@@ -328,6 +329,8 @@ html[data-theme="dark"] .fg-item{border-bottom-color:var(--line)}
 .wm-note{font-size:13px;color:var(--ink);background:var(--green-l);border:1px dashed var(--green);border-radius:10px;padding:9px 12px;line-height:1.7}
 html[data-theme="dark"] .wm-note{background:#0d2b1c;border-color:#1f4a33;color:#c9e9d8}
 /* ===== v11.5 P5: 星标 / 提醒 / 错题主题分析 ===== */
+.btn-amber{background:linear-gradient(130deg,#a86510,#bf7919);color:#fff;box-shadow:0 6px 16px rgba(168,101,16,.26)}
+.btn-amber:hover{filter:brightness(1.06);transform:translateY(-1px)}
 .star-btn{font-size:16px;padding:3px;line-height:1}
 .star-btn.on{filter:drop-shadow(0 0 3px rgba(201,138,46,.7))}
 #set-remind-time{width:130px;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;background:var(--card);color:var(--ink)}
@@ -352,7 +355,7 @@ html[data-layout="mobile"] .home-hero{padding:12px 14px}
 html[data-layout="mobile"] .stat-card{padding:10px 6px}
 html[data-layout="mobile"] .stat-card .num{font-size:18px}
 html[data-layout="mobile"] .btn{white-space:nowrap}
-html[data-layout="mobile"] .chip,.html[data-layout="mobile"] .btn-sm{padding:8px 12px}
+html[data-layout="mobile"] .chip,html[data-layout="mobile"] .btn-sm{padding:8px 12px}
 html[data-layout="mobile"] .modal{padding:18px 14px;max-width:94vw}
 html[data-layout="mobile"] .modal-mask{padding:10px}
 html[data-layout="mobile"] .home-hero-stats{flex-wrap:wrap;gap:8px}

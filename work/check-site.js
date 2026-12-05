@@ -75,7 +75,10 @@ const get = (url, headers) => new Promise((res) => {
   T('words.js 可达 HTTP 200', wjs.status === 200, 'status=' + wjs.status + ' size=' + Buffer.byteLength(wjs.body || ''));
   const ws = (wjs.body || '').match(/const WORDS_RAW=\[([\s\S]*?)\n\];/);
   const wordCount = ws ? (ws[1].match(/\n\[/g) || []).length : 0;
-  T('词库 WORDS 计数', wordCount === 6533, 'count=' + wordCount);
+  const localWordsPath = path.join(__dirname, '..', 'outputs', 'words.js');
+  const localWMatch = fs.existsSync(localWordsPath) ? fs.readFileSync(localWordsPath, 'utf8').match(/const WORDS_RAW=\[([\s\S]*?)\n\];/) : null;
+  const expectedWords = localWMatch ? (localWMatch[1].match(/\n\[/g) || []).length : 7869;
+  T('词库 WORDS 计数', wordCount === expectedWords, 'count=' + wordCount + ' expected=' + expectedWords);
 
   /* 2. 静态文件 */
   const robots = await get(SITE + 'robots.txt');

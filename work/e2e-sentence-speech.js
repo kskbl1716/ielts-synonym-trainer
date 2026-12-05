@@ -81,9 +81,17 @@ class CDP {
     bindReciteEvents(); renderReciteCard();
     results.push(testButton('词书背诵例句朗读', '#br-ex-speak'));
 
-    prac={idx:1,q:null}; pDir='forward';
-    renderSyn(sample);
-    results.push(testButton('同义替换题例句朗读', '#quiz-body .syn-q-ex .sentence-speak'));
+    prac={idx:1,q:null,type:'syn',queue:[sample],score:0,wrongs:[],answered:false}; pDir='reverse';
+    renderSyn(Object.assign({}, sample, {s:[sample.k]}));
+    results.push(testButton('同义替换题反向例句朗读', '#quiz-body .syn-q-ex .sentence-speak'));
+
+    prac={idx:1,q:null,type:'syn',queue:[sample],score:0,wrongs:[],answered:false}; pDir='forward';
+    renderSyn(Object.assign({}, sample, {s:[sample.k]}));
+    const preBtn = document.querySelector('#quiz-body .syn-q-ex .sentence-speak');
+    results.push({name:'同义替换题正向挖空答前防泄题',ok:!preBtn,detail:preBtn?'违规渲染了朗读按钮':'未泄题'});
+    const optBtn = document.querySelector('#quiz-body .opt[data-opt="'+sample.k+'"]');
+    if(optBtn) optBtn.click();
+    results.push(testButton('同义替换题答后反馈例句朗读', '#feedback .sentence-speak'));
     return results;
   })()`);
   let failures = 0;

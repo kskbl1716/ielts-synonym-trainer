@@ -44,28 +44,43 @@ function checkWords(){
 /* 2.1 发布脚本必须把构建三件套全部复制到 Pages 根目录 */
 function checkReleaseArtifacts(){
   const src = fs.readFileSync(path.join(ROOT, 'work', 'release.js'), 'utf8');
-  const files = ['index.html', 'words.js', 'supabase.js'];
+  const pages = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8');
+  const files = ['index.html', 'words.js', 'supabase.js', 'sw.js'];
   const missing = files.filter((name) => !src.includes("fs.copyFileSync('outputs/" + name + "', '" + name + "')"));
-  T('发布复制三件套', missing.length === 0, missing.length ? '缺少=' + missing.join(',') : files.join(' + '));
+  const missingPages = files.filter((name) => !pages.includes(name));
+  T('发布复制四件套', missing.length === 0 && missingPages.length === 0, (missing.length || missingPages.length) ? ('缺少=' + missing.concat(missingPages).join(',')) : files.join(' + '));
+  const swPath = path.join(ROOT, 'outputs', 'sw.js');
+  try {
+    const swSrc = fs.readFileSync(swPath, 'utf8');
+    new Function(swSrc);
+    T('Service Worker 语法与版本哈希', !swSrc.includes('__CACHE_HASH__'), 'sw.js 就绪');
+  } catch (e) {
+    T('Service Worker 语法与版本哈希', false, e.message);
+  }
 }
 
 /* 3. 构建幂等（连续两次 build 字节一致 = 不双注入）
    注意：stdio:'inherit'（不用 'pipe'）——DSH 沙箱禁止子进程 stdio 管道捕获（EPERM），
    且 build/e2e 的成败本就靠 exit code 判定，不需要捕获 stdout。 */
 function checkBuildIdempotent(){
+  const SW_JS = path.join(ROOT, 'outputs', 'sw.js');
   const before = fs.readFileSync(OUT);
   const beforeW = fs.existsSync(WORDS_JS) ? fs.readFileSync(WORDS_JS) : null;
+  const beforeS = fs.existsSync(SW_JS) ? fs.readFileSync(SW_JS) : null;
   try {
     execSync('node work/build.js', { cwd: ROOT, stdio: 'inherit' });
     const once = fs.readFileSync(OUT);
     const onceW = fs.readFileSync(WORDS_JS);
+    const onceS = fs.readFileSync(SW_JS);
     execSync('node work/build.js', { cwd: ROOT, stdio: 'inherit' });
     const twice = fs.readFileSync(OUT);
     const twiceW = fs.readFileSync(WORDS_JS);
-    T('构建幂等', once.equals(twice) && onceW.equals(twiceW), '两次 build 字节一致（index + words）');
-    T('产物最新', once.equals(before) && (beforeW ? onceW.equals(beforeW) : true), 'build 后与源一致');
+    const twiceS = fs.readFileSync(SW_JS);
+    T('构建幂等', once.equals(twice) && onceW.equals(twiceW) && onceS.equals(twiceS), '两次 build 字节一致（index + words + sw）');
+    T('产物最新', once.equals(before) && (beforeW ? onceW.equals(beforeW) : true) && (beforeS ? onceS.equals(beforeS) : true), 'build 后与源一致');
     fs.writeFileSync(OUT, before);   // 恢复（幂等时本就一样）
     if (beforeW) fs.writeFileSync(WORDS_JS, beforeW);
+    if (beforeS) fs.writeFileSync(SW_JS, beforeS);
   } catch (e) {
     T('构建', false, e.message);
   }
@@ -80,7 +95,7 @@ function e2eReady(){
   });
 }
 function runE2E(){
-  const suite = ['e2e-v11-srs', 'e2e-v10-m2', 'e2e-v10-m3', 'e2e-v10-m4', 'e2e-fix-resagain', 'e2e-fix-phint', 'e2e-sentence-speech'];
+  const suite = ['e2e-v11-srs', 'e2e-v10-m2', 'e2e-v10-m3', 'e2e-v10-m4', 'e2e-sentence-speech', 'e2e-audit-fixes'];
   let pass = 0, fail = 0;
   for (const s of suite){
     try {
@@ -102,6 +117,14 @@ function runE2E(){
   catch(e) { T('全词库出题约束',false,e.message); }
   try { execSync('node work/qa-new-oriental.js', {cwd:ROOT,stdio:'inherit'}); T('新东方词书与旧词兼容',true); }
   catch(e) { T('新东方词书与旧词兼容',false,e.message); }
+  try { execSync('node work/qa-answer-transaction.js', {cwd:ROOT,stdio:'inherit'}); T('答题事务与配额失败保护',true); }
+  catch(e) { T('答题事务与配额失败保护',false,e.message); }
+  try { execSync('node work/qa-cloud.js', {cwd:ROOT,stdio:'inherit'}); T('云同步与CAS回归',true); }
+  catch(e) { T('云同步与CAS回归',false,e.message); }
+  try { execSync('node work/qa-progress-state.js', {cwd:ROOT,stdio:'inherit'}); T('进度状态CRDT内核',true); }
+  catch(e) { T('进度状态CRDT内核',false,e.message); }
+  try { execSync('node work/qa-audit-fixes.js', {cwd:ROOT,stdio:'inherit'}); T('对抗式审查回归测试',true); }
+  catch(e) { T('对抗式审查回归测试',false,e.message); }
   checkReleaseArtifacts();
   checkBuildIdempotent();
   if (await e2eReady()){

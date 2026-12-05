@@ -49,14 +49,14 @@
   }
   function probeCloud(cb){
     if(!CFG.url || !CFG.anon){ cloudUp = false; if(cb) cb(); return; }
-    var done = false;
-    function finish(ok){ if(done) return; done = true; cloudUp = ok; if(cb) cb(); }
+    var done = false, timer = null;
+    function finish(ok){ if(done) return; done = true; clearTimeout(timer); cloudUp = ok; if(cb) cb(); }
     try{
-      var timer = setTimeout(function(){ finish(false); }, 8000);
+      timer = setTimeout(function(){ finish(false); }, 8000);
       fetch(String(CFG.url).replace(/\/+$/, '') + '/auth/v1/settings', {
         method: 'GET', headers: { 'apikey': CFG.anon }
-      }).then(function(r){ clearTimeout(timer); finish(!!r); })
-        .catch(function(){ clearTimeout(timer); finish(false); });
+      }).then(function(r){ finish(!!(r && r.ok)); })
+        .catch(function(){ finish(false); });
     }catch(e){ finish(false); }
   }
 
@@ -128,18 +128,20 @@
       }catch(e){ return ''; }
     }
     var syncInfo = '<div class="cc-row"><span>🔄 ' + (loadingCloud ? '正在同步' : dirty ? '有本机修改待同步' : '上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b>') + '</span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
+    var html = '';
     if(sessionUser){
-      card.innerHTML = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">只同步当前账号的进度。未登录时的本机数据单独保留；退出后可查看和导出。清缓存前请确认同步成功或导出备份。</div>' + syncInfo;
+      html = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">只同步当前账号的进度。未登录时的本机数据单独保留；退出后可查看和导出。清缓存前请确认同步成功或导出备份。</div>' + syncInfo;
     } else {
-      card.innerHTML = '<div class="cc-row"><span>☁️ 未登录（数据仅存本机）</span><button class="btn btn-primary btn-sm" id="cc-login" type="button">登录 / 注册</button></div><div class="cc-sub">登录后进度自动云端备份，换设备不丢失。</div>';
+      html = '<div class="cc-row"><span>☁️ 未登录（数据仅存本机）</span><button class="btn btn-primary btn-sm" id="cc-login" type="button">登录 / 注册</button></div><div class="cc-sub">登录后进度自动云端备份，换设备不丢失。</div>';
     }
+    /* 2026-09-30：后端不可达时把「云端备份」的承诺说清楚，别让用户以为已经备份了 */
+    if(cloudUp === false){
+      html += '<div class="cc-sub">⚠️ 云端当前不可达（后端可能被暂停或维护中）。<b>本地数据不受影响</b>，建议先用「数据管理 → 导出备份」留一份。</div>';
+    }
+    card.innerHTML = html;
     var l = document.getElementById('cc-login'); if(l) l.addEventListener('click', openLoginModal);
     var o = document.getElementById('cc-logout'); if(o) o.addEventListener('click', doLogout);
     var sy = document.getElementById('cc-sync'); if(sy) sy.addEventListener('click', function(){ retryCount = 0; loadFromCloud(); });
-    /* 2026-09-30：后端不可达时把「云端备份」的承诺说清楚，别让用户以为已经备份了 */
-    if(cloudUp === false){
-      card.innerHTML += '<div class="cc-sub">⚠️ 云端当前不可达（后端可能被暂停或维护中）。<b>本地数据不受影响</b>，建议先用「数据管理 → 导出备份」留一份。</div>';
-    }
   }
 
   /* ---------- 登录弹窗 ---------- */
@@ -162,7 +164,11 @@
   function closeLoginModal(){
     var m = document.getElementById('login-modal');
     if(m) m.classList.add('hidden');
-    document.body.style.overflow = '';
+    if(typeof document.querySelector === 'function'){
+      document.body.style.overflow = document.querySelector('.modal-mask:not(.hidden)') ? 'hidden' : '';
+    } else {
+      document.body.style.overflow = '';
+    }
   }
   function setAuthMode(mode){
     authMode = mode;
@@ -238,15 +244,21 @@
   function syncStampKey(){ return 'ielts-lastsync:user:' + (sessionUser ? sessionUser.id : 'guest'); }
   function active(token){ return !!sessionUser && token.generation === generation && token.userId === sessionUser.id; }
   function syncToken(){ return { userId: sessionUser.id, generation: generation }; }
+  function isViewActive(name){
+    var el = document.getElementById('view-' + name);
+    return !el || el.classList.contains('active');
+  }
   function refreshProgressUI(){
     if(typeof renderHeaderStats === 'function') renderHeaderStats();
-    if(typeof renderStats === 'function') renderStats();
-    if(typeof renderSettings === 'function') renderSettings();
     if(typeof applyAppearance === 'function') applyAppearance();
-    if(typeof applyPracticePrefs === 'function') applyPracticePrefs();
-    if(typeof renderLearnList === 'function') renderLearnList();
-    if(typeof renderHome === 'function') renderHome();
-    if(typeof renderBooks === 'function') renderBooks();
+    if(typeof applyPracticePrefs === 'function' && !(typeof prac !== 'undefined' && prac)) applyPracticePrefs();
+    if(typeof renderHome === 'function' && isViewActive('home')) renderHome();
+    if(typeof renderStats === 'function' && isViewActive('stats')) renderStats();
+    if(typeof renderSettings === 'function' && isViewActive('settings')) renderSettings();
+    if(typeof renderLearn === 'function' && isViewActive('learn')) renderLearn();
+    else if(typeof renderLearnList === 'function' && isViewActive('learn')) renderLearnList();
+    if(typeof renderBooksShelf === 'function' && isViewActive('books')) renderBooksShelf();
+    if(typeof renderBookWordList === 'function' && isViewActive('books')) renderBookWordList();
   }
   var origSaveState = (typeof saveState === 'function') ? saveState : function(){ return false; };
   saveState = function(){
@@ -307,8 +319,8 @@
       if(!active(token)) return;
       refreshProgressUI();
       var revision = saveRevision;
-      var snapshot = JSON.parse(JSON.stringify(state));
-      var needsWrite = dirty || !row || JSON.stringify(ProgressState.migrate(remote)) !== JSON.stringify(snapshot);
+      var snapshot = ProgressState.clone ? ProgressState.clone(state) : JSON.parse(JSON.stringify(state));
+      var needsWrite = dirty || !row || !(ProgressState.sameVal ? ProgressState.sameVal(ProgressState.migrate(remote), snapshot) : (JSON.stringify(ProgressState.migrate(remote)) === JSON.stringify(snapshot)));
       if(!needsWrite){
         dirty = false;
         retryCount = 0;
@@ -384,13 +396,24 @@
       if(typeof cancelLearningSession === 'function') cancelLearningSession();
       if(!switchProgressNamespace(nextId || null)){
         sessionUser = null;
+        dirty = false;
         window.__CURRENT_USER_EMAIL__ = '';
+        var cl = getClient();
+        if(cl && cl.auth && typeof cl.auth.signOut === 'function'){
+          try{ Promise.resolve(cl.auth.signOut()).catch(function(){}); }catch(e){}
+        }
         toast('无法读取当前账号的本机数据，请导出备份后重试；没有上传其他账号数据。');
         renderAuthUI(); renderCloudCard();
         return;
       }
       dirty = !!nextId;
       saveRevision++;
+      if(typeof sett === 'function'){
+        var bk = (sett() && sett().book) || 'all';
+        if(typeof learnBook !== 'undefined') learnBook = bk;
+        if(typeof flashBook !== 'undefined') flashBook = bk;
+        if(typeof pBook !== 'undefined') pBook = bk;
+      }
     }
     sessionUser = nextUser;
     window.__CURRENT_USER_EMAIL__ = sessionUser ? (sessionUser.email || '') : '';
@@ -437,17 +460,28 @@
     if(pp) pp.addEventListener('keydown', function(e){ if(e.key === 'Enter') doAuthSubmit(); });
     var ee = document.getElementById('lm-email');
     if(ee) ee.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ var p = document.getElementById('lm-pass'); if(p) p.focus(); } });
-    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeLoginModal(); });
+    document.addEventListener('keydown', function(e){
+      if(e.key !== 'Escape') return;
+      var lm = document.getElementById('login-modal');
+      if(lm && !lm.classList.contains('hidden')) closeLoginModal();
+    });
   }
 
   /* v11.6: 切回前台时自动拉取云端合并（30s 节流；合并规则按 mergeState 无损处理） */
   var lastAutoSyncAt = 0;
   document.addEventListener('visibilitychange', function(){
-    if(document.hidden || !sessionUser || !cloudReady()) return;
+    if(document.hidden){
+      if(dirty && sessionUser && cloudReady()) pushNow();
+      return;
+    }
+    if(!sessionUser || !cloudReady()) return;
     var now = Date.now();
     if(now - lastAutoSyncAt < 30000) return;
     lastAutoSyncAt = now;
     loadFromCloud();
+  });
+  window.addEventListener('pagehide', function(){
+    if(dirty && sessionUser && cloudReady()) pushNow();
   });
   window.addEventListener('online', function(){
     if(!sessionUser) return;

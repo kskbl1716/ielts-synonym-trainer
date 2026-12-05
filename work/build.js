@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('fs');
+const crypto = require('crypto');
 const { DICT, NEW } = require('./dict-data.js');
 const { V4NEW } = require('./v4-words.js');
 const { V5NEW } = require('./v5-words.js');
@@ -85,6 +86,7 @@ const V10OX = [].concat(
 );
 const BOOK_IDS = new Set(BOOKS.map(b => b.id));
 const OUT = 'outputs/index.html';
+const SRC = fs.existsSync('work/template.html') ? 'work/template.html' : OUT;
 // 公开仓库已包含固定的 SDK 副本；优先使用开发副本，否则复用已提交的根目录副本。
 const SDK_SOURCE = ['work/supabase.js','supabase.js'].find(p => fs.existsSync(p));
 if (!SDK_SOURCE) throw new Error('Missing local Supabase SDK; restore the committed supabase.js before building');
@@ -98,7 +100,7 @@ function minify(src){
   src = src.split('\n').map(l => l.trim()).join('\n').replace(/\n{2,}/g, '\n');
   return src;
 }
-let html = fs.readFileSync(OUT, 'utf8');
+let html = fs.readFileSync(SRC, 'utf8');
 
 /* ---------- 0. 清理上一次注入（幂等） ---------- */
 const cut = (from, to, keepTo) => {
@@ -265,9 +267,10 @@ const WORDS_RAW_LIT = 'const WORDS_K=' + JSON.stringify(WORDS_K) + ';\nconst WOR
    收益：改 UI/修 bug 时用户不再重下整个词库，词库靠 ETag 命中 304。
    注意：外链是同步阻塞 script，执行顺序仍严格早于下方内联代码，WORDS 的
    顶层 const 在全局词法环境中对后续 script 可见，行为与内联时一致。 */
+const reviewedCount=JSON.parse(fs.readFileSync('work/new-oriental-reviewed.json','utf8')).pairs.length;
 const contentNotices='/*\nNew Oriental book membership: WordCatcher v0.16.0 compiled catalog (2026-09-19 import); original source terms retained.\n'+
   'New word difficulty ranks derived from hermitdave/FrequencyWords content/2018/en/en_50k.txt; content CC-BY-SA-4.0: https://creativecommons.org/licenses/by-sa/4.0/ . Existing word levels retained.\n'+
-  '24 new synonym relations checked against Princeton WordNet 3.0; authored examples and sense restrictions: work/new-oriental-reviewed.json .\n'+
+  reviewedCount+' new synonym relations checked against Princeton WordNet 3.0; authored examples and sense restrictions: work/new-oriental-reviewed.json .\n'+
   fs.readFileSync('work/licenses/WordNet-3.0-LICENSE.txt','utf8')+'\n*/\n';
 fs.writeFileSync('outputs/words.js', contentNotices+WORDS_RAW_LIT, 'utf8');
 console.log('words.js written, size:', Buffer.byteLength(WORDS_RAW_LIT));
@@ -343,4 +346,16 @@ html = html.slice(0, scriptEnd) + '\n' + jsAll + '\n' + html.slice(scriptEnd);
 /* supabase 从 jsdelivr CDN 改自托管（钉死 2.112.3，避免 @2 浮动版本在无发布时偷偷升级登录功能） */
 fs.copyFileSync(SDK_SOURCE, 'outputs/supabase.js');
 fs.writeFileSync(OUT, html, 'utf8');
+if (fs.existsSync('work/sw.js')) {
+  const swTpl = fs.readFileSync('work/sw.js', 'utf8');
+  const hash = crypto.createHash('sha256')
+    .update(html)
+    .update(fs.readFileSync('outputs/words.js'))
+    .update(fs.readFileSync('outputs/supabase.js'))
+    .update(swTpl)
+    .digest('hex')
+    .slice(0, 12);
+  const swSrc = swTpl.replace('__CACHE_HASH__', hash);
+  fs.writeFileSync('outputs/sw.js', swSrc, 'utf8');
+}
 console.log('build OK, size:', Buffer.byteLength(html));

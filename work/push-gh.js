@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { execSync } = require('child_process');
 const https = require('https');
 const net = require('net');
 
@@ -108,11 +109,16 @@ async function pool(items, limit, fn) {
   const baseTreeSha = commit.body.tree.sha;
   console.log('base commit', baseCommitSha.slice(0, 7), 'tree', baseTreeSha.slice(0, 7));
 
-  const rawList = fs.readFileSync('work/.push-filelist.txt');
-let listTxt = rawList.includes(0) ? rawList.toString('utf16le') : rawList.toString('utf8');
-listTxt = listTxt.replace(/^\uFEFF/, '');
-const paths = listTxt.split(/\r?\n/).filter(Boolean);
-  if (!paths.includes('index.html')) paths.push('index.html');
+  let paths = [];
+  if (fs.existsSync('work/.push-filelist.txt')) {
+    const rawList = fs.readFileSync('work/.push-filelist.txt');
+    let listTxt = rawList.includes(0) ? rawList.toString('utf16le') : rawList.toString('utf8');
+    listTxt = listTxt.replace(/^\uFEFF/, '');
+    paths = listTxt.split(/\r?\n/).filter(Boolean);
+  } else {
+    paths = execSync('git ls-files', { encoding: 'utf8' }).split(/\r?\n/).filter(p => p && fs.existsSync(p));
+  }
+  if (!paths.includes('index.html') && fs.existsSync('index.html')) paths.push('index.html');
   const entries = paths.map(p => ({ path: p, data: fs.readFileSync(p) }));
   console.log('files to push:', entries.length);
 
@@ -129,8 +135,13 @@ const paths = listTxt.split(/\r?\n/).filter(Boolean);
   if (tree.status !== 201) { console.error('tree fail', tree.status, JSON.stringify(tree.body)); process.exit(1); }
   console.log('tree created', tree.body.sha.slice(0, 7));
 
+  let commitMessage = 'Update IELTS synonym trainer';
+  try {
+    const lastMsg = execSync('git log -1 --pretty=%B', { encoding: 'utf8' }).trim();
+    if (lastMsg) commitMessage = lastMsg;
+  } catch (e) {}
   const newCommit = await ghRetry('POST', `${BASE}/repos/${OWNER}/${REPO}/git/commits`, {
-    message: 'Add full source: IELTS synonym trainer (work source, outputs, DEPLOY)',
+    message: commitMessage,
     tree: tree.body.sha,
     parents: [baseCommitSha]
   });

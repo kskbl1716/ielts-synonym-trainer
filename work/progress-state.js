@@ -5,10 +5,27 @@
  */
 (function(root){
   'use strict';
-  const clone = x=>JSON.parse(JSON.stringify(x));
-  const plain = x=>x!==null && typeof x==='object' && !Array.isArray(x);
   const own = (o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const safeKey = k=>typeof k==='string' && k!=='__proto__';
+  function clone(x){
+    if(x===null||typeof x!=='object')return x;
+    if(Array.isArray(x)){const a=new Array(x.length);for(let i=0;i<x.length;i++)a[i]=clone(x[i]);return a;}
+    const o={};for(const k in x){if(own(x,k)&&safeKey(k))o[k]=clone(x[k]);}return o;
+  }
+  function sameVal(u,v){
+    if(u===v)return true;
+    if(u===null||v===null||typeof u!=='object'||typeof v!=='object')return false;
+    if(Array.isArray(u)||Array.isArray(v)){
+      if(!Array.isArray(u)||!Array.isArray(v)||u.length!==v.length)return false;
+      for(let i=0;i<u.length;i++)if(!sameVal(u[i],v[i]))return false;
+      return true;
+    }
+    const ku=Object.keys(u),kv=Object.keys(v);
+    if(ku.length!==kv.length)return false;
+    for(let i=0;i<ku.length;i++){const k=ku[i];if(!own(v,k)||!sameVal(u[k],v[k]))return false;}
+    return true;
+  }
+  const plain = x=>x!==null && typeof x==='object' && !Array.isArray(x);
   const date = x=>{if(x==='')return true;if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;const d=new Date(x+'T00:00:00.000Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===x;};
   function need(ok,path){if(!ok) throw new Error('备份字段不正确：'+path);}
   function num(n,p){need(Number.isSafeInteger(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER,p);return n;}
@@ -122,6 +139,10 @@
     let latest='';let dailyCount=0;
     Object.keys(meta.cells).sort().forEach(k=>{const r=meta.cells[k],p=JSON.parse(k);if(r.deleted)return;if(p[0]==='list'){if(r.value===true&&Array.isArray(s[p[1]]))s[p[1]].push(p[2]);}else setPath(s,p,r.value);});
     Object.keys(meta.counters).sort().forEach(k=>{const r=meta.counters[k],p=JSON.parse(k);if(r.base.deleted)return;if(p[0]==='dailyCounts'){if(p[1]>=latest){latest=p[1];dailyCount=total(r);}}else setPath(s,p,total(r));});
+    Object.keys(s.stats).forEach(w=>{const r=s.stats[w];if(plain(r)){r.seen=r.seen??0;r.correct=r.correct??0;r.wrong=r.wrong??0;}});
+    Object.keys(s.dayStats).forEach(d=>{const r=s.dayStats[d];if(plain(r)){r.n=r.n??0;r.c=r.c??0;r.w=r.w??0;}});
+    Object.keys(s.notebook).forEach(w=>{const r=s.notebook[w];if(plain(r)){r.count=r.count??0;r.last=r.last??'';}});
+    Object.keys(s.recite.books).forEach(b=>{const r=s.recite.books[b];if(plain(r)){r.rounds=r.rounds??0;r.correct=r.correct??0;r.wrong=r.wrong??0;r.last=r.last??'';}});
     s.daily={date:latest,count:dailyCount};s.checkins.sort();const checked=validate(s);checked._progress=clone(meta);return checked;
   }
   function choose(a,b,p){
@@ -131,7 +152,7 @@
       // Legacy payloads have no edit clock. A freshly created namespace must not
       // overwrite an older non-default preference merely because it was empty.
       const d=p[0]==='settings'?defaults().settings[p[1]]:p[0]==='goal'?defaults().goal:undefined;
-      if(d!==undefined){const ad=JSON.stringify(a.value)===JSON.stringify(d),bd=JSON.stringify(b.value)===JSON.stringify(d);if(ad!==bd)return clone(ad?b:a);}
+      if(d!==undefined){const ad=sameVal(a.value,d),bd=sameVal(b.value,d);if(ad!==bd)return clone(ad?b:a);}
       if(p[0]==='review'&&a.value.last!==b.value.last)return clone(a.value.last>b.value.last?a:b);
     }
     return clone(JSON.stringify(a)>JSON.stringify(b)?a:b);
@@ -142,7 +163,9 @@
     for(const k of new Set(Object.keys(x.counters).concat(Object.keys(y.counters)))){
       const l=x.counters[k],r=y.counters[k];if(!l||!r){m.counters[k]=clone(l||r);continue;}
       const c=cmp(l.base.clock,r.base.clock);if(c){m.counters[k]=clone(c>0?l:r);continue;}
-      const base=choose(l.base,r.base),writers={};base.value=Math.max(l.base.value,r.base.value);for(const w of new Set(Object.keys(l.writers).concat(Object.keys(r.writers))))writers[w]=Math.max(own(l.writers,w)?l.writers[w]:0,own(r.writers,w)?r.writers[w]:0);
+      const base=choose(l.base,r.base),writers={};base.value=Math.max(l.base.value,r.base.value);
+      if(l.base.deleted!==undefined||r.base.deleted!==undefined)base.deleted=!!(l.base.deleted&&r.base.deleted);
+      for(const w of new Set(Object.keys(l.writers).concat(Object.keys(r.writers))))writers[w]=Math.max(own(l.writers,w)?l.writers[w]:0,own(r.writers,w)?r.writers[w]:0);
       m.counters[k]={base,writers};
     }
     return materialize(m);
@@ -152,17 +175,17 @@
     for(const r of Object.values(m.cells).concat(Object.values(m.counters).map(c=>c.base))){if(r.clock[0]>ms){ms=r.clock[0];seq=r.clock[1]+1;}else if(r.clock[0]===ms)seq=Math.max(seq,r.clock[1]+1);}
     const stamp=[ms,seq,writer];const replace=!!(options&&options.replace);
     for(const k of new Set(Object.keys(a).concat(Object.keys(b),replace?Object.keys(m.cells):[],replace?Object.keys(m.counters):[]))){
-      const has=own(b,k),was=own(a,k);if(!replace&&has===was&&JSON.stringify(a[k])===JSON.stringify(b[k]))continue;
+      const has=own(b,k),was=own(a,k);if(!replace&&has===was&&sameVal(a[k],b[k]))continue;
       const p=JSON.parse(k);
       if(isCounter(p)){
         let r=m.counters[k];const diff=has?(b[k]-(was?a[k]:0)):0;
         if(replace||!has||diff<0){m.counters[k]={base:{value:has?b[k]:0,clock:stamp.slice(),deleted:!has},writers:{}};}
-        else if(diff>0||!was){if(!r||r.base.deleted)r={base:{value:0,clock:r?stamp.slice():ZERO.slice()},writers:{}};if(diff>0)r.writers[writer]=(own(r.writers,writer)?r.writers[writer]:0)+diff;m.counters[k]=r;}
+        else if(diff>0||!was){if(!r||r.base.deleted)r={base:{value:0,clock:r?r.base.clock.slice():ZERO.slice(),deleted:false},writers:{}};if(diff>0)r.writers[writer]=(own(r.writers,writer)?r.writers[writer]:0)+diff;m.counters[k]=r;}
       }else m.cells[k]={value:has?clone(b[k]):null,clock:stamp.slice(),deleted:!has};
     }
     return materialize(m);
   }
-  const api={defaults,validate,migrate,merge,commit};
+  const api={defaults,validate,migrate,merge,commit,clone,sameVal};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.ProgressState=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
