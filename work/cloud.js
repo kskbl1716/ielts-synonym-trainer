@@ -92,7 +92,7 @@
       if(lb) lb.style.display = 'none';
       if(ub) ub.classList.remove('hidden');
       var em = document.getElementById('user-email');
-      if(em) em.textContent = '👤 ' + (sessionUser.email || sessionUser.id || '');
+      if(em){ em.textContent = '👤 ' + (sessionUser.email || sessionUser.id || ''); em.title = sessionUser.email || sessionUser.id || ''; }
     } else {
       if(lb){ lb.style.display = ''; lb.textContent = (cloudUp === false) ? '☁️ 云端不可用' : '👤 登录 / 注册'; lb.dataset.off = (cloudUp === false) ? '1' : ''; }
       if(ub) ub.classList.add('hidden');

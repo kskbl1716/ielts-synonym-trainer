@@ -385,6 +385,8 @@ function applyAppearance(){
     const mqLayout = window.matchMedia('(max-width:640px)');
     root.dataset.layout = (s.layout || 'auto') === 'auto' ? (mqLayout.matches ? 'mobile' : 'desktop') : s.layout;
     if(typeof applyAppearance._onSyncTop === 'function') applyAppearance._onSyncTop();
+    const rtb = $('#rail-theme-btn');
+    if(rtb) rtb.textContent = root.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
     clearTimeout(applyAppearance._t); applyAppearance._t = setTimeout(()=>root.classList.remove('th-trans'), 450);
   };
   apply();
@@ -422,7 +424,7 @@ function renderSettings(){
     const c1 = _lvCount['1'], c2 = _lvCount['2'], c3 = _lvCount['3'];
     let m1=0,m2=0,m3=0,m4=0,m5=0;
     WORDS.forEach(w=>{ const l=masteryLevel(w.w); if(l===5)m5++; else if(l===4)m4++; else if(l===3)m3++; else if(l===2)m2++; else m1++; });
-    ab.innerHTML = '📚 词库共 <b>'+WORDS.length+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v12.0<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
+    ab.innerHTML = '📚 词库共 <b>'+WORDS.length+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v12.1<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
   }
   renderVoiceInfo();
 }
@@ -460,7 +462,7 @@ function bindSettingsEvents(){
   on('#set-import-btn', ()=>{ const f=$('#set-import-file'); if(f) f.click(); });
   const imp = $('#set-import-file');
   if(imp) imp.addEventListener('change', e=>{ if(e.target.files && e.target.files[0] && typeof importProgress==='function') importProgress(e.target.files[0]); e.target.value=''; });
-  on('#set-reset', ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ state = defaultState(); saveState(); if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); toast('已重置全部数据'); } });
+  on('#set-reset', ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ state = defaultState(); saveState(); learnBook = flashBook = pBook = 'all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); } });
 }
 /* ---- 语音设置：口音 + 语速 ---- */
 speak = function(text, rate){
@@ -828,6 +830,7 @@ renderLearn = function(){
   if(rEl){ rEl.innerHTML = rootChipsHtml(learnRoot); rEl.onclick = e=>{ const b=e.target.closest('[data-root]'); if(b){ learnRoot=b.dataset.root; renderLearn(); } }; }
   const sEl = $('#learn-stars');
   if(sEl){ sEl.innerHTML = starChipsHtml(learnStar); sEl.onclick = e=>{ const b=e.target.closest('[data-star-f]'); if(b){ learnStar=b.dataset.starF; renderLearn(); } }; }
+  if(typeof renderRailBook==='function') renderRailBook();
 };
 const _baseRenderFlashSetup = renderFlashSetup;
 renderFlashSetup = function(){
@@ -1071,6 +1074,7 @@ var FEATURES = [
   ]}
 ];
 var FEATURE_LOG = [
+  {v:'v12.1', t:'学术纸墨（Editorial Paper）全站视觉重构：桌面端左侧边栏导航、线性图标系统、全局 ⌘K 搜索与沉浸专注态'},
   {v:'v12.0', t:'新增 Task 2/阅读词书与高分短语听力牛津扩充（8103 词）；支持本地导入自定义词书；手机底部导航/滑动手势/PWA 及桌面吸顶导航'},
   {v:'v11.9.1', t:'修复备份校验、多标签页保存、账号隔离与同步冲突；修正配对判分、反向复习、背诵重学和离开后自动发音'},
   {v:'v11.9', t:'新增新东方雅思词书、原书单元选择与基础词条；已复核近义表达用于替换练习'},
@@ -1118,7 +1122,7 @@ function renderBookSettings(){
   const sb = $('#set-book');
   if(sb){
     sb.innerHTML = bookChips(sett().book || 'all');
-    sb.onclick = e=>{ const b=e.target.closest('[data-book]'); if(b){ learnBook = flashBook = pBook = b.dataset.book; saveSett({book:b.dataset.book}); renderLearn(); renderFlashSetup(); renderPracticeSetup(); } };
+    sb.onclick = e=>{ const b=e.target.closest('[data-book]'); if(b){ learnBook = flashBook = pBook = b.dataset.book; saveSett({book:b.dataset.book}); renderLearn(); renderFlashSetup(); renderPracticeSetup(); if(typeof renderRailBook==='function') renderRailBook(); } };
   }
   const src = $('#set-book-src');
   if(src){
@@ -1200,6 +1204,7 @@ function beginReciteRound(pool){
   br.innerHTML = brGame();
   bindReciteEvents();
   renderReciteCard();
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 }
 function brGame(){
   return '<div class="br-game">'+
@@ -1342,6 +1347,7 @@ function exitRecite(){
   if(wl) wl.classList.remove('hidden');
   const br = $('#book-recite');
   if(br) br.classList.add('hidden');
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 }
 /* 身份切换前丢弃旧学习会话；不记录答案、不保存进度。 */
 function cancelLearningSession(){
@@ -1357,6 +1363,7 @@ function cancelLearningSession(){
   const setup=$('#practice-setup');if(setup)setup.classList.remove('hidden');
   const card=$('#flash-card');if(card)card.classList.remove('flipped');
   exitRecite();
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 }
 
 /* ================= v11: 哈希路由 + 转场（V10 M4） ================= */
@@ -1399,6 +1406,7 @@ switchView = function(name){
     const want = '#/'+name;
     if(location.hash !== want) history.replaceState(null, '', want);
   }
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 };
 /* tab 点击改为写 hash（克隆替换以去掉基础 JS 的直连 switchView 绑定） */
 $$('.tab').forEach(tab=>{
@@ -1410,6 +1418,7 @@ window.addEventListener('hashchange', applyRoute);
 
 /* ================= v10.3: 首页更新内容 ================= */
 var UPDATES = [
+  {d:'2026-12-05', v:'v12.1', t:'全站升级为「学术纸墨」界面：桌面端改为左侧固定边栏、线性图标、全局 ⌘K 搜词与沉浸刷词调光，手机端同步精简顶栏与底栏'},
   {d:'2026-12-05', v:'v12.0', t:'词库扩至 8103 词、16 本词书（新增写作 Task 2 与阅读高频库）；支持本地导入 JSON/CSV/TSV 词书；手机端底部导航、左右滑手势与 PWA 安装，桌面端导航滚动吸顶'},
   {d:'2026-10-25', v:'v11.9.1', t:'修复备份校验、多标签页保存、账号隔离与同步冲突；修正配对判分、反向复习、背诵重学和离开后自动发音；更新后请刷新其他标签页'},
   {d:'2026-10-25', v:'v11.9', t:'新增新东方雅思乱序版：50 个单元、3540 词（补入 1336 词）；支持按单元背诵、闪卡和练习；新增 759 组已复核近义表达，其余新词可练基础词义'},
@@ -1514,6 +1523,7 @@ startFlash = function(forceNormal){
     $('#flash-end').classList.add('hidden');
     $('#flash-game').classList.remove('hidden');
     renderFlashCard();
+    if(typeof syncFocusChrome==='function') syncFocusChrome();
     return;
   }
   let pool = flashTopic==='all' ? WORDS : WORDS.filter(w=>w.t===flashTopic);
@@ -1527,6 +1537,7 @@ startFlash = function(forceNormal){
   $('#flash-end').classList.add('hidden');
   $('#flash-game').classList.remove('hidden');
   renderFlashCard();
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 };
 const _v11ef = endFlash;
 endFlash = function(){
@@ -2268,6 +2279,7 @@ function syncCustomBooks(customList){
   rebuildDerivedIndexes();
   if(typeof renderBooksShelf === 'function' && $('#view-books') && $('#view-books').classList.contains('active')) renderBooksShelf();
   if(typeof renderSettings === 'function' && $('#view-settings') && $('#view-settings').classList.contains('active')) renderSettings();
+  if(typeof renderRailBook === 'function') renderRailBook();
 }
 function importCustomBook(filename, text){
   let book = null;
@@ -2508,6 +2520,76 @@ const DAILY_FALLBACK_QUOTES = [
       })
       .catch(()=>{});
   }
+})();
+
+/* ---- F. 学术纸墨左侧边栏：当前词书迷你卡、⌘K 搜索、主题切换与沉浸专注态 ---- */
+var __featuresReady = false;
+function renderRailBook(){
+  if(!__featuresReady) return;
+  const el = $('#rail-book');
+  if(!el) return;
+  const bid = (typeof learnBook !== 'undefined' && learnBook && learnBook !== 'all') ? learnBook : ((typeof BOOKS !== 'undefined' && BOOKS.length) ? BOOKS[0].id : '');
+  const b = bid && typeof bookById === 'function' ? bookById(bid) : null;
+  if(!b){ el.classList.add('hidden'); return; }
+  const ws = typeof bookWords === 'function' ? bookWords(b.id) : [];
+  const total = ws.length;
+  let done = 0;
+  for(let i=0;i<ws.length;i++){ if(typeof isMastered === 'function' && isMastered(ws[i].w)) done++; }
+  const pct = total ? Math.round(done / total * 100) : 0;
+  el.classList.remove('hidden');
+  el.dataset.book = b.id;
+  el.innerHTML =
+    '<div class="rb-top"><span>当前词书</span><span class="rb-pct">'+pct+'%</span></div>'+
+    '<div class="rb-name">'+escapeHtml(b.name)+'</div>'+
+    '<div class="rb-track"><div class="rb-fill" style="width:'+pct+'%"></div></div>'+
+    '<div class="rb-sub">已掌握 '+done+' / '+total+' 词</div>';
+}
+function syncFocusChrome(){
+  if(!__featuresReady) return;
+  const active = !!document.querySelector('#view-flash.active #flash-game:not(.hidden), #view-practice.active #practice-game:not(.hidden), #view-books.active #book-recite:not(.hidden) .br-card');
+  document.body.classList.toggle('in-focus', active);
+}
+(function initEditorialShell(){
+  __featuresReady = true;
+  const rb = $('#rail-book');
+  if(rb){
+    rb.addEventListener('click', ()=>{
+      const bid = rb.dataset.book;
+      if(bid && typeof bookById === 'function' && bookById(bid)){ location.hash = '#/book/' + bid; applyRoute(); }
+      else { location.hash = '#/books'; applyRoute(); }
+    });
+  }
+  const rs = $('#rail-search-btn');
+  function jumpGlobalSearch(){
+    const lv = $('#view-learn');
+    if(!lv || !lv.classList.contains('active')) switchView('learn');
+    setTimeout(()=>{ const inp = $('#learn-search'); if(inp){ inp.focus(); inp.select && inp.select(); } }, 40);
+  }
+  if(rs) rs.addEventListener('click', jumpGlobalSearch);
+  document.addEventListener('keydown', e=>{
+    if(e.isComposing || e.keyCode===229 || e.altKey || e.shiftKey) return;
+    if(!(e.metaKey || e.ctrlKey) || (e.key !== 'k' && e.key !== 'K')) return;
+    if(document.querySelector('.modal-mask:not(.hidden)')) return;
+    const t = e.target;
+    if(t && (t.tagName==='INPUT' || t.tagName==='TEXTAREA' || t.tagName==='SELECT' || t.isContentEditable)) return;
+    e.preventDefault();
+    jumpGlobalSearch();
+  });
+  const rt = $('#rail-theme-btn');
+  if(rt){
+    rt.addEventListener('click', ()=>{
+      const isDark = document.documentElement.dataset.theme === 'dark';
+      saveSett({ theme: isDark ? 'light' : 'dark' });
+    });
+    rt.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
+  }
+  const feb = $('#flash-end-back');
+  if(feb) feb.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
+  const recEl = $('#book-recite');
+  if(recEl) recEl.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
+  window.addEventListener('hashchange', ()=>{ setTimeout(syncFocusChrome, 30); setTimeout(renderRailBook, 30); });
+  renderRailBook();
+  syncFocusChrome();
 })();
 
 applyRoute();

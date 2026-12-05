@@ -250,21 +250,55 @@ class CDP {
     mobileUx.manifestOk && mobileUx.iconOk,
     JSON.stringify(mobileUx));
 
-  /* 9. 桌面端顶部导航栏滚动吸顶验证 */
-  const desktopSticky = await cdp.eval(`(()=>{
+  /* 9. 桌面端学术纸墨左侧边栏、⌘K 防误触、专注态收放与侧栏词书进度卡验证 */
+  const desktopRail = await cdp.eval(`(async ()=>{
     saveSett({ layout: 'desktop' });
     applyAppearance();
-    switchView('learn');
-    window.scrollTo(0, 600);
+    switchView('home');
+    const rail = document.getElementById('app-rail');
+    const content = document.querySelector('.app-content');
     const tabs = document.querySelector('.tabs');
-    const st = getComputedStyle(tabs);
-    const rect = tabs.getBoundingClientRect();
-    window.scrollTo(0, 0);
+    const rs = getComputedStyle(rail);
+    const cs = getComputedStyle(content);
+    const ts = getComputedStyle(tabs);
+    const railBook = document.getElementById('rail-book');
+    openWordDetail('important');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
+    const blockedByModal = document.getElementById('view-home').classList.contains('active');
+    document.getElementById('wm-close').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
+    const switchedToLearn = document.getElementById('view-learn').classList.contains('active');
+    await new Promise(r=>setTimeout(r, 60));
+    const searchInp = document.getElementById('learn-search');
+    if(searchInp) searchInp.blur();
+    if(railBook) railBook.click();
+    const railHash = location.hash;
+    switchView('flash');
+    startFlash(true);
+    const inFocusDuringFlash = document.body.classList.contains('in-focus');
+    flash.idx = flash.list.length - 1;
+    document.getElementById('flash-yes').click();
+    const clearedAfterEnd = !document.body.classList.contains('in-focus');
+    document.getElementById('flash-end-back').click();
     saveSett({ layout: 'auto' });
     applyAppearance();
-    return { pos: st.position, top: Math.round(rect.top) };
+    return {
+      railPos: rs.position,
+      railWidth: Math.round(rail.getBoundingClientRect().width),
+      contentML: parseFloat(cs.marginLeft),
+      tabsDir: ts.flexDirection,
+      hasRailBook: !!(railBook && railBook.tagName==='BUTTON' && !railBook.classList.contains('hidden')),
+      blockedByModal, switchedToLearn,
+      railBookDeepLink: railHash.startsWith('#/book/'),
+      inFocusDuringFlash, clearedAfterEnd
+    };
   })()`);
-  T('d2-desktop-sticky-tabs', desktopSticky && desktopSticky.pos === 'sticky' && desktopSticky.top === 10, JSON.stringify(desktopSticky));
+  T('d2-desktop-editorial-rail',
+    desktopRail && desktopRail.railPos === 'fixed' && desktopRail.railWidth >= 200 &&
+    desktopRail.contentML >= 200 && desktopRail.tabsDir === 'column' &&
+    desktopRail.hasRailBook && desktopRail.blockedByModal && desktopRail.switchedToLearn &&
+    desktopRail.railBookDeepLink && desktopRail.inFocusDuringFlash && desktopRail.clearedAfterEnd,
+    JSON.stringify(desktopRail));
 
   /* 10. 首页每日一句（daily.json + 右侧 2:1 配图结构、原声点击与兜底） */
   const dailyHero = await cdp.eval(`(async ()=>{

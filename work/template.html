@@ -8,7 +8,7 @@
      form-action/object-src/base-uri 全关；frame-ancestors 在 meta 里无效，
      点击劫持需响应头（GitHub Pages 不能自定义响应头）。 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://hm.baidu.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; font-src 'self' data:; media-src 'self' blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://formsubmit.co https://hm.baidu.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#2b6cb0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="雅思词汇"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#1E3A68"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="雅思词汇"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>雅思同义替换训练营 · 雅思听力写作词汇学习网站（免费）</title>
 <meta name="description" content="免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书导入，智能记忆复习，无需注册即可使用。">
 <meta name="robots" content="index,follow">
@@ -51,22 +51,18 @@ var _hmt = _hmt || [];
 </script>
 <style>
 :root{
-  --bg:#f6f3ed; --card:#fffdf8; --card-2:#faf5ec; --ink:#222c38; --muted:#6b7480;
-  --primary:#2c4f8f; --primary-d:#1f3a6d; --primary-l:#e9eef8; --primary-hi:#1f3a6d;
-  --amber:#c98a2e; --amber-l:#f9efdc;
-  --green:#1e8a6d; --green-l:#e2f1ea; --red:#c6534f; --red-l:#f9e7e5;
-  --line:#e9e1d2; --line-2:#d9cdb6; --radius:16px;
-  --shadow:0 10px 28px rgba(44,63,90,.08);
-  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif;
-  --sans:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,-apple-system,sans-serif;
+  --bg:#FAF8F4; --card:#FFFFFF; --card-2:#F3EFE8; --sidebar:#F4F0E8; --ink:#171B21; --muted:#5B6370;
+  --primary:#1E3A68; --primary-d:#142848; --primary-l:#e9eef8; --primary-hi:#1E3A68;
+  --amber:#A67527; --amber-l:#F7EFE0;
+  --green:#1F6F54; --green-l:#E6F3EE; --red:#B4413C; --red-l:#FCEBEA;
+  --line:#E5DFD3; --line-2:#D5CCB9; --radius:16px;
+  --shadow:0 2px 10px rgba(23,27,33,.04);
+  --serif:Georgia,"New York","Noto Serif SC","Source Han Serif SC","Songti SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-body{font-family:var(--sans);background:
-  radial-gradient(1100px 520px at 85% -10%, rgba(44,79,143,.06), transparent 60%),
-  radial-gradient(900px 480px at -10% 8%, rgba(30,138,109,.05), transparent 55%),
-  var(--bg);
-  color:var(--ink);min-height:100vh;line-height:1.6}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);min-height:100vh;line-height:1.6}
 button{font-family:inherit;cursor:pointer}
 input{font-family:inherit}
 mark{background:var(--amber-l);color:#7a5510;border-radius:4px;padding:0 3px;font-weight:600}
@@ -314,26 +310,28 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 </head>
 <body>
 
+<div class="app-shell">
+<aside class="app-rail" id="app-rail">
 <header class="topbar">
   <div class="topbar-inner">
-    <h1 class="brand">🎧 雅思同义替换训练营 · 雅思听力写作词汇（免费）
-      <small>听力同义替换 + 写作高分词汇 · IELTS Synonym Trainer</small>
-    </h1>
+    <h1 class="brand"><img class="brand-logo" src="./icon.svg" alt="" width="30" height="30"><span class="brand-name">雅思同义替换训练营</span></h1>
     <div class="streak" id="streak-badge">🔥 连续 0 天 · 今日 0/30 词</div>
   </div>
 </header>
-
-<nav class="tabs">
-  <button class="tab active" data-view="home"><span class="tab-ic" aria-hidden="true">🏠</span> <span class="tab-tx">首页</span></button>
-  <button class="tab" data-view="books"><span class="tab-ic" aria-hidden="true">📚</span> <span class="tab-tx">词书</span></button>
-  <button class="tab" data-view="learn"><span class="tab-ic" aria-hidden="true">📖</span> <span class="tab-tx">词库</span></button>
-  <button class="tab" data-view="flash"><span class="tab-ic" aria-hidden="true">🃏</span> <span class="tab-tx">闪卡</span></button>
-  <button class="tab" data-view="practice"><span class="tab-ic" aria-hidden="true">✍️</span> <span class="tab-tx">练习</span></button>
-  <button class="tab" data-view="stats"><span class="tab-ic" aria-hidden="true">📊</span> <span class="tab-tx">统计</span></button>
-  <button class="tab" data-view="settings"><span class="tab-ic" aria-hidden="true">⚙️</span> <span class="tab-tx">设置</span></button>
+<button class="rail-search" id="rail-search-btn" type="button" aria-label="搜索全库词汇"><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> 搜索全库词汇…</span><kbd>⌘K</kbd></button>
+<nav class="tabs" aria-label="主导航">
+  <button class="tab active" data-view="home"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span> <span class="tab-tx">首页</span></button>
+  <button class="tab" data-view="books"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span> <span class="tab-tx">词书</span></button>
+  <button class="tab" data-view="learn"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span> <span class="tab-tx">词库</span></button>
+  <button class="tab" data-view="flash"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="18" x="5" y="3" rx="2"/><path d="M9 7h6M9 12h6M9 17h4"/></svg></span> <span class="tab-tx">闪卡</span></button>
+  <button class="tab" data-view="practice"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span> <span class="tab-tx">练习</span></button>
+  <button class="tab" data-view="stats"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span> <span class="tab-tx">统计</span></button>
+  <button class="tab" data-view="settings"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span> <span class="tab-tx">设置</span></button>
 </nav>
-<div class="announce-bar">💬 欢迎大家到「<a href="#/settings">设置</a>」里反馈使用问题和功能建议，我们都会认真考虑。</div>
-
+<button class="rail-book hidden" id="rail-book" type="button" aria-label="查看当前词书详情"></button>
+<div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v12.1</span></div>
+</aside>
+<div class="app-content">
 <main>
   <!-- ============ 词库 ============ -->
     <!-- ============ 首页学习中心 v9 ============ -->
@@ -627,6 +625,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
   </section><button class="mobile-top-btn hidden" id="mobile-top-btn" type="button" aria-label="回到顶部" title="回到顶部">↑</button></main>
 
 <footer>📖 建议使用 Chrome / Edge 获得最佳语音体验 · 登录账号后可云端同步数据 · 词库将持续扩充</footer>
+</div></div>
 <div id="toast"></div>
 <script defer src="supabase.js"></script>
 <script>
@@ -710,6 +709,7 @@ function recordAnswer(w, ok){
 }
 function renderHeaderStats(){
   const el = $('#streak-badge');
+  if(typeof renderRailBook==='function') renderRailBook();
   const today = state.daily.date===todayStr() ? state.daily.count : 0; el.textContent = '🔥 连续打卡 ' + checkinStreak() + ' 天 · 今日 ' + today + '/' + (state.goal||DEFAULT_GOAL) + ' 词';
 }
 
@@ -795,7 +795,7 @@ function renderHome(){
 }
 /* ================= 视图切换 ================= */
 function switchView(name){
-  $$('.tab').forEach(b=>b.classList.toggle('active', b.dataset.view===name));
+  $$('.tab').forEach(b=>{ const on = b.dataset.view===name; b.classList.toggle('active', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   $$('.view').forEach(v=>v.classList.toggle('active', v.id==='view-'+name));
   if('speechSynthesis' in window) speechSynthesis.cancel();
   window.scrollTo({top:0});
@@ -917,7 +917,7 @@ function nextFlash(){
 }
 function endFlash(){
   $('#flash-game').classList.add('hidden');
-  $('#flash-end').classList.remove('hidden');
+  $('#flash-end').classList.remove('hidden'); if(typeof syncFocusChrome==='function') syncFocusChrome();
   $('#flash-end-msg').textContent = '认识 '+flash.known+' 个，不认识 '+flash.unknown+' 个'+(flash.unknown? '（已自动加入生词本）':'，太棒了！');
 }
 
@@ -961,16 +961,18 @@ function startPractice(reviewOnly){
   $('#quiz-score').textContent = '0';
   renderQuizTop();
   renderQuestion();
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 }
 $('#p-start').addEventListener('click', ()=>startPractice(false));
 $('#quiz-quit').addEventListener('click', quitPractice);
 function quitPractice(){ if(typeof cancelPracticeSpeech==='function') cancelPracticeSpeech();
   if('speechSynthesis' in window) speechSynthesis.cancel();
-  $('#practice-game').classList.add('hidden');
+  $('#practice-game').classList.add('hidden'); if(typeof syncFocusChrome==='function') syncFocusChrome();
   $('#practice-result').classList.add('hidden');
   $('#practice-setup').classList.remove('hidden');
   prac = null;
   renderPracticeSetup();
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 }
 function renderQuizTop(){
   const total = prac.queue.length;
@@ -1172,7 +1174,7 @@ function matchClick(btn){
 /* ---- 结果页 ---- */
 function endPractice(){ if(typeof cancelPracticeSpeech==='function') cancelPracticeSpeech();
   if('speechSynthesis' in window) speechSynthesis.cancel();
-  $('#practice-game').classList.add('hidden');
+  $('#practice-game').classList.add('hidden'); if(typeof syncFocusChrome==='function') syncFocusChrome();
   const total = prac.type==='match' ? match.entries.length : prac.queue.length;
   const acc = Math.round(prac.score/total*100);
   const emoji = acc===100 ? '🏆' : acc>=80 ? '🎉' : acc>=60 ? '💪' : '📚';
