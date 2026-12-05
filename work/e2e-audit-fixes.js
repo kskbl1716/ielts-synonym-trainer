@@ -250,6 +250,22 @@ class CDP {
     mobileUx.manifestOk && mobileUx.iconOk,
     JSON.stringify(mobileUx));
 
+  /* 9. 桌面端顶部导航栏滚动吸顶验证 */
+  const desktopSticky = await cdp.eval(`(()=>{
+    saveSett({ layout: 'desktop' });
+    applyAppearance();
+    switchView('learn');
+    window.scrollTo(0, 600);
+    const tabs = document.querySelector('.tabs');
+    const st = getComputedStyle(tabs);
+    const rect = tabs.getBoundingClientRect();
+    window.scrollTo(0, 0);
+    saveSett({ layout: 'auto' });
+    applyAppearance();
+    return { pos: st.position, top: Math.round(rect.top) };
+  })()`);
+  T('d2-desktop-sticky-tabs', desktopSticky && desktopSticky.pos === 'sticky' && desktopSticky.top === 10, JSON.stringify(desktopSticky));
+
   const errs = await cdp.eval("window.__errs || []");
   T('z1-no-errors', Array.isArray(errs) && errs.length===0, JSON.stringify(errs));
 

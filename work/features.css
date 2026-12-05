@@ -338,7 +338,8 @@ html[data-theme="dark"] .wm-note{background:#0d2b1c;border-color:#1f4a33;color:#
 html[data-theme="dark"] .wrong-topic-tip{background:#3a2e0a;color:#ffd966}
 
 /* ===== v11.3: 手机布局（html[data-layout="mobile"]，≤640px 自动或手动强制） ===== */
-/* ===== v11.3 + v12.1: 手机布局（html[data-layout="mobile"]，≤640px 自动或手动强制） ===== */
+/* ===== v11.3 + v12.1: 桌面吸顶导航 & 手机布局（html[data-layout="mobile"]，≤640px 自动或手动强制） ===== */
+html:not([data-layout="mobile"]) .tabs{position:sticky;top:10px;z-index:45;backdrop-filter:blur(10px)}
 html[data-layout="mobile"] body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 html[data-layout="mobile"] main{padding:14px 12px 24px}
 html[data-layout="mobile"] #toast{bottom:calc(74px + env(safe-area-inset-bottom))}
