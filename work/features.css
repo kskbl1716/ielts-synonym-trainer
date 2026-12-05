@@ -87,7 +87,7 @@ html[data-theme="dark"] .opt .k{color:var(--primary-hi)}
 html[data-theme="dark"] :is(.opt.correct,.opt.wrong) .k{color:#0b111c}
 html[data-theme="dark"] .tab.active{color:#fff}
 html[data-theme="dark"] .goal-presets .btn.active,html[data-theme="dark"] #set-goal-presets .btn.active{background:var(--primary-l);color:var(--primary-hi);border-color:var(--primary-hi)}
-html[data-theme="dark"] :is(.search-wrap input,.goal-custom input,.dict-row input,#book-search,#fb-contact){background:var(--card-2);color:var(--ink)}
+html[data-theme="dark"] :is(.search-wrap input,.goal-custom input,.dict-row input,#book-search,#fb-contact,#set-remind-time,.fb-select,#feedback-panel textarea){background:var(--card-2);color:var(--ink)}
 html[data-theme="dark"] .cal-cell{background:var(--card-2);color:var(--ink)}
 html[data-theme="dark"] .checkin-now{background:var(--card-2);border-color:var(--line-2)}
 html[data-theme="dark"] .tip{background:#2a2415;border-color:#4a3c1d;color:#f0d9a8}
@@ -111,7 +111,7 @@ html[data-theme="dark"] :is(.stat-chips div,.wrong-item,.goal-bar){background:va
 html[data-theme="dark"] :is(.goal-bar,.quiz-progress,.topic-bar .track){background:var(--line-2)}
 html[data-theme="dark"] .face.back{background:linear-gradient(160deg,#2a4a82,#35599b)}
 html[data-theme="dark"] .face.front .f-ex{color:#b9c6d6}
-html[data-theme="dark"] :is(.wc-word,.f-word,.q-word,.wb-item .wb-word,.wm-w,.daily-card .d-word,.bk-flag.soon){color:var(--primary-hi)}
+html[data-theme="dark"] :is(.wc-word,.f-word,.q-word,.wb-item .wb-word,.wm-w,.daily-card .d-word,.bk-flag.soon,.syn-q-word .w,.home-sec-title a){color:var(--primary-hi)}
 html[data-theme="dark"] :is(.syn-chip,.wb-item .wb-syn span){background:var(--primary-l);color:var(--primary-hi)}
 html[data-theme="dark"] .icon-btn{background:var(--primary-l)}
 html[data-theme="dark"] .icon-btn:hover{background:#23385c}
@@ -162,7 +162,7 @@ html[data-theme="dark"] .daily-card .d-ex{color:#b9c6d6}
 html[data-theme="dark"] .daily-card .d-word{color:var(--primary-hi)}
 html[data-theme="dark"] .home-hero-stats .hs-num{color:var(--primary-hi)}
 html[data-theme="dark"] .stat-card .num{color:var(--primary-hi)}
-html[data-theme="dark"] .home-sec-title a{color:var(--primary)}
+html[data-theme="dark"] .home-sec-title a{color:var(--primary-hi)}
 html[data-theme="dark"] .bk-flag.on{background:#1d3a5f;color:#9cc0ff}
 
 /* ===== v9: theme switch transition ===== */
@@ -186,7 +186,7 @@ html.th-trans body,html.th-trans .panel,html.th-trans .word-card,html.th-trans .
 .book-tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;background:var(--card-2);border:1px solid var(--line);color:var(--ink);cursor:pointer;transition:.15s}
 .book-tag:hover{border-color:var(--primary);color:var(--primary)}
 .wm-books{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.book-progress-panel .book-bar{display:grid;grid-template-columns:90px 1fr 64px;align-items:center;gap:10px;padding:7px 0;font-size:13px}
+.book-progress-panel .book-bar{display:grid;grid-template-columns:124px 1fr 64px;align-items:center;gap:10px;padding:7px 0;font-size:13px}
 .book-progress-panel .book-bar .bn{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .book-progress-panel .book-bar .track{height:9px;background:var(--line-2);border-radius:99px;overflow:hidden}
 .book-progress-panel .book-bar .fill{height:100%;background:var(--green);border-radius:99px;transition:width .4s}
@@ -231,7 +231,7 @@ html[data-theme="dark"] .announce-bar{background:var(--card-2);border-color:var(
 /* ===== 首页顶部更新内容（横条） ===== */
 .updates-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(120deg,var(--primary-l),#f3efe0);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 16px;line-height:1.4}
 .upd-label{font-weight:700;color:var(--primary);font-size:13px;white-space:nowrap}
-.upd-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;max-width:100%}
+.upd-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;max-width:100%}
 .upd-v{font-weight:700;color:var(--primary);background:var(--primary-l);border-radius:6px;padding:0 6px;font-size:11px;white-space:nowrap}
 .upd-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
 html[data-theme="dark"] .updates-bar{background:var(--card);border-color:var(--line)}
@@ -339,7 +339,12 @@ html[data-theme="dark"] .wrong-topic-tip{background:#3a2e0a;color:#ffd966}
 
 /* ===== v11.3: 手机布局（html[data-layout="mobile"]，≤640px 自动或手动强制） ===== */
 /* ===== v11.3 + v12.1: 桌面吸顶导航 & 手机布局（html[data-layout="mobile"]，≤640px 自动或手动强制） ===== */
-html:not([data-layout="mobile"]) .tabs{position:sticky;top:10px;z-index:45;backdrop-filter:blur(10px)}
+html:not([data-layout="mobile"]) .tabs{position:sticky;top:10px;z-index:45;background:rgba(255,253,248,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html[data-theme="dark"]:not([data-layout="mobile"]) .tabs{background:rgba(21,30,43,.86)}
+.continue-btn{background:#fff;color:var(--primary-d);border:none;font-weight:700;border-radius:999px}
+html[data-theme="dark"] .continue-btn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.32)}
+.face.back .f-detail,.face.back .sentence-speak{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff}
+.face.back .f-detail:hover,.face.back .sentence-speak:hover{background:rgba(255,255,255,.26);border-color:rgba(255,255,255,.45);color:#fff}
 html[data-layout="mobile"] body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 html[data-layout="mobile"] main{padding:14px 12px 24px}
 html[data-layout="mobile"] #toast{bottom:calc(74px + env(safe-area-inset-bottom))}
@@ -354,7 +359,7 @@ html[data-layout="mobile"] input,html[data-layout="mobile"] select,html[data-lay
 html[data-layout="mobile"] button,html[data-layout="mobile"] .chip,html[data-layout="mobile"] .word-card,html[data-layout="mobile"] .book-card,html[data-layout="mobile"] .flash-card,html[data-layout="mobile"] .br-card{touch-action:manipulation}
 html[data-layout="mobile"] .btn,html[data-layout="mobile"] .chip,html[data-layout="mobile"] .opt,html[data-layout="mobile"] .quit-btn{min-height:42px}
 html[data-layout="mobile"] .icon-btn,html[data-layout="mobile"] .star-btn{min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
-html[data-layout="mobile"] .flash-actions,html[data-layout="mobile"] .br-btns{position:sticky;bottom:calc(62px + env(safe-area-inset-bottom));z-index:20;background:var(--bg);padding:8px 0;margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+html[data-layout="mobile"] .flash-actions,html[data-layout="mobile"] .br-btns{position:sticky;bottom:calc(52px + env(safe-area-inset-bottom));z-index:20;background:var(--bg);padding:8px 0;margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 html[data-layout="mobile"] .flash-actions .btn,html[data-layout="mobile"] .br-btns .btn{flex:1 1 auto;min-width:88px}
 html[data-layout="mobile"] .shortcut-hint{display:none}
 html[data-layout="mobile"] .toolbar .chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}

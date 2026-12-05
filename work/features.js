@@ -122,7 +122,7 @@ function renderLearnList(){
       starBtn(w.w)+'<button class="icon-btn" data-speak="'+escapeHtml(w.w)+'">🔊</button></div>'+
       '<div class="wc-syn">'+syn+'</div>'+
       '<div class="sentence-line sentence-line-card"><p class="wc-ex">'+highlight(w.e, w.k)+'</p>'+sentenceSpeakButton(w.e)+'</div>'+
-      '<div class="wc-meta"><span>'+topicName(w.t)+'</span>'+lvBadge(w)+m+'<span class="wc-detail-hint">📖 点击卡片查看详情</span></div>'+
+      '<div class="wc-meta"><span>'+topicName(w.t)+'</span>'+lvBadge(w)+m+'</div>'+
     '</div>';
   }).join('') +
     (list.length > learnLimit
@@ -901,7 +901,7 @@ function openBookDetail(id){
       '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
         '<button class="btn btn-ghost btn-sm" data-book-back="1">← 返回</button>'+
         '<button class="btn btn-primary" id="book-recite-btn">📖 开始背诵</button>'+
-        '<button class="btn btn-primary" id="book-practice-btn">✍️ 开始练习</button>'+
+        '<button class="btn btn-ghost" id="book-practice-btn">✍️ 开始练习</button>'+
         (b._custom ? '<button class="btn btn-ghost btn-sm custom-book-del" id="custom-book-del" type="button">🗑️ 删除词书</button>' : '')+
       '</div>'+
     '</div>'+
@@ -1016,9 +1016,9 @@ function renderBookProgressPanel(){
 var FEATURES = [
   { cat:'📚 学习核心', items:[
     {t:'词库', d:'全量雅思词汇，可按 专区/主题/词书/难度/词根 筛选；搜索支持单词/同义词/中文/词根'},
-    {t:'词书', d:'多本词书：内置词库/真题高频/听力拼写/雅思真经/学术词汇 AWL/Band9 高分表达/牛津基础/NAWL 学术新词/口语话题/口语Part2专题/剑桥18-20/写作图表词/学术短语动词；每本可浏览/背诵/练习'},
-    {t:'闪卡', d:'看词想义，认识/不认识，快速过词'},
-    {t:'练习', d:'6 种题型：选择题/配对题/听力题/听写/看词选义/听音选义 + 背诵模式（顺序/乱序，错词自动重背）'},
+    {t:'词书', d:'16 本词书：覆盖新东方雅思乱序版、真题高频、听力拼写、雅思真经、AWL/NAWL 学术词汇、写作 Task 2/图表、阅读高频与同义改写、口语话题与 Part 2、Band 9、牛津核心与短语动词，并支持本地导入 JSON/CSV/TSV 词书'},
+    {t:'闪卡', d:'看词想义，支持左右滑手势标记认识/不认识，快速过词'},
+    {t:'练习', d:'7 种题型：选择题/配对题/听力题/听写/看词选义/听音选义/同义替换 + 背诵模式（顺序/乱序，错词自动重背）'},
     {t:'同义替换挑战', d:'专项练习：句内替换 4 选 1（正向/反向/混合），答对连击，练「同义替换」技能'}
   ]},
   { cat:'🧠 智能记忆', items:[
@@ -1701,6 +1701,11 @@ function renderActivityHeatmap(){
 
 /* ================= v11.5 P5: 增强 ================= */
 /* 错题主题分析（按 TOPICS 统计错题 + 建议薄弱主题词书） */
+const WEAK_BOOK_MAP = { env:'camb', academic:'nawl', core:'default', health:'zhenjing', travel:'camb', work:'spoken', edu:'awl', shopping:'part2', living:'spoken', feelings:'band9' };
+function weakBookLabel(topicId){
+  const id = WEAK_BOOK_MAP[topicId] || 'default';
+  return typeof bookName === 'function' ? bookName(id) : id;
+}
 function wrongTopicPanel(){
   const sec = $('#view-stats'); if(!sec) return;
   let panel = $('#wrong-topic-panel');
@@ -1718,8 +1723,7 @@ function wrongTopicPanel(){
   const rows = TOPICS.filter(t=>byTopic[t.id]).sort((a,b)=>byTopic[b.id]-byTopic[a.id]);
   if(!rows.length){ panel.innerHTML = '<h3>🎯 错题主题分析</h3><div class="empty">暂无主题数据</div>'; return; }
   const weakest = rows[0];
-  const bookMap = { env:'camb（环境/剑桥）', academic:'nawl（学术）', core:'default（内置）', health:'zhenjing', travel:'camb', work:'spoken', edu:'awl', shopping:'part2', living:'spoken', feelings:'band9' };
-  const suggest = bookMap[weakest.id] || 'default（内置词库）';
+  const suggest = weakBookLabel(weakest.id);
   const bars = rows.map(t=>{
     const n = byTopic[t.id];
     const pct = Math.round(n/total*100);
@@ -1828,8 +1832,7 @@ function renderReportPanel(){
       ws.forEach(w=>{ const e = WORDS_BY_W[w]; if(!e) return; const tt = e.t||'core'; byT[tt]=(byT[tt]||0)+(nb[w].count||1); });
       const top = Object.keys(byT).sort((a,b)=>byT[b]-byT[a])[0];
       const tp = TOPICS.find(x=>x.id===top);
-      const bookMap = { env:'camb', academic:'nawl', core:'default', health:'zhenjing', travel:'camb', work:'spoken', edu:'awl', shopping:'part2', living:'spoken', feelings:'band9' };
-      weakTip = '<div class="rp-row"><span class="rp-l">最薄弱主题</span><span class="rp-v">'+(tp?tp.icon+' '+tp.name:top)+' — 推荐刷「'+escapeHtml(bookMap[top]||'default')+'」</span></div>';
+      weakTip = '<div class="rp-row"><span class="rp-l">最薄弱主题</span><span class="rp-v">'+(tp?tp.icon+' '+tp.name:top)+' — 推荐刷「'+escapeHtml(weakBookLabel(top))+'」</span></div>';
     }
   } catch(e){}
   let sum;

@@ -17,12 +17,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="雅思同义替换训练营">
 <meta property="og:title" content="雅思同义替换训练营 · 雅思听力写作词汇学习网站">
-<meta property="og:description" content="免费雅思学习网站：6500+ 个雅思同义替换词，13 本词书，闪卡、听写、选择题、配对题、背诵模式。">
+<meta property="og:description" content="免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书。">
 <meta property="og:url" content="https://kskbl1716.github.io/ielts-synonym-trainer/">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="雅思同义替换训练营 · 雅思听力写作词汇学习网站">
-<meta name="twitter:description" content="免费雅思学习网站：6500+ 个雅思同义替换词，13 本词书，闪卡、听写、选择题、配对题、背诵模式。">
+<meta name="twitter:description" content="免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书。">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -30,7 +30,7 @@
   "name": "雅思同义替换训练营",
   "alternateName": "IELTS Synonym Trainer",
   "url": "https://kskbl1716.github.io/ielts-synonym-trainer/",
-  "description": "免费雅思学习网站：7869 个雅思听力与写作同义替换词，14 本词书，闪卡、听写、选择题、配对题、背诵模式。",
+  "description": "免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书。",
   "inLanguage": "zh-CN",
   "applicationCategory": "EducationalApplication",
   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
@@ -98,7 +98,7 @@ var _hmt = _hmt || [];
         <div class="cc-title">📖 继续学习</div>
         <div class="cc-sub" id="home-continue-sub">从上次进度接着学，保持节奏</div>
       </div>
-      <button class="btn" style="background:#fff;color:var(--primary-d);border:none;font-weight:700;border-radius:999px" id="home-continue-btn">开始练习 →</button>
+      <button class="btn continue-btn" id="home-continue-btn">开始练习 →</button>
     </div>
     <div class="panel review-panel" id="home-review"></div>
     <div class="stat-grid">
@@ -120,7 +120,7 @@ var _hmt = _hmt || [];
   </section>
   <section id="view-learn" class="view">
     <div class="tip">💡 <b>雅思听力核心技巧：同义替换。</b>题目里的词，往往不会原样出现在录音里。例如题干写 <b>important</b>，录音里可能说 <b>crucial</b>。多积累同义词组，才能"听出答案"。</div>
-    <div class="toolbar">
+    <div class="toolbar"><div class="search-wrap"><input id="learn-search" type="search" name="word-search" placeholder="🔍 搜索单词 / 同义词 / 中文释义…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <div class="chips" id="learn-zones"></div>
       <div class="chips" id="learn-topics"></div>
       <div class="chips" id="learn-books"></div>
@@ -128,7 +128,7 @@ var _hmt = _hmt || [];
       <div class="chips" id="learn-roots"></div>
       <div class="chips" id="learn-stars"></div>
       <div class="search-wrap">
-        <input id="learn-search" type="search" name="word-search" placeholder="🔍 搜索单词 / 同义词 / 中文释义…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <!-- search-wrap moved above filters -->
       </div>
     </div>
     <div class="word-grid" id="learn-list"></div>
@@ -1685,7 +1685,7 @@ return '<div class="word-card clickable" data-w="'+escapeHtml(w.w)+'">'+
 starBtn(w.w)+'<button class="icon-btn" data-speak="'+escapeHtml(w.w)+'">🔊</button></div>'+
 '<div class="wc-syn">'+syn+'</div>'+
 '<div class="sentence-line sentence-line-card"><p class="wc-ex">'+highlight(w.e, w.k)+'</p>'+sentenceSpeakButton(w.e)+'</div>'+
-'<div class="wc-meta"><span>'+topicName(w.t)+'</span>'+lvBadge(w)+m+'<span class="wc-detail-hint">📖 点击卡片查看详情</span></div>'+
+'<div class="wc-meta"><span>'+topicName(w.t)+'</span>'+lvBadge(w)+m+'</div>'+
 '</div>';
 }).join('') +
 (list.length > learnLimit
@@ -2440,7 +2440,7 @@ detail.innerHTML =
 '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
 '<button class="btn btn-ghost btn-sm" data-book-back="1">← 返回</button>'+
 '<button class="btn btn-primary" id="book-recite-btn">📖 开始背诵</button>'+
-'<button class="btn btn-primary" id="book-practice-btn">✍️ 开始练习</button>'+
+'<button class="btn btn-ghost" id="book-practice-btn">✍️ 开始练习</button>'+
 (b._custom ? '<button class="btn btn-ghost btn-sm custom-book-del" id="custom-book-del" type="button">🗑️ 删除词书</button>' : '')+
 '</div>'+
 '</div>'+
@@ -2552,9 +2552,9 @@ return '<div class="book-bar">'+
 var FEATURES = [
 { cat:'📚 学习核心', items:[
 {t:'词库', d:'全量雅思词汇，可按 专区/主题/词书/难度/词根 筛选；搜索支持单词/同义词/中文/词根'},
-{t:'词书', d:'多本词书：内置词库/真题高频/听力拼写/雅思真经/学术词汇 AWL/Band9 高分表达/牛津基础/NAWL 学术新词/口语话题/口语Part2专题/剑桥18-20/写作图表词/学术短语动词；每本可浏览/背诵/练习'},
-{t:'闪卡', d:'看词想义，认识/不认识，快速过词'},
-{t:'练习', d:'6 种题型：选择题/配对题/听力题/听写/看词选义/听音选义 + 背诵模式（顺序/乱序，错词自动重背）'},
+{t:'词书', d:'16 本词书：覆盖新东方雅思乱序版、真题高频、听力拼写、雅思真经、AWL/NAWL 学术词汇、写作 Task 2/图表、阅读高频与同义改写、口语话题与 Part 2、Band 9、牛津核心与短语动词，并支持本地导入 JSON/CSV/TSV 词书'},
+{t:'闪卡', d:'看词想义，支持左右滑手势标记认识/不认识，快速过词'},
+{t:'练习', d:'7 种题型：选择题/配对题/听力题/听写/看词选义/听音选义/同义替换 + 背诵模式（顺序/乱序，错词自动重背）'},
 {t:'同义替换挑战', d:'专项练习：句内替换 4 选 1（正向/反向/混合），答对连击，练「同义替换」技能'}
 ]},
 { cat:'🧠 智能记忆', items:[
@@ -3195,6 +3195,11 @@ const legend = '<div class="hm-legend"><span>少</span><div class="hm-cell lv0">
 panel.innerHTML = '<h3>🔥 学习热力图 <span style="font-weight:400;color:var(--muted)">（最近 12 周 · 活跃 '+days+' 天 · 累计 '+total+' 次）</span></h3>'+
 '<div class="hm-grid">'+cells.join('')+'</div>'+legend;
 }
+const WEAK_BOOK_MAP = { env:'camb', academic:'nawl', core:'default', health:'zhenjing', travel:'camb', work:'spoken', edu:'awl', shopping:'part2', living:'spoken', feelings:'band9' };
+function weakBookLabel(topicId){
+const id = WEAK_BOOK_MAP[topicId] || 'default';
+return typeof bookName === 'function' ? bookName(id) : id;
+}
 function wrongTopicPanel(){
 const sec = $('#view-stats'); if(!sec) return;
 let panel = $('#wrong-topic-panel');
@@ -3211,8 +3216,7 @@ const total = words.reduce((a,w)=>a+(nb[w].count||1),0);
 const rows = TOPICS.filter(t=>byTopic[t.id]).sort((a,b)=>byTopic[b.id]-byTopic[a.id]);
 if(!rows.length){ panel.innerHTML = '<h3>🎯 错题主题分析</h3><div class="empty">暂无主题数据</div>'; return; }
 const weakest = rows[0];
-const bookMap = { env:'camb（环境/剑桥）', academic:'nawl（学术）', core:'default（内置）', health:'zhenjing', travel:'camb', work:'spoken', edu:'awl', shopping:'part2', living:'spoken', feelings:'band9' };
-const suggest = bookMap[weakest.id] || 'default（内置词库）';
+const suggest = weakBookLabel(weakest.id);
 const bars = rows.map(t=>{
 const n = byTopic[t.id];
 const pct = Math.round(n/total*100);
@@ -3312,8 +3316,7 @@ const byT = {};
 ws.forEach(w=>{ const e = WORDS_BY_W[w]; if(!e) return; const tt = e.t||'core'; byT[tt]=(byT[tt]||0)+(nb[w].count||1); });
 const top = Object.keys(byT).sort((a,b)=>byT[b]-byT[a])[0];
 const tp = TOPICS.find(x=>x.id===top);
-const bookMap = { env:'camb', academic:'nawl', core:'default', health:'zhenjing', travel:'camb', work:'spoken', edu:'awl', shopping:'part2', living:'spoken', feelings:'band9' };
-weakTip = '<div class="rp-row"><span class="rp-l">最薄弱主题</span><span class="rp-v">'+(tp?tp.icon+' '+tp.name:top)+' — 推荐刷「'+escapeHtml(bookMap[top]||'default')+'」</span></div>';
+weakTip = '<div class="rp-row"><span class="rp-l">最薄弱主题</span><span class="rp-v">'+(tp?tp.icon+' '+tp.name:top)+' — 推荐刷「'+escapeHtml(weakBookLabel(top))+'」</span></div>';
 }
 } catch(e){}
 let sum;
@@ -4373,7 +4376,7 @@ body{font-family:var(--sans);background:
 button{font-family:inherit;cursor:pointer}
 input{font-family:inherit}
 mark{background:var(--amber-l);color:#7a5510;border-radius:4px;padding:0 3px;font-weight:600}
-:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:6px}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 
 /* ---------- 顶部 ---------- */
 .topbar{background:linear-gradient(130deg,#1b2f55,#27417a 55%,#33538f);color:#fff;padding:22px 20px 16px;position:relative;overflow:hidden}
@@ -4450,7 +4453,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 .flash-stage{display:flex;justify-content:center;perspective:1200px;margin:6px 0 16px}
 .flash-card{position:relative;width:min(560px,100%);height:320px;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.4,.2,.2,1);cursor:pointer}
 .flash-card.flipped{transform:rotateY(180deg)}
-.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;box-shadow:var(--shadow);border:1px solid var(--line);overflow-y:auto}
+.face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px;box-shadow:var(--shadow);border:1px solid var(--line);overflow-y:auto}.face>:first-child{margin-top:auto}.face>:last-child{margin-bottom:auto}
 .face.front{background:linear-gradient(160deg,var(--card),var(--card-2))}
 .face.back{background:linear-gradient(160deg,var(--primary-d),#27417a);color:#fff;transform:rotateY(180deg)}
 .f-word{font-family:var(--serif);font-size:42px;font-weight:800;letter-spacing:1px;color:var(--primary-hi)}
@@ -4591,7 +4594,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 .bk-flag.live{background:var(--green-l);color:#155c48}
 .bk-flag.soon{background:var(--primary-l);color:var(--primary-hi)}
 .tools-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.tool-card{display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px 12px;cursor:pointer;transition:.18s;border:none;font:inherit}
+.tool-card{display:flex;flex-direction:column;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px 12px;cursor:pointer;transition:.18s;font:inherit}
 .tool-card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(44,63,90,.12);border-color:var(--line-2)}
 .tool-card .t-ico{font-size:26px}
 .tool-card .t-name{font-size:13.5px;font-weight:700;color:var(--ink)}
@@ -4700,7 +4703,7 @@ html[data-theme="dark"] .opt .k{color:var(--primary-hi)}
 html[data-theme="dark"] :is(.opt.correct,.opt.wrong) .k{color:#0b111c}
 html[data-theme="dark"] .tab.active{color:#fff}
 html[data-theme="dark"] .goal-presets .btn.active,html[data-theme="dark"] #set-goal-presets .btn.active{background:var(--primary-l);color:var(--primary-hi);border-color:var(--primary-hi)}
-html[data-theme="dark"] :is(.search-wrap input,.goal-custom input,.dict-row input,#book-search,#fb-contact){background:var(--card-2);color:var(--ink)}
+html[data-theme="dark"] :is(.search-wrap input,.goal-custom input,.dict-row input,#book-search,#fb-contact,#set-remind-time,.fb-select,#feedback-panel textarea){background:var(--card-2);color:var(--ink)}
 html[data-theme="dark"] .cal-cell{background:var(--card-2);color:var(--ink)}
 html[data-theme="dark"] .checkin-now{background:var(--card-2);border-color:var(--line-2)}
 html[data-theme="dark"] .tip{background:#2a2415;border-color:#4a3c1d;color:#f0d9a8}
@@ -4724,7 +4727,7 @@ html[data-theme="dark"] :is(.stat-chips div,.wrong-item,.goal-bar){background:va
 html[data-theme="dark"] :is(.goal-bar,.quiz-progress,.topic-bar .track){background:var(--line-2)}
 html[data-theme="dark"] .face.back{background:linear-gradient(160deg,#2a4a82,#35599b)}
 html[data-theme="dark"] .face.front .f-ex{color:#b9c6d6}
-html[data-theme="dark"] :is(.wc-word,.f-word,.q-word,.wb-item .wb-word,.wm-w,.daily-card .d-word,.bk-flag.soon){color:var(--primary-hi)}
+html[data-theme="dark"] :is(.wc-word,.f-word,.q-word,.wb-item .wb-word,.wm-w,.daily-card .d-word,.bk-flag.soon,.syn-q-word .w,.home-sec-title a){color:var(--primary-hi)}
 html[data-theme="dark"] :is(.syn-chip,.wb-item .wb-syn span){background:var(--primary-l);color:var(--primary-hi)}
 html[data-theme="dark"] .icon-btn{background:var(--primary-l)}
 html[data-theme="dark"] .icon-btn:hover{background:#23385c}
@@ -4772,7 +4775,7 @@ html[data-theme="dark"] .daily-card .d-ex{color:#b9c6d6}
 html[data-theme="dark"] .daily-card .d-word{color:var(--primary-hi)}
 html[data-theme="dark"] .home-hero-stats .hs-num{color:var(--primary-hi)}
 html[data-theme="dark"] .stat-card .num{color:var(--primary-hi)}
-html[data-theme="dark"] .home-sec-title a{color:var(--primary)}
+html[data-theme="dark"] .home-sec-title a{color:var(--primary-hi)}
 html[data-theme="dark"] .bk-flag.on{background:#1d3a5f;color:#9cc0ff}
 html.th-trans body,html.th-trans .panel,html.th-trans .word-card,html.th-trans .home-hero,html.th-trans .book-card,html.th-trans .tool-card,html.th-trans .daily-card,html.th-trans .tabs,html.th-trans .chip,html.th-trans .btn-ghost,html.th-trans .search-wrap input,html.th-trans .goal-custom input,html.th-trans .dict-row input,html.th-trans .cal-cell,html.th-trans .checkin-now,html.th-trans .cloud-card,html.th-trans .wc-ex,html.th-trans .face,html.th-trans .type-card,html.th-trans .opt,html.th-trans .m-card,html.th-trans .wb-item,html.th-trans .modal,html.th-trans .empty,html.th-trans .tip,html.th-trans #toast{transition:background-color .35s ease,color .35s ease,border-color .35s ease}
 .books-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:12px}
@@ -4792,7 +4795,7 @@ html.th-trans body,html.th-trans .panel,html.th-trans .word-card,html.th-trans .
 .book-tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;background:var(--card-2);border:1px solid var(--line);color:var(--ink);cursor:pointer;transition:.15s}
 .book-tag:hover{border-color:var(--primary);color:var(--primary)}
 .wm-books{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.book-progress-panel .book-bar{display:grid;grid-template-columns:90px 1fr 64px;align-items:center;gap:10px;padding:7px 0;font-size:13px}
+.book-progress-panel .book-bar{display:grid;grid-template-columns:124px 1fr 64px;align-items:center;gap:10px;padding:7px 0;font-size:13px}
 .book-progress-panel .book-bar .bn{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .book-progress-panel .book-bar .track{height:9px;background:var(--line-2);border-radius:99px;overflow:hidden}
 .book-progress-panel .book-bar .fill{height:100%;background:var(--green);border-radius:99px;transition:width .4s}
@@ -4831,7 +4834,7 @@ html[data-theme="dark"] .q-hint{background:var(--card);border-color:var(--line)}
 html[data-theme="dark"] .announce-bar{background:var(--card-2);border-color:var(--line)}
 .updates-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(120deg,var(--primary-l),#f3efe0);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 16px;line-height:1.4}
 .upd-label{font-weight:700;color:var(--primary);font-size:13px;white-space:nowrap}
-.upd-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;max-width:100%}
+.upd-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;max-width:100%}
 .upd-v{font-weight:700;color:var(--primary);background:var(--primary-l);border-radius:6px;padding:0 6px;font-size:11px;white-space:nowrap}
 .upd-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
 html[data-theme="dark"] .updates-bar{background:var(--card);border-color:var(--line)}
@@ -4928,7 +4931,12 @@ html[data-theme="dark"] .wm-note{background:#0d2b1c;border-color:#1f4a33;color:#
 #set-remind-time{width:130px;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;background:var(--card);color:var(--ink)}
 .wrong-topic-tip{font-size:13px;color:var(--ink);background:var(--amber-l);border:1px dashed var(--amber);border-radius:10px;padding:9px 12px;margin-bottom:12px;line-height:1.7}
 html[data-theme="dark"] .wrong-topic-tip{background:#3a2e0a;color:#ffd966}
-html:not([data-layout="mobile"]) .tabs{position:sticky;top:10px;z-index:45;backdrop-filter:blur(10px)}
+html:not([data-layout="mobile"]) .tabs{position:sticky;top:10px;z-index:45;background:rgba(255,253,248,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html[data-theme="dark"]:not([data-layout="mobile"]) .tabs{background:rgba(21,30,43,.86)}
+.continue-btn{background:#fff;color:var(--primary-d);border:none;font-weight:700;border-radius:999px}
+html[data-theme="dark"] .continue-btn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.32)}
+.face.back .f-detail,.face.back .sentence-speak{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff}
+.face.back .f-detail:hover,.face.back .sentence-speak:hover{background:rgba(255,255,255,.26);border-color:rgba(255,255,255,.45);color:#fff}
 html[data-layout="mobile"] body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 html[data-layout="mobile"] main{padding:14px 12px 24px}
 html[data-layout="mobile"] #toast{bottom:calc(74px + env(safe-area-inset-bottom))}
@@ -4943,7 +4951,7 @@ html[data-layout="mobile"] input,html[data-layout="mobile"] select,html[data-lay
 html[data-layout="mobile"] button,html[data-layout="mobile"] .chip,html[data-layout="mobile"] .word-card,html[data-layout="mobile"] .book-card,html[data-layout="mobile"] .flash-card,html[data-layout="mobile"] .br-card{touch-action:manipulation}
 html[data-layout="mobile"] .btn,html[data-layout="mobile"] .chip,html[data-layout="mobile"] .opt,html[data-layout="mobile"] .quit-btn{min-height:42px}
 html[data-layout="mobile"] .icon-btn,html[data-layout="mobile"] .star-btn{min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
-html[data-layout="mobile"] .flash-actions,html[data-layout="mobile"] .br-btns{position:sticky;bottom:calc(62px + env(safe-area-inset-bottom));z-index:20;background:var(--bg);padding:8px 0;margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+html[data-layout="mobile"] .flash-actions,html[data-layout="mobile"] .br-btns{position:sticky;bottom:calc(52px + env(safe-area-inset-bottom));z-index:20;background:var(--bg);padding:8px 0;margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 html[data-layout="mobile"] .flash-actions .btn,html[data-layout="mobile"] .br-btns .btn{flex:1 1 auto;min-width:88px}
 html[data-layout="mobile"] .shortcut-hint{display:none}
 html[data-layout="mobile"] .toolbar .chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
