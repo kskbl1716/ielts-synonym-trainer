@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'ielts-trainer-a69fde87a0b5';
+const CACHE_NAME = 'ielts-trainer-7dc7dde81c8e';
 const CORE_ASSETS = ['./', './index.html', './words.js', './supabase.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -47,18 +47,21 @@ self.addEventListener('fetch', (event) => {
 
   if (isShellDoc) {
     event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match('./index.html').then((cached) => {
-          if (cached) return cached;
-          return fetch(req).then((res) => {
-            const ct = (res && res.headers && res.headers.get('content-type')) || '';
-            if (res && res.ok && res.type === 'basic' && ct.includes('text/html')) {
-              cache.put('./index.html', res.clone()).catch(() => {});
-            }
-            return res;
-          });
-        })
-      ).catch(() => caches.match('./index.html').then((c) => c || caches.match('./')))
+      fetch(req).then((res) => {
+        const ct = ((res && res.headers && res.headers.get('content-type')) || '').toLowerCase();
+        if (res && res.ok && res.type === 'basic' && ct.includes('text/html')) {
+          const clone = res.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone)).catch(() => {}));
+          return res;
+        }
+        return caches.match('./index.html')
+          .then((c) => c || caches.match('./'))
+          .then((c) => c || res);
+      }).catch(() =>
+        caches.match('./index.html')
+          .then((c) => c || caches.match('./'))
+          .then((c) => c || new Response('', { status: 503, statusText: 'Offline' }))
+      )
     );
     return;
   }

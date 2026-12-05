@@ -1,15 +1,23 @@
 /* ================= v2: 单词详情弹窗 ================= */
 /* v11.7perf: 静态索引缓存（WORDS 构建后不变，一次性建立，替代重复全量 filter/find） */
 var WORDS_BY_W = Object.create(null);
-var _bookWordsCache = {};
+var _bookWordsCache = Object.create(null);
 var _zoneCount = { l: 0, w: 0 };
 var _lvCount = { '1': 0, '2': 0, '3': 0 };
+var _topicCount = Object.create(null);
+var _rootTotal = 0;
+function wordQueryText(w){
+  if(!w) return '';
+  if(w._q === undefined) w._q = [w.w, w.c, (w.s||[]).join('\n'), w.e||'', w.rt||'', w.af||'', w.d||'', w.note||'', w.mn||'', w.pos||''].join('\n').toLowerCase();
+  return w._q;
+}
 (function(){
   WORDS.forEach(function(w){
     if(w && w.w && !/^(__proto__|constructor|prototype)$/.test(w.w)) WORDS_BY_W[w.w] = w;
-    w._q = [w.w, w.c, (w.s||[]).join('\n'), w.e, w.rt||'', w.af||'', w.d||'', w.note||'', w.mn||'', w.pos||''].join('\n').toLowerCase();
     if(w.z === 'l') _zoneCount.l++; else if(w.z === 'w') _zoneCount.w++;
     if(_lvCount[String(w.lv)] !== undefined) _lvCount[String(w.lv)]++;
+    if(w.t) _topicCount[w.t] = (_topicCount[w.t] || 0) + 1;
+    if(w.rt) _rootTotal++;
   });
 })();
 function dictOf(w){ return Object.prototype.hasOwnProperty.call(DICT, w) ? DICT[w] : null; }
@@ -94,7 +102,7 @@ function renderLearnList(){
   const q = learnQuery.trim().toLowerCase();
   const list = learnPool().filter(w=>{
     if(!q) return true;
-    return w._q ? w._q.includes(q) : (w.w.toLowerCase().includes(q) || w.c.includes(q) || w.s.some(s=>s.toLowerCase().includes(q)));
+    return wordQueryText(w).includes(q);
   });
   if(lastLearnQ !== q){ lastLearnQ = q; learnLimit = 100; }
   const box = $('#learn-list');
@@ -521,8 +529,20 @@ renderQuestion = function(){
   _v4rq();
 };
 function distractorCn(entry, n){
-  const others = shuffle(WORDS.filter(x=>x.w!==entry.w));
+  if(!entry || n <= 0) return [];
   const out = [], seen = new Set([practiceKey(entry.c)]);
+  const len = WORDS.length;
+  if(len > 24){
+    const maxTries = Math.min(len * 2, Math.max(80, n * 24));
+    for(let t = 0; t < maxTries && out.length < n; t++){
+      const o = WORDS[(Math.random() * len) | 0];
+      if(!o || o.w === entry.w) continue;
+      const key = practiceKey(o.c);
+      if(key && !seen.has(key)){ seen.add(key); out.push(o.c); }
+    }
+    if(out.length >= n) return out;
+  }
+  const others = shuffle(WORDS.filter(x=>x.w!==entry.w));
   for(const o of others){
     const key = practiceKey(o.c);
     if(key && !seen.has(key)){ seen.add(key); out.push(o.c); if(out.length>=n) return out; }
@@ -767,7 +787,7 @@ function rootChips(){
   return _rootCache;
 }
 function rootChipsHtml(active){
-  const rows = [['all','🔤 全部',WORDS.filter(w=>w.rt).length]].concat(rootChips().map(x=>[x[0],'词根 '+x[0],x[1]]));
+  const rows = [['all','🔤 全部',_rootTotal]].concat(rootChips().map(x=>[x[0],'词根 '+x[0],x[1]]));
   return rows.map(x=>'<button class="chip'+(active===x[0]?' on':'')+'" data-root="'+escapeHtml(x[0])+'">'+escapeHtml(x[1])+' <i>'+x[2]+'</i></button>').join('');
 }
 function starredStore(){ if(!Array.isArray(state.starred)) state.starred = []; return state.starred; }
@@ -925,7 +945,7 @@ function renderBookWordList(){
   if(lastBookLv !== bookLv){ lastBookLv = bookLv; bookLimit = 100; }
   const lvEl = $('#book-levels');
   if(lvEl){ lvEl.innerHTML = levelChips(bookLv,ws); lvEl.onclick = e=>{ const b=e.target.closest('[data-lv]'); if(b){ bookLv=b.dataset.lv; renderBookWordList(); } }; }
-  let list = q ? ws.filter(w=>w._q ? w._q.includes(q) : (w.w.toLowerCase().includes(q) || w.c.includes(q))) : ws;
+  let list = q ? ws.filter(w=>wordQueryText(w).includes(q)) : ws;
   if(bookLv!=='all') list = list.filter(w=>String(w.lv)===bookLv);
   if(!list.length){ box.innerHTML = '<div class="empty">'+(bookLv!=='all' ? '该难度下没有单词' : '没有找到与「<b>'+escapeHtml(curBookQuery.trim())+'</b>」匹配的单词')+'</div>'; return; }
   const shown = list.slice(0, bookLimit);
@@ -2099,17 +2119,21 @@ const FORBIDDEN_WORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const BASE_WORDS_LEN = WORDS.length;
 const BASE_BOOKS_LEN = (typeof BOOKS !== 'undefined' && Array.isArray(BOOKS)) ? BOOKS.length : 0;
 function rebuildDerivedIndexes(){
-  _bookWordsCache = {};
+  _bookWordsCache = Object.create(null);
   _practiceOptions = null;
   _rootCache = null;
   _zoneCount = { l: 0, w: 0 };
   _lvCount = { '1': 0, '2': 0, '3': 0 };
+  _topicCount = Object.create(null);
+  _rootTotal = 0;
   WORDS_BY_W = Object.create(null);
   WORDS.forEach(w=>{
     if(w && w.w && !FORBIDDEN_WORD_KEYS.has(w.w)) WORDS_BY_W[w.w] = w;
-    w._q = [w.w, w.c, (w.s||[]).join('\n'), w.e||'', w.rt||'', w.af||'', w.d||'', w.note||'', w.mn||'', w.pos||''].join('\n').toLowerCase();
+    if(w._q !== undefined) w._q = undefined;
     if(w.z === 'l') _zoneCount.l++; else if(w.z === 'w') _zoneCount.w++;
     if(_lvCount[String(w.lv)] !== undefined) _lvCount[String(w.lv)]++;
+    if(w.t) _topicCount[w.t] = (_topicCount[w.t] || 0) + 1;
+    if(w.rt) _rootTotal++;
   });
 }
 function loadCustomBooks(){
@@ -2289,7 +2313,7 @@ function removeCustomBook(id){
       reader.readAsText(file);
     });
   }
-  syncCustomBooks();
+  if(loadCustomBooks().length) syncCustomBooks();
 })();
 
 $('#p-types').addEventListener('change',()=>renderPracticeSetup());

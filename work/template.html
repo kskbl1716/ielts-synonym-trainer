@@ -741,8 +741,8 @@ function renderHome(){
   const totalOk = Object.values(state.stats).reduce((a,s)=>a+s.correct,0);
   const acc = $('#home-accuracy'); if(acc) acc.textContent = totalQ ? Math.round(totalOk/totalQ*100)+'%' : '0%';
   const books = [
-    {ico:'🎧', name:'听力核心', desc:'听力同义替换高频词', cnt:WORDS.filter(w=>w.z==='l').length, live:true, act:()=>{ if(typeof learnZone!=='undefined') learnZone='l'; if(typeof learnTopic!=='undefined') learnTopic='all'; switchView('learn'); }},
-    {ico:'✍️', name:'书写高分', desc:'写作提分表达词', cnt:WORDS.filter(w=>w.z==='w').length, live:true, act:()=>{ if(typeof learnZone!=='undefined') learnZone='w'; if(typeof learnTopic!=='undefined') learnTopic='all'; switchView('learn'); }},
+    {ico:'🎧', name:'听力核心', desc:'听力同义替换高频词', cnt:(typeof _zoneCount!=='undefined'?_zoneCount.l:WORDS.filter(w=>w.z==='l').length), live:true, act:()=>{ if(typeof learnZone!=='undefined') learnZone='l'; if(typeof learnTopic!=='undefined') learnTopic='all'; switchView('learn'); }},
+    {ico:'✍️', name:'书写高分', desc:'写作提分表达词', cnt:(typeof _zoneCount!=='undefined'?_zoneCount.w:WORDS.filter(w=>w.z==='w').length), live:true, act:()=>{ if(typeof learnZone!=='undefined') learnZone='w'; if(typeof learnTopic!=='undefined') learnTopic='all'; switchView('learn'); }},
     {ico:'📚', name:'全量词库', desc:'全部专区 · '+WORDS.length+' 词', cnt:WORDS.length, live:true, act:()=>{ if(typeof learnZone!=='undefined') learnZone='all'; if(typeof learnTopic!=='undefined') learnTopic='all'; switchView('learn'); }},
     {ico:'⭐', name:'我的生词本', desc:'收藏待复习词汇', cnt:state.wordbook.length, live:true, act:()=>switchView('stats')}
   ];
@@ -813,7 +813,7 @@ function learnPool(){
 }
 function renderLearn(){
   const chips = ['<button class="chip '+(learnTopic==='all'?'on':'')+'" data-t="all">📚 全部 <i>'+WORDS.length+'</i></button>']
-    .concat(TOPICS.map(t=>'<button class="chip '+(learnTopic===t.id?'on':'')+'" data-t="'+t.id+'">'+t.icon+' '+t.name+' <i>'+WORDS.filter(w=>w.t===t.id).length+'</i></button>'));
+    .concat(TOPICS.map(t=>'<button class="chip '+(learnTopic===t.id?'on':'')+'" data-t="'+t.id+'">'+t.icon+' '+t.name+' <i>'+(typeof _topicCount!=='undefined'?(_topicCount[t.id]||0):WORDS.filter(w=>w.t===t.id).length)+'</i></button>'));
   $('#learn-topics').innerHTML = chips.join('');
   $$('#learn-topics .chip').forEach(b=>b.addEventListener('click', ()=>{ learnTopic = b.dataset.t; renderLearn(); }));
   renderLearnList();
@@ -1241,13 +1241,14 @@ function renderStats(){
     ['🗓️','累计打卡', (state.checkins||[]).length+' 天'],
     ['🔥','连续打卡', checkinStreak()+' 天']
   ].map(x=>'<div class="stat-card"><div class="num">'+x[2]+'</div><div class="lbl">'+x[0]+' '+x[1]+'</div></div>').join('');
+  const _tTot = Object.create(null), _tDone = Object.create(null);
+  for(let i=0;i<WORDS.length;i++){ const w=WORDS[i], tid=w.t; _tTot[tid]=(_tTot[tid]||0)+1; if(wordStat(w.w).seen>0) _tDone[tid]=(_tDone[tid]||0)+1; }
   $('#topic-progress').innerHTML = TOPICS.map(t=>{
-    const ws = WORDS.filter(w=>w.t===t.id);
-    const done = ws.filter(w=>wordStat(w.w).seen>0).length;
-    const pct = Math.round(done/ws.length*100);
+    const tot = _tTot[t.id]||0, done = _tDone[t.id]||0;
+    const pct = tot ? Math.round(done/tot*100) : 0;
     return '<div class="topic-bar"><span class="tn">'+t.icon+' '+t.name+'</span>'+
       '<div class="track"><div class="fill" style="width:'+pct+'%"></div></div>'+
-      '<span class="pct">'+done+'/'+ws.length+'</span></div>';
+      '<span class="pct">'+done+'/'+tot+'</span></div>';
   }).join('');
   renderWordbook();
 }
@@ -1256,7 +1257,7 @@ function renderWordbook(){
   const box = $('#wordbook-list');
   if(!state.wordbook.length){ box.innerHTML = '<div class="empty">暂无生词。闪卡点“不认识”或练习答错的词会自动加入这里。</div>'; return; }
   box.innerHTML = state.wordbook.map(w=>{
-    const e = WORDS.find(x=>x.w===w);
+    const e = typeof WORDS_BY_W!=='undefined' ? (Object.prototype.hasOwnProperty.call(WORDS_BY_W, w) ? WORDS_BY_W[w] : null) : WORDS.find(x=>x.w===w);
     if(!e) return '';
     return '<div class="wb-item"><span class="wb-word">'+escapeHtml(e.w)+'</span><span class="wb-cn">'+escapeHtml(e.c)+'</span>'+
       '<span class="wb-syn">'+e.s.map(s=>'<span>'+escapeHtml(s)+'</span>').join('')+'</span>'+

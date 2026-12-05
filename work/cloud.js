@@ -42,7 +42,7 @@
      并在文案里明确区分「连不上」与「凭据错误」。 */
   function netHint(e){
     var m = (e && e.message) ? String(e.message) : String(e || '');
-    if(/Failed to fetch|NetworkError|Load failed|fetch failed|ERR_|ERR_|timeout|Timeout|aborted|Refused|CSP/i.test(m)){
+    if(/Failed to fetch|NetworkError|Load failed|fetch failed|ERR_|timeout|Timeout|aborted|Refused|CSP/i.test(m)){
       return '连不上云端服务（网络问题，或云端正在维护）。数据仍安全保存在本机，建议先用「数据管理 → 导出备份」。';
     }
     return '云端返回异常：' + m;
@@ -320,7 +320,11 @@
       refreshProgressUI();
       var revision = saveRevision;
       var snapshot = ProgressState.clone ? ProgressState.clone(state) : JSON.parse(JSON.stringify(state));
-      var needsWrite = dirty || !row || !(ProgressState.sameVal ? ProgressState.sameVal(ProgressState.migrate(remote), snapshot) : (JSON.stringify(ProgressState.migrate(remote)) === JSON.stringify(snapshot)));
+      var needsWrite = dirty || !row;
+      if(!needsWrite){
+        var migratedRemote = ProgressState.migrate(remote);
+        needsWrite = !(ProgressState.sameVal ? ProgressState.sameVal(migratedRemote, snapshot) : (JSON.stringify(migratedRemote) === JSON.stringify(snapshot)));
+      }
       if(!needsWrite){
         dirty = false;
         retryCount = 0;
