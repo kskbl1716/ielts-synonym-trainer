@@ -1,0 +1,20 @@
+{
+  "name": "雅思同义替换训练营",
+  "short_name": "雅思词汇",
+  "description": "8103 个雅思听力阅读写作词汇与同义替换，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#2b6cb0",
+  "background_color": "#f6f8fb",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

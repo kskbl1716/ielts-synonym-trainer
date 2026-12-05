@@ -372,6 +372,8 @@ html = html.slice(0, scriptEnd) + '\n' + jsAll + '\n' + html.slice(scriptEnd);
 /* ---------- 7. 静态资源落盘 + 写回 ---------- */
 /* supabase 从 jsdelivr CDN 改自托管（钉死 2.112.3，避免 @2 浮动版本在无发布时偷偷升级登录功能） */
 fs.copyFileSync(SDK_SOURCE, 'outputs/supabase.js');
+if (fs.existsSync('work/manifest.webmanifest')) fs.copyFileSync('work/manifest.webmanifest', 'outputs/manifest.webmanifest');
+if (fs.existsSync('work/icon.svg')) fs.copyFileSync('work/icon.svg', 'outputs/icon.svg');
 fs.writeFileSync(OUT, html, 'utf8');
 if (fs.existsSync('work/sw.js')) {
   const swTpl = fs.readFileSync('work/sw.js', 'utf8');

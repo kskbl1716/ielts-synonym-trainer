@@ -188,6 +188,68 @@ class CDP {
     customPersistAndClean.customRemoved && customPersistAndClean.impUntagged,
     JSON.stringify({customImport, customPersistAndClean}));
 
+  /* 8. 手机端底部导航、16px防放大、44px热区、滑动手势（含纵向防误触）与 PWA 资源 */
+  let mobileUx = null;
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  try {
+    await wait(250);
+    mobileUx = await cdp.eval(`(async ()=>{
+      saveSett({ layout: 'auto' });
+      applyAppearance();
+      const tabs = document.querySelector('.tabs');
+      const tabRect = tabs.getBoundingClientRect();
+      const tabStyle = getComputedStyle(tabs);
+      const toastBottom = parseFloat(getComputedStyle(document.getElementById('toast')).bottom);
+      const allTabsFit = Array.from(document.querySelectorAll('.tabs .tab')).every(t => {
+        const r = t.getBoundingClientRect();
+        return r.left >= 0 && r.right <= 391 && r.height >= 44;
+      });
+      switchView('learn');
+      const searchFont = parseFloat(getComputedStyle(document.getElementById('learn-search')).fontSize);
+      switchView('flash');
+      document.getElementById('flash-start').click();
+      const fc = document.getElementById('flash-card');
+      const swipe = (x1, y1, x2, y2) => {
+        const tStart = new Touch({ identifier: 1, target: fc, clientX: x1, clientY: y1 });
+        const tMid = new Touch({ identifier: 1, target: fc, clientX: Math.round((x1+x2)/2), clientY: Math.round((y1+y2)/2) });
+        const tEnd = new Touch({ identifier: 1, target: fc, clientX: x2, clientY: y2 });
+        fc.dispatchEvent(new TouchEvent('touchstart', { touches: [tStart], changedTouches: [tStart], bubbles: true }));
+        fc.dispatchEvent(new TouchEvent('touchmove', { touches: [tMid], changedTouches: [tMid], bubbles: true }));
+        fc.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [tEnd], bubbles: true }));
+      };
+      const idx0 = flash.idx, ok0 = flash.known, no0 = flash.unknown;
+      swipe(200, 320, 200, 210);
+      const idxAfterVert = flash.idx;
+      swipe(80, 300, 210, 305);
+      const idxAfterRight = flash.idx, okAfterRight = flash.known;
+      swipe(210, 300, 80, 305);
+      const idxAfterLeft = flash.idx, noAfterLeft = flash.unknown;
+      const gestureHintVis = getComputedStyle(document.querySelector('.mobile-gesture-hint')).display !== 'none';
+      const shortcutHintHidden = getComputedStyle(document.querySelector('#flash-game .shortcut-hint')).display === 'none';
+      const manRes = await fetch('./manifest.webmanifest');
+      const iconRes = await fetch('./icon.svg');
+      return {
+        layout: document.documentElement.dataset.layout,
+        tabsPos: tabStyle.position, tabsBottom: Math.round(tabRect.bottom), toastBottom,
+        allTabsFit, searchFont,
+        idx0, idxAfterVert, idxAfterRight, ok0, okAfterRight, idxAfterLeft, no0, noAfterLeft,
+        gestureHintVis, shortcutHintHidden,
+        manifestOk: manRes.ok, iconOk: iconRes.ok
+      };
+    })()`);
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+  }
+  T('m1-mobile-ux',
+    mobileUx && mobileUx.layout === 'mobile' && mobileUx.tabsPos === 'fixed' &&
+    mobileUx.tabsBottom >= 840 && mobileUx.toastBottom >= 70 && mobileUx.allTabsFit && mobileUx.searchFont >= 16 &&
+    mobileUx.idxAfterVert === mobileUx.idx0 &&
+    mobileUx.idxAfterRight === mobileUx.idx0 + 1 && mobileUx.okAfterRight === mobileUx.ok0 + 1 &&
+    mobileUx.idxAfterLeft === mobileUx.idxAfterRight + 1 && mobileUx.noAfterLeft === mobileUx.no0 + 1 &&
+    mobileUx.gestureHintVis && mobileUx.shortcutHintHidden &&
+    mobileUx.manifestOk && mobileUx.iconOk,
+    JSON.stringify(mobileUx));
+
   const errs = await cdp.eval("window.__errs || []");
   T('z1-no-errors', Array.isArray(errs) && errs.length===0, JSON.stringify(errs));
 

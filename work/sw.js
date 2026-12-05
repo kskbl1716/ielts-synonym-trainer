@@ -1,6 +1,6 @@
 'use strict';
 const CACHE_NAME = 'ielts-trainer-__CACHE_HASH__';
-const CORE_ASSETS = ['./', './index.html', './words.js', './supabase.js'];
+const CORE_ASSETS = ['./', './index.html', './words.js', './supabase.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

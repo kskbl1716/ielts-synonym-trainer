@@ -376,6 +376,7 @@ function applyAppearance(){
     /* v11.3 布局：≤640px 手机布局；手动 layout 可强制（auto/手机/桌面） */
     const mqLayout = window.matchMedia('(max-width:640px)');
     root.dataset.layout = (s.layout || 'auto') === 'auto' ? (mqLayout.matches ? 'mobile' : 'desktop') : s.layout;
+    if(typeof applyAppearance._onSyncTop === 'function') applyAppearance._onSyncTop();
     clearTimeout(applyAppearance._t); applyAppearance._t = setTimeout(()=>root.classList.remove('th-trans'), 450);
   };
   apply();
@@ -1202,6 +1203,7 @@ function brGame(){
       '<button class="btn btn-green" id="br-yes">✓ 认识</button>'+
       '<button class="btn btn-ghost btn-sm" id="br-exit">✕ 退出</button>'+
     '</div>'+
+    '<div class="mobile-gesture-hint">👆 左滑不认识 · 右滑认识 · 模糊点下方</div>'+
   '</div>';
 }
 function bindReciteEvents(){
@@ -2286,4 +2288,103 @@ function removeCustomBook(id){
 })();
 
 $('#p-types').addEventListener('change',()=>renderPracticeSetup());
+
+/* ---- D. 手机端滑动手势、键盘防遮挡与回顶按钮 ---- */
+function bindCardSwipe(targetEl, getCardEl, handlers){
+  if(!targetEl) return;
+  let sx = 0, sy = 0, tracking = false, axis = null, activeCard = null;
+  function clearVisual(card){
+    if(!card) return;
+    card.classList.remove('swipe-left', 'swipe-right');
+    card.style.translate = '';
+  }
+  targetEl.addEventListener('touchstart', e=>{
+    if(!e.touches || e.touches.length !== 1) { tracking = false; axis = null; clearVisual(activeCard); activeCard = null; return; }
+    if(e.target && e.target.closest && e.target.closest('button,a,input,select,textarea')) { tracking = false; return; }
+    const card = typeof getCardEl === 'function' ? getCardEl(e) : targetEl;
+    if(!card) { tracking = false; return; }
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    axis = null;
+    activeCard = card;
+    tracking = true;
+  }, { passive: true });
+  targetEl.addEventListener('touchmove', e=>{
+    if(!tracking || !activeCard || !e.touches || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - sx;
+    const dy = e.touches[0].clientY - sy;
+    if(!axis){
+      if(Math.abs(dy) > 16 && Math.abs(dy) >= Math.abs(dx)){
+        axis = 'y'; tracking = false; clearVisual(activeCard); activeCard = null; return;
+      }
+      if(Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.4) axis = 'x';
+      else return;
+    }
+    if(axis === 'x'){
+      activeCard.classList.remove('swipe-left', 'swipe-right');
+      activeCard.classList.add(dx > 0 ? 'swipe-right' : 'swipe-left');
+      activeCard.style.translate = Math.max(-36, Math.min(36, dx * 0.35)) + 'px 0';
+    }
+  }, { passive: true });
+  function endTouch(e, cancelled){
+    if(!tracking){ clearVisual(activeCard); activeCard = null; axis = null; return; }
+    const wasAxis = axis;
+    tracking = false;
+    axis = null;
+    const card = activeCard;
+    activeCard = null;
+    clearVisual(card);
+    if(cancelled || wasAxis !== 'x' || !e.changedTouches || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if(Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.35){
+      const action = dx > 0 ? handlers.onRight : handlers.onLeft;
+      if(typeof action === 'function'){
+        if(card) card.dataset.swipedAt = String(Date.now());
+        action();
+      }
+    }
+  }
+  targetEl.addEventListener('touchend', e=>endTouch(e, false), { passive: true });
+  targetEl.addEventListener('touchcancel', e=>endTouch(e, true), { passive: true });
+}
+(function initMobileEnhancements(){
+  const fc = $('#flash-card');
+  if(fc){
+    fc.addEventListener('click', e=>{
+      const t = Number(fc.dataset.swipedAt || 0);
+      if(t && Date.now() - t < 350){ fc.dataset.swipedAt = '0'; e.stopImmediatePropagation(); }
+    }, true);
+    bindCardSwipe(fc, ()=>fc, {
+      onLeft: ()=>{ const b=$('#flash-no'); if(b && $('#flash-game') && !$('#flash-game').classList.contains('hidden')) b.click(); },
+      onRight: ()=>{ const b=$('#flash-yes'); if(b && $('#flash-game') && !$('#flash-game').classList.contains('hidden')) b.click(); }
+    });
+  }
+  const br = $('#book-recite');
+  if(br){
+    bindCardSwipe(br, e=>e.target && e.target.closest ? e.target.closest('.br-card') : br.querySelector('.br-card'), {
+      onLeft: ()=>{ const b=$('#br-no'); if(b && !br.classList.contains('hidden')) b.click(); },
+      onRight: ()=>{ const b=$('#br-yes'); if(b && !br.classList.contains('hidden')) b.click(); }
+    });
+  }
+  document.addEventListener('focusin', e=>{
+    if(document.documentElement.dataset.layout !== 'mobile') return;
+    const t = e.target;
+    if(!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA') || (t.closest && t.closest('.modal-mask'))) return;
+    setTimeout(()=>{ if(document.activeElement === t && typeof t.scrollIntoView === 'function') t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 180);
+  });
+  const topBtn = $('#mobile-top-btn');
+  if(topBtn){
+    const syncTop = ()=>{
+      const inDrill = !!document.querySelector('#flash-game:not(.hidden), #book-recite:not(.hidden)');
+      const show = document.documentElement.dataset.layout === 'mobile' && !inDrill && window.scrollY > 420;
+      topBtn.classList.toggle('hidden', !show);
+    };
+    applyAppearance._onSyncTop = syncTop;
+    window.addEventListener('scroll', syncTop, { passive: true });
+    window.addEventListener('hashchange', ()=>setTimeout(syncTop, 50));
+    topBtn.addEventListener('click', ()=>window.scrollTo({ top: 0, behavior: 'smooth' }));
+  }
+})();
+
 applyRoute();

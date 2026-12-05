@@ -8,9 +8,9 @@
      form-action/object-src/base-uri 全关；frame-ancestors 在 meta 里无效，
      点击劫持需响应头（GitHub Pages 不能自定义响应头）。 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://hm.baidu.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://formsubmit.co https://hm.baidu.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#2b6cb0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="雅思词汇"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>雅思同义替换训练营 · 雅思听力写作词汇学习网站（免费）</title>
-<meta name="description" content="免费雅思学习网站：7869 个雅思听力与写作同义替换词，14 本词书，闪卡、听写、选择题、配对题、背诵模式，智能记忆复习，无需注册即可使用。">
+<meta name="description" content="免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书导入，智能记忆复习，无需注册即可使用。">
 <meta name="robots" content="index,follow">
 <meta name="keywords" content="雅思学习,雅思词汇,雅思同义词,同义替换,雅思听力,雅思写作,雅思机经,免费雅思,英语学习,IELTS,synonym,IELTS vocabulary">
 <link rel="canonical" href="https://kskbl1716.github.io/ielts-synonym-trainer/">
@@ -38,7 +38,7 @@
   "audience": {"@type": "EducationalAudience", "educationalRole": "student"}
 }
 </script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+
 
 <script>
 var _hmt = _hmt || [];
@@ -324,13 +324,13 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 </header>
 
 <nav class="tabs">
-  <button class="tab active" data-view="home">🏠 首页</button>
-  <button class="tab" data-view="books">📚 词书</button>
-  <button class="tab" data-view="learn">📖 词库</button>
-  <button class="tab" data-view="flash">🃏 闪卡</button>
-  <button class="tab" data-view="practice">✍️ 练习</button>
-  <button class="tab" data-view="stats">📊 统计</button>
-  <button class="tab" data-view="settings">⚙️ 设置</button>
+  <button class="tab active" data-view="home"><span class="tab-ic" aria-hidden="true">🏠</span> <span class="tab-tx">首页</span></button>
+  <button class="tab" data-view="books"><span class="tab-ic" aria-hidden="true">📚</span> <span class="tab-tx">词书</span></button>
+  <button class="tab" data-view="learn"><span class="tab-ic" aria-hidden="true">📖</span> <span class="tab-tx">词库</span></button>
+  <button class="tab" data-view="flash"><span class="tab-ic" aria-hidden="true">🃏</span> <span class="tab-tx">闪卡</span></button>
+  <button class="tab" data-view="practice"><span class="tab-ic" aria-hidden="true">✍️</span> <span class="tab-tx">练习</span></button>
+  <button class="tab" data-view="stats"><span class="tab-ic" aria-hidden="true">📊</span> <span class="tab-tx">统计</span></button>
+  <button class="tab" data-view="settings"><span class="tab-ic" aria-hidden="true">⚙️</span> <span class="tab-tx">设置</span></button>
 </nav>
 <div class="announce-bar">💬 欢迎大家到「<a href="#/settings">设置</a>」里反馈使用问题和功能建议，我们都会认真考虑。</div>
 
@@ -426,7 +426,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
         <button class="btn btn-red" id="flash-no">✗ 不认识</button> <button class="btn btn-amber" id="flash-fuzzy">🤔 模糊</button>
         <button class="btn btn-green" id="flash-yes">✓ 认识</button>
       </div>
-      <div class="shortcut-hint">⌨️ 快捷键：空格 翻转 · A/← 认识 · F/2 模糊 · D/→ 不认识</div>
+      <div class="shortcut-hint">⌨️ 快捷键：空格 翻转 · A/← 认识 · F/2 模糊 · D/→ 不认识</div><div class="mobile-gesture-hint">👆 左滑不认识 · 右滑认识 · 点击翻面 · 模糊点下方</div>
     </div>
     <div id="flash-end" class="hidden flash-end">
       <div class="big">🎉</div>
@@ -612,7 +612,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
         <div class="fg-body" id="feature-guide-body"></div>
       </details>
     </div>
-  </section></main>
+  </section><button class="mobile-top-btn hidden" id="mobile-top-btn" type="button" aria-label="回到顶部" title="回到顶部">↑</button></main>
 
 <footer>📖 建议使用 Chrome / Edge 获得最佳语音体验 · 登录账号后可云端同步数据 · 词库将持续扩充</footer>
 <div id="toast"></div>
