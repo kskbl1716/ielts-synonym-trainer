@@ -1,0 +1,77 @@
+name: Sync Daily Quote (iCIBA)
+
+on:
+  schedule:
+    - cron: '10 22 * * *' # 每天北京时间 06:10 自动拉取当日每日一句与配图
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-quote
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch iCIBA daily quote and write daily.json
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse, datetime
+
+          ALLOWED_HOSTS = {"staticedu-wps-cache.iciba.com", "cdn.iciba.com"}
+          def sanitize_url(u):
+            u = str(u or "").strip()
+            if u.startswith("http://"):
+              u = "https://" + u[7:]
+            p = urllib.parse.urlparse(u)
+            if p.scheme == "https" and p.hostname in ALLOWED_HOSTS:
+              return u
+            return ""
+
+          url = "https://open.iciba.com/dsapi/"
+          req = urllib.request.Request(url, headers={"User-Agent": "ielts-synonym-trainer/12"})
+          with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+
+          content = str(raw.get("content") or "").strip()
+          note = str(raw.get("note") or "").strip()
+          picture = sanitize_url(raw.get("picture2") or raw.get("picture"))
+          tts = sanitize_url(raw.get("tts"))
+          dateline = str(raw.get("dateline") or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).strftime("%Y-%m-%d")).strip()
+
+          if not content or not note:
+            raise SystemExit("Invalid iCIBA payload: missing content or note")
+
+          out = {
+            "date": dateline,
+            "content": content,
+            "note": note,
+            "picture": picture,
+            "tts": tts,
+            "source": "iciba"
+          }
+          payload = json.dumps(out, ensure_ascii=False, indent=2) + "\n"
+          for p in ("work/daily.json", "outputs/daily.json", "daily.json"):
+            os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
+              f.write(payload)
+          print("Updated daily.json:", dateline, content)
+          PY
+
+      - name: Commit and push if changed
+        run: |
+          if [ -z "$(git status --porcelain work/daily.json outputs/daily.json daily.json)" ]; then
+            echo "daily.json unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add work/daily.json outputs/daily.json daily.json
+          git commit -m "chore(daily): sync daily quote $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push origin main

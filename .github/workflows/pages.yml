@@ -3,6 +3,10 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: ["Sync Daily Quote (iCIBA)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +20,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for f in index.html words.js supabase.js sw.js icon.svg manifest.webmanifest robots.txt sitemap.xml BingSiteAuth.xml .nojekyll; do
+          for f in index.html words.js supabase.js sw.js icon.svg manifest.webmanifest daily.json robots.txt sitemap.xml BingSiteAuth.xml .nojekyll; do
             if [ -f "$f" ]; then cp "$f" _site/; else echo "::warning::缺少 $f"; fi
           done
           if [ ! -f _site/index.html ]; then

@@ -7,7 +7,7 @@
      connect-src 只放行 Supabase 与 formsubmit → XSS 后也无法往别处外传数据；
      form-action/object-src/base-uri 全关；frame-ancestors 在 meta 里无效，
      点击劫持需响应头（GitHub Pages 不能自定义响应头）。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://hm.baidu.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://formsubmit.co https://hm.baidu.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://hm.baidu.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; font-src 'self' data:; media-src 'self' blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://formsubmit.co https://hm.baidu.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#2b6cb0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="雅思词汇"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>雅思同义替换训练营 · 雅思听力写作词汇学习网站（免费）</title>
 <meta name="description" content="免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书导入，智能记忆复习，无需注册即可使用。">
@@ -77,17 +77,29 @@ var _hmt = _hmt || [];
   <!-- ============ 词库 ============ -->
     <!-- ============ 首页学习中心 v9 ============ -->
   <section id="view-home" class="view active">
-    <div class="home-hero">
-      <div>
-        <div class="home-hello" id="home-hello">👋 你好</div>
-        <div class="home-date" id="home-date"></div>
-      </div>
-      <div class="home-hero-stats">
-        <div class="hs-item"><div class="num" id="home-streak">0</div><div class="lbl">连续打卡（天）</div></div>
-        <div class="goal-ring-wrap">
-          <div class="goal-ring" id="home-ring" style="--p:0"><div class="in" id="home-ring-txt">0%</div></div>
-          <div class="hs-item"><div class="num" id="home-daily">0/30</div><div class="lbl">今日目标</div></div>
+    <div class="home-hero has-daily" id="home-hero">
+      <div class="hero-ambient" id="home-hero-ambient" aria-hidden="true"></div>
+      <div class="hero-main">
+        <div class="hero-top">
+          <span class="home-hello" id="home-hello">👋 你好</span>
+          <span class="hero-dot" aria-hidden="true">·</span>
+          <span class="home-date" id="home-date"></span>
+          <button class="hero-speak" id="hq-speak" type="button" aria-label="朗读每日一句">🔊 原声</button>
         </div>
+        <div class="hero-quote" id="home-daily-quote">
+          <div class="hq-en" id="hq-en"></div>
+          <div class="hq-cn" id="hq-cn"></div>
+        </div>
+        <div class="home-hero-stats">
+          <div class="hs-item"><div class="num" id="home-streak">0</div><div class="lbl">连续打卡（天）</div></div>
+          <div class="goal-ring-wrap">
+            <div class="goal-ring" id="home-ring" style="--p:0"><div class="in" id="home-ring-txt">0%</div></div>
+            <div class="hs-item"><div class="num" id="home-daily">0/30</div><div class="lbl">今日目标</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-media hidden" id="home-hero-media">
+        <img id="home-hero-img" referrerpolicy="no-referrer" alt="每日一句配图" loading="eager">
       </div>
     </div>
     <div class="updates-bar" id="home-updates"></div>
@@ -3856,6 +3868,98 @@ window.addEventListener('hashchange', ()=>setTimeout(syncTop, 50));
 topBtn.addEventListener('click', ()=>window.scrollTo({ top: 0, behavior: 'smooth' }));
 }
 })();
+const DAILY_FALLBACK_QUOTES = [
+{ content: 'Small daily improvements over time lead to stunning results.', note: '日复一日的微小进步，终将带来惊人的成果。' },
+{ content: 'Fluency is built through consistent exposure rather than overnight cramming.', note: '流利度源于持续积累，而非一夜突击。' },
+{ content: 'Clarity of expression reflects clarity of thought.', note: '表达的清晰折射出思维的清晰。' },
+{ content: 'Every challenging word you master opens a new door in reading and listening.', note: '每攻克一个难词，都会在阅读与听力中为你打开一扇新门。' },
+{ content: 'Persistence turns unfamiliar vocabulary into active language.', note: '坚持会把陌生词汇转化为真正能用的表达。' },
+{ content: 'Good writing is rewriting with sharper, more precise words.', note: '好文章是用更精准的词汇不断打磨出来的。' }
+];
+(function initDailyQuoteHero(){
+const enEl = $('#hq-en'), cnEl = $('#hq-cn'), speakBtn = $('#hq-speak');
+const mediaEl = $('#home-hero-media'), imgEl = $('#home-hero-img'), ambEl = $('#home-hero-ambient');
+if(!enEl || !cnEl) return;
+const ALLOWED_HOSTS = new Set(['staticedu-wps-cache.iciba.com', 'cdn.iciba.com']);
+function safeDailyUrl(u){
+if(typeof u !== 'string' || !u.trim()) return '';
+try{
+const parsed = new URL(u.trim());
+return (parsed.protocol === 'https:' && ALLOWED_HOSTS.has(parsed.hostname)) ? parsed.href : '';
+}catch(e){ return ''; }
+}
+let current = DAILY_FALLBACK_QUOTES[Math.floor(Date.now() / 86400000) % DAILY_FALLBACK_QUOTES.length];
+let dailyAudio = null;
+function stopDailyAudio(){
+if(dailyAudio){
+dailyAudio.onerror = null;
+dailyAudio.onended = null;
+try{ dailyAudio.pause(); dailyAudio.currentTime = 0; }catch(e){}
+dailyAudio = null;
+}
+if('speechSynthesis' in window){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+}
+function renderQuote(q){
+current = q;
+enEl.textContent = '“' + q.content + '”';
+cnEl.textContent = q.note || '';
+const pic = safeDailyUrl(q.picture);
+if(pic && imgEl && mediaEl){
+imgEl.onload = ()=>{
+mediaEl.classList.remove('hidden');
+if(ambEl) ambEl.style.backgroundImage = 'url("' + pic.replace(/["\\\r\n]/g, '') + '")';
+};
+imgEl.onerror = ()=>{
+mediaEl.classList.add('hidden');
+if(ambEl) ambEl.style.backgroundImage = '';
+};
+imgEl.src = pic;
+} else if(mediaEl){
+mediaEl.classList.add('hidden');
+if(ambEl) ambEl.style.backgroundImage = '';
+}
+}
+renderQuote(current);
+if(speakBtn){
+speakBtn.addEventListener('click', ()=>{
+stopDailyAudio();
+const tts = safeDailyUrl(current && current.tts);
+if(tts && typeof Audio === 'function'){
+try{
+const a = new Audio(tts);
+dailyAudio = a;
+let fellBack = false;
+const fallback = ()=>{
+if(dailyAudio !== a || fellBack) return;
+fellBack = true;
+dailyAudio = null;
+if(current && current.content) speak(current.content);
+};
+a.onerror = fallback;
+a.onended = ()=>{ if(dailyAudio === a) dailyAudio = null; };
+const p = a.play();
+if(p && typeof p.catch === 'function') p.catch(fallback);
+return;
+}catch(e){}
+}
+if(current && current.content) speak(current.content);
+});
+}
+if(typeof fetch === 'function'){
+fetch('./daily.json', { cache: 'no-cache' })
+.then(r => r && r.ok ? r.json() : null)
+.then(d => {
+if(!d || typeof d.content !== 'string' || !d.content.trim()) return;
+renderQuote({
+content: d.content.trim(),
+note: String(d.note || '').trim(),
+picture: safeDailyUrl(d.picture),
+tts: safeDailyUrl(d.tts)
+});
+})
+.catch(()=>{});
+}
+})();
 applyRoute();
 
 
@@ -5057,5 +5161,37 @@ html[data-layout="mobile"] .mobile-gesture-hint{display:block}
 .mobile-top-btn{position:fixed;right:14px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:44;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;font-weight:700;box-shadow:var(--shadow);cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
 .mobile-top-btn.hidden{display:none}
 html:not([data-layout="mobile"]) .mobile-top-btn{display:none}
+.home-hero.has-daily{position:relative;overflow:hidden;isolation:isolate;padding:0;display:flex;flex-wrap:nowrap;align-items:stretch;gap:0;min-height:176px;background:linear-gradient(115deg,#182844,#131d30);color:#fff;border-color:rgba(255,255,255,.14)}
+html[data-theme="dark"] .home-hero.has-daily{background:linear-gradient(115deg,#131c2b,#0f1726);border-color:var(--line)}
+.hero-ambient{position:absolute;inset:-28px;background-size:cover;background-position:center;filter:blur(26px) saturate(130%);opacity:.17;pointer-events:none;z-index:0}
+.hero-main{position:relative;z-index:2;flex:1;min-width:0;padding:18px 14px 16px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.hero-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;color:rgba(226,232,240,.92)}
+.home-hero.has-daily .home-hello{font-size:13px;font-weight:700;color:#bfdbfe;margin:0}
+.home-hero.has-daily .home-date{font-size:12px;color:rgba(226,232,240,.92);margin:0}
+.hero-dot{opacity:.55}
+.hero-speak{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.13);color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:.18s}
+.hero-speak:hover{background:rgba(255,255,255,.24)}
+.hero-speak:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+.hero-quote{display:flex;flex-direction:column;gap:4px}
+.hq-en{font-family:var(--serif);font-size:17.5px;font-weight:700;line-height:1.42;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.28)}
+.hq-cn{font-size:12.5px;line-height:1.55;color:rgba(226,232,240,.94)}
+.home-hero.has-daily .home-hero-stats{display:flex;align-items:center;gap:16px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12)}
+.home-hero.has-daily .hs-item .num{font-size:18px;color:#93c5fd}
+.home-hero.has-daily .hs-item .lbl{font-size:11px;color:rgba(226,232,240,.92)}
+.home-hero.has-daily .goal-ring{width:40px;height:40px;background:conic-gradient(#60a5fa calc(var(--p,0)*1%),rgba(255,255,255,.18) 0)}
+.home-hero.has-daily .goal-ring .in{width:30px;height:30px;font-size:10px;background:rgba(15,23,42,.88);color:#93c5fd}
+.hero-media{position:relative;z-index:2;width:clamp(220px,38%,360px);flex-shrink:0;align-self:stretch;overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.45) 14%,#000 32%,#000 100%);mask-image:linear-gradient(to right,transparent 0%,rgba(0,0,0,.45) 14%,#000 32%,#000 100%)}
+.hero-media img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+@media (max-width:740px){
+.home-hero.has-daily{flex-direction:column-reverse;padding:0;min-height:0}
+.hero-media{width:100%;aspect-ratio:2/1;align-self:auto;-webkit-mask-image:none;mask-image:none}
+.hero-main{padding:14px}
+}
+html[data-layout="mobile"] .home-hero.has-daily{flex-direction:column-reverse;padding:0;min-height:0}
+html[data-layout="mobile"] .hero-media{width:100%;aspect-ratio:2/1;align-self:auto;-webkit-mask-image:none;mask-image:none}
+html[data-layout="mobile"] .hero-main{padding:14px}
+html[data-layout="mobile"] .home-hero.has-daily .home-hero-stats{gap:10px}
+html[data-layout="mobile"] .hq-en{font-size:16px}
+html[data-layout="mobile"] .hero-speak{min-height:40px;padding:6px 12px}
 /*@CSS_END@*/</style></body>
 </html>

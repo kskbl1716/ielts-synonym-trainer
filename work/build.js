@@ -374,6 +374,7 @@ html = html.slice(0, scriptEnd) + '\n' + jsAll + '\n' + html.slice(scriptEnd);
 fs.copyFileSync(SDK_SOURCE, 'outputs/supabase.js');
 if (fs.existsSync('work/manifest.webmanifest')) fs.copyFileSync('work/manifest.webmanifest', 'outputs/manifest.webmanifest');
 if (fs.existsSync('work/icon.svg')) fs.copyFileSync('work/icon.svg', 'outputs/icon.svg');
+if (fs.existsSync('work/daily.json')) fs.copyFileSync('work/daily.json', 'outputs/daily.json');
 fs.writeFileSync(OUT, html, 'utf8');
 if (fs.existsSync('work/sw.js')) {
   const swTpl = fs.readFileSync('work/sw.js', 'utf8');

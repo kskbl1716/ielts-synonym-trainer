@@ -7,7 +7,7 @@
      connect-src 只放行 Supabase 与 formsubmit → XSS 后也无法往别处外传数据；
      form-action/object-src/base-uri 全关；frame-ancestors 在 meta 里无效，
      点击劫持需响应头（GitHub Pages 不能自定义响应头）。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://hm.baidu.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://formsubmit.co https://hm.baidu.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://hm.baidu.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; font-src 'self' data:; media-src 'self' blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://formsubmit.co https://hm.baidu.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#2b6cb0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="雅思词汇"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>雅思同义替换训练营 · 雅思听力写作词汇学习网站（免费）</title>
 <meta name="description" content="免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书导入，智能记忆复习，无需注册即可使用。">
@@ -338,17 +338,29 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
   <!-- ============ 词库 ============ -->
     <!-- ============ 首页学习中心 v9 ============ -->
   <section id="view-home" class="view active">
-    <div class="home-hero">
-      <div>
-        <div class="home-hello" id="home-hello">👋 你好</div>
-        <div class="home-date" id="home-date"></div>
-      </div>
-      <div class="home-hero-stats">
-        <div class="hs-item"><div class="num" id="home-streak">0</div><div class="lbl">连续打卡（天）</div></div>
-        <div class="goal-ring-wrap">
-          <div class="goal-ring" id="home-ring" style="--p:0"><div class="in" id="home-ring-txt">0%</div></div>
-          <div class="hs-item"><div class="num" id="home-daily">0/30</div><div class="lbl">今日目标</div></div>
+    <div class="home-hero has-daily" id="home-hero">
+      <div class="hero-ambient" id="home-hero-ambient" aria-hidden="true"></div>
+      <div class="hero-main">
+        <div class="hero-top">
+          <span class="home-hello" id="home-hello">👋 你好</span>
+          <span class="hero-dot" aria-hidden="true">·</span>
+          <span class="home-date" id="home-date"></span>
+          <button class="hero-speak" id="hq-speak" type="button" aria-label="朗读每日一句">🔊 原声</button>
         </div>
+        <div class="hero-quote" id="home-daily-quote">
+          <div class="hq-en" id="hq-en"></div>
+          <div class="hq-cn" id="hq-cn"></div>
+        </div>
+        <div class="home-hero-stats">
+          <div class="hs-item"><div class="num" id="home-streak">0</div><div class="lbl">连续打卡（天）</div></div>
+          <div class="goal-ring-wrap">
+            <div class="goal-ring" id="home-ring" style="--p:0"><div class="in" id="home-ring-txt">0%</div></div>
+            <div class="hs-item"><div class="num" id="home-daily">0/30</div><div class="lbl">今日目标</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-media hidden" id="home-hero-media">
+        <img id="home-hero-img" referrerpolicy="no-referrer" alt="每日一句配图" loading="eager">
       </div>
     </div>
     <div class="updates-bar" id="home-updates"></div>

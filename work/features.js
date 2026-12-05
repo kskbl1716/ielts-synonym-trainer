@@ -2392,4 +2392,98 @@ function bindCardSwipe(targetEl, getCardEl, handlers){
   }
 })();
 
+/* ---- E. 首页每日一句（同源 daily.json + 官方原声/配图 + 离线本地兜底） ---- */
+const DAILY_FALLBACK_QUOTES = [
+  { content: 'Small daily improvements over time lead to stunning results.', note: '日复一日的微小进步，终将带来惊人的成果。' },
+  { content: 'Fluency is built through consistent exposure rather than overnight cramming.', note: '流利度源于持续积累，而非一夜突击。' },
+  { content: 'Clarity of expression reflects clarity of thought.', note: '表达的清晰折射出思维的清晰。' },
+  { content: 'Every challenging word you master opens a new door in reading and listening.', note: '每攻克一个难词，都会在阅读与听力中为你打开一扇新门。' },
+  { content: 'Persistence turns unfamiliar vocabulary into active language.', note: '坚持会把陌生词汇转化为真正能用的表达。' },
+  { content: 'Good writing is rewriting with sharper, more precise words.', note: '好文章是用更精准的词汇不断打磨出来的。' }
+];
+(function initDailyQuoteHero(){
+  const enEl = $('#hq-en'), cnEl = $('#hq-cn'), speakBtn = $('#hq-speak');
+  const mediaEl = $('#home-hero-media'), imgEl = $('#home-hero-img'), ambEl = $('#home-hero-ambient');
+  if(!enEl || !cnEl) return;
+  const ALLOWED_HOSTS = new Set(['staticedu-wps-cache.iciba.com', 'cdn.iciba.com']);
+  function safeDailyUrl(u){
+    if(typeof u !== 'string' || !u.trim()) return '';
+    try{
+      const parsed = new URL(u.trim());
+      return (parsed.protocol === 'https:' && ALLOWED_HOSTS.has(parsed.hostname)) ? parsed.href : '';
+    }catch(e){ return ''; }
+  }
+  let current = DAILY_FALLBACK_QUOTES[Math.floor(Date.now() / 86400000) % DAILY_FALLBACK_QUOTES.length];
+  let dailyAudio = null;
+  function stopDailyAudio(){
+    if(dailyAudio){
+      dailyAudio.onerror = null;
+      dailyAudio.onended = null;
+      try{ dailyAudio.pause(); dailyAudio.currentTime = 0; }catch(e){}
+      dailyAudio = null;
+    }
+    if('speechSynthesis' in window){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+  }
+  function renderQuote(q){
+    current = q;
+    enEl.textContent = '“' + q.content + '”';
+    cnEl.textContent = q.note || '';
+    const pic = safeDailyUrl(q.picture);
+    if(pic && imgEl && mediaEl){
+      imgEl.onload = ()=>{
+        mediaEl.classList.remove('hidden');
+        if(ambEl) ambEl.style.backgroundImage = 'url("' + pic.replace(/["\\\r\n]/g, '') + '")';
+      };
+      imgEl.onerror = ()=>{
+        mediaEl.classList.add('hidden');
+        if(ambEl) ambEl.style.backgroundImage = '';
+      };
+      imgEl.src = pic;
+    } else if(mediaEl){
+      mediaEl.classList.add('hidden');
+      if(ambEl) ambEl.style.backgroundImage = '';
+    }
+  }
+  renderQuote(current);
+  if(speakBtn){
+    speakBtn.addEventListener('click', ()=>{
+      stopDailyAudio();
+      const tts = safeDailyUrl(current && current.tts);
+      if(tts && typeof Audio === 'function'){
+        try{
+          const a = new Audio(tts);
+          dailyAudio = a;
+          let fellBack = false;
+          const fallback = ()=>{
+            if(dailyAudio !== a || fellBack) return;
+            fellBack = true;
+            dailyAudio = null;
+            if(current && current.content) speak(current.content);
+          };
+          a.onerror = fallback;
+          a.onended = ()=>{ if(dailyAudio === a) dailyAudio = null; };
+          const p = a.play();
+          if(p && typeof p.catch === 'function') p.catch(fallback);
+          return;
+        }catch(e){}
+      }
+      if(current && current.content) speak(current.content);
+    });
+  }
+  if(typeof fetch === 'function'){
+    fetch('./daily.json', { cache: 'no-cache' })
+      .then(r => r && r.ok ? r.json() : null)
+      .then(d => {
+        if(!d || typeof d.content !== 'string' || !d.content.trim()) return;
+        renderQuote({
+          content: d.content.trim(),
+          note: String(d.note || '').trim(),
+          picture: safeDailyUrl(d.picture),
+          tts: safeDailyUrl(d.tts)
+        });
+      })
+      .catch(()=>{});
+  }
+})();
+
 applyRoute();

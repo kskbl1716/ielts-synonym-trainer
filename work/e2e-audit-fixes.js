@@ -266,6 +266,32 @@ class CDP {
   })()`);
   T('d2-desktop-sticky-tabs', desktopSticky && desktopSticky.pos === 'sticky' && desktopSticky.top === 10, JSON.stringify(desktopSticky));
 
+  /* 10. 首页每日一句（daily.json + 右侧 2:1 配图结构、原声点击与兜底） */
+  const dailyHero = await cdp.eval(`(async ()=>{
+    switchView('home');
+    const res = await fetch('./daily.json');
+    const data = res.ok ? await res.json() : null;
+    for(let i=0;i<15;i++){
+      const cur = document.getElementById('hq-en') ? document.getElementById('hq-en').textContent : '';
+      if(data && cur.includes(data.content)) break;
+      await new Promise(r=>setTimeout(r, 100));
+    }
+    const en = document.getElementById('hq-en') ? document.getElementById('hq-en').textContent : '';
+    const cn = document.getElementById('hq-cn') ? document.getElementById('hq-cn').textContent : '';
+    const img = document.getElementById('home-hero-img');
+    const streakEl = document.getElementById('home-streak');
+    const dailyEl = document.getElementById('home-daily');
+    const spk = document.getElementById('hq-speak');
+    if(spk) spk.click();
+    return {
+      jsonOk: !!(data && data.content && data.note),
+      matchedQuote: !!(data && en.includes(data.content) && cn.includes(data.note)),
+      imgSrc: img ? img.getAttribute('src') : '',
+      statsIntact: !!(streakEl && dailyEl)
+    };
+  })()`);
+  T('d3-daily-quote-hero', dailyHero && dailyHero.jsonOk && dailyHero.matchedQuote && dailyHero.statsIntact && /^https:\/\/(staticedu-wps-cache\.iciba\.com|cdn\.iciba\.com)\//.test(dailyHero.imgSrc || ''), JSON.stringify(dailyHero));
+
   const errs = await cdp.eval("window.__errs || []");
   T('z1-no-errors', Array.isArray(errs) && errs.length===0, JSON.stringify(errs));
 

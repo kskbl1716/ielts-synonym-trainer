@@ -29,6 +29,21 @@ self.addEventListener('fetch', (event) => {
 
   const scopePath = new URL('./', self.registration.scope).pathname;
   const isShellDoc = url.pathname === scopePath || url.pathname === scopePath + 'index.html';
+  const isDailyJson = url.pathname === scopePath + 'daily.json';
+
+  if (isDailyJson) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok && res.type === 'basic') {
+          const clone = res.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put('./daily.json', clone)).catch(() => {}));
+          return res;
+        }
+        return caches.match('./daily.json').then((cached) => cached || res || new Response('', { status: 503, statusText: 'Offline' }));
+      }).catch(() => caches.match('./daily.json').then((cached) => cached || new Response('', { status: 503, statusText: 'Offline' })))
+    );
+    return;
+  }
 
   if (isShellDoc) {
     event.respondWith(
