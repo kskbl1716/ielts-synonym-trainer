@@ -111,9 +111,9 @@ class CDP {
   })()`);
   T('b3-recite-fuzzy-requeue', fuzzyRecite && fuzzyRecite.hasBtn && fuzzyRecite.inRep, JSON.stringify(fuzzyRecite));
 
-  /* 5. #res-again 再练一组 与 pHint 切换 */
+  /* 5. #res-again 再练一组 与 pHint 切换（使用实际渲染 .q-hint 的 mcq 题型） */
   const pracCheck = await cdp.eval(`(()=>{
-    switchView('practice'); pType='word2cn'; pCount=3;
+    switchView('practice'); pType='mcq'; pCount=3;
     const chipOff=document.querySelector('#p-hints .chip[data-v="off"]');
     if(chipOff) chipOff.click();
     startPractice(false);
@@ -122,12 +122,15 @@ class CDP {
     const resAgain=document.getElementById('res-again');
     if(resAgain) resAgain.click();
     const restarted=!!(prac && prac.queue && prac.queue.length>0 && !document.getElementById('practice-game').classList.contains('hidden'));
+    quitPractice();
     const chipC=document.querySelector('#p-hints .chip[data-v="c"]');
     if(chipC) chipC.click();
+    startPractice(false);
+    const hintCountOn=document.querySelectorAll('#quiz-body .q-hint').length;
     quitPractice();
-    return {hintCountOff, restarted};
+    return {hintCountOff, hintCountOn, restarted};
   })()`);
-  T('c1-resagain-and-phint', pracCheck && pracCheck.hintCountOff===0 && pracCheck.restarted, JSON.stringify(pracCheck));
+  T('c1-resagain-and-phint', pracCheck && pracCheck.hintCountOff===0 && pracCheck.hintCountOn===1 && pracCheck.restarted, JSON.stringify(pracCheck));
 
   /* 6. Service Worker 实际注册验证（http://localhost:8000/） */
   const swCheck = await cdp.eval(`(async ()=>{
@@ -138,6 +141,52 @@ class CDP {
     return {supported:true, active:!!reg.active, scope:reg.scope, caches:keys};
   })()`);
   T('a3-sw-live-registration', swCheck && swCheck.supported && swCheck.active && Array.isArray(swCheck.caches) && swCheck.caches.some(k=>k.startsWith('ielts-trainer-')), JSON.stringify(swCheck));
+
+  /* 7. 本地自定义词书导入、刷新持久化、边界防护与删除清理 */
+  const customImport = await cdp.eval(`(()=>{
+    const baseWords = WORDS.length, baseBooks = BOOKS.length;
+    const csv = "\\uFEFFw,c,s,e\\r\\nimportant,重要的重复词,crucial,It is crucial.\\r\\n\\"zxycustomword\\",\\"自定义,测试词\\",customsyn,\\"The customsyn sample, works.\\"\\r\\n__proto__,恶意键,bad,bad example\\r\\n<img src=x onerror=alert(1)>,XSS测试,,";
+    const okCsv = importCustomBook('My Test Deck.csv', csv);
+    const okJson = importCustomBook('json-deck.json', JSON.stringify({name:'JSON测试书',desc:'JSON导入',entries:[{w:'zxyjsononly',c:'无同义词纯中文释义'}]}));
+    const afterWords = WORDS.length, afterBooks = BOOKS.length;
+    const addedCsv = BOOKS.find(b=>b._custom && b.name==='My Test Deck');
+    const addedJson = BOOKS.find(b=>b._custom && b.name==='JSON测试书');
+    if(addedCsv) saveSett({book: addedCsv.id});
+    return {
+      okCsv, okJson, baseWords, afterWords, baseBooks, afterBooks,
+      csvId: addedCsv ? addedCsv.id : '', jsonId: addedJson ? addedJson.id : '',
+      protoBlocked: !('__proto__' in WORDS_BY_W) || WORDS_BY_W['__proto__'] === undefined,
+      noSynUsableWord2cn: !!(WORDS_BY_W['zxyjsononly'] && practiceEntryUsable(WORDS_BY_W['zxyjsononly'], 'word2cn') && !practiceEntryUsable(WORDS_BY_W['zxyjsononly'], 'syn'))
+    };
+  })()`);
+  await cdp.eval("location.reload(); true");
+  await wait(2200);
+  await cdp.eval("(()=>{ window.__errs=[]; window.addEventListener('error',e=>window.__errs.push(String(e.message))); true })()");
+  const customPersistAndClean = await cdp.eval(`((ids)=>{
+    switchView('books');
+    const cardRendered = !!(ids.csvId && document.querySelector('#books-shelf .book-card[data-book="'+ids.csvId+'"]'));
+    const hasAfterReload = !!(WORDS_BY_W['zxycustomword'] && WORDS_BY_W['zxycustomword'].c==='自定义,测试词' && WORDS_BY_W['zxyjsononly']);
+    const impTagged = !!(WORDS_BY_W['important'] && ids.csvId && WORDS_BY_W['important'].b.includes(ids.csvId));
+    window.confirm = () => true;
+    if(ids.csvId) removeCustomBook(ids.csvId);
+    if(ids.jsonId) removeCustomBook(ids.jsonId);
+    const settResetOk = sett().book === 'all' && learnBook === 'all';
+    const cleanWords = WORDS.length, cleanBooks = BOOKS.length;
+    const customRemoved = WORDS_BY_W['zxycustomword'] === undefined && WORDS_BY_W['zxyjsononly'] === undefined;
+    const impUntagged = !!(WORDS_BY_W['important'] && ids.csvId && !WORDS_BY_W['important'].b.includes(ids.csvId));
+    return {cardRendered, hasAfterReload, impTagged, settResetOk, cleanWords, cleanBooks, customRemoved, impUntagged};
+  })(${JSON.stringify({csvId: customImport.csvId, jsonId: customImport.jsonId})})`);
+  T('d1-custom-book-import-delete',
+    customImport && customImport.okCsv && customImport.okJson &&
+    customImport.afterWords === customImport.baseWords + 3 &&
+    customImport.afterBooks === customImport.baseBooks + 2 &&
+    customImport.protoBlocked && customImport.noSynUsableWord2cn &&
+    customPersistAndClean && customPersistAndClean.cardRendered && customPersistAndClean.hasAfterReload &&
+    customPersistAndClean.impTagged && customPersistAndClean.settResetOk &&
+    customPersistAndClean.cleanWords === customImport.baseWords &&
+    customPersistAndClean.cleanBooks === customImport.baseBooks &&
+    customPersistAndClean.customRemoved && customPersistAndClean.impUntagged,
+    JSON.stringify({customImport, customPersistAndClean}));
 
   const errs = await cdp.eval("window.__errs || []");
   T('z1-no-errors', Array.isArray(errs) && errs.length===0, JSON.stringify(errs));

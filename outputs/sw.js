@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'ielts-trainer-d1c3d1c0d46e';
+const CACHE_NAME = 'ielts-trainer-f16df79ee2a8';
 const CORE_ASSETS = ['./', './index.html', './words.js', './supabase.js'];
 
 self.addEventListener('install', (event) => {

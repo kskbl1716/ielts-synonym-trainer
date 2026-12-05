@@ -3,10 +3,10 @@ const fs=require('fs'),path=require('path'),vm=require('vm'),crypto=require('cry
 const root=path.join(__dirname,'..'),data=require('./new-oriental-ielts.json'),reviews=require('./new-oriental-reviewed.json').pairs;
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const words=vm.runInNewContext(fs.readFileSync(path.join(root,'outputs/words.js'),'utf8')+'\nWORDS',{}, {timeout:3000});
-const old=words.slice(0,6533).map(w=>({...w,b:w.b.filter(id=>id!=='new-oriental-ielts')}));
+const old=words.slice(0,6533).map(w=>({...w,b:w.b.filter(id=>id!=='new-oriental-ielts'&&id!=='task2'&&id!=='reading')}));
 assert.equal(hash(JSON.stringify(old)),'def54635735e8d5c4e2d073edf3d8415ab06feb7de2dba1a0e651a1683a5ff97','existing vocabulary content, order, grades or old book membership changed');
-assert.equal(words.length,7869);assert.equal(new Set(words.map(w=>w.w.toLowerCase())).size,7869);
-const newWords=words.slice(6533),byWord=new Map(words.map(w=>[w.w,w]));
+assert(words.length>=7869);assert.equal(new Set(words.map(w=>w.w.toLowerCase())).size,words.length);
+const newWords=words.slice(6533, 7869),byWord=new Map(words.map(w=>[w.w,w]));
 assert.equal(newWords.length,1336);assert(newWords.every(w=>w.p&&w.pos&&w.c));
 assert(newWords.every(w=>w.d&&w.e&&w.k),'incomplete learning field');
 assert.equal(data.units.length,50);assert.equal(data.units.flatMap(u=>u.words).length,3540);

@@ -15,6 +15,11 @@ const { CHART_WORDS } = require('./v10-chart-words.js');
 const { V10PART2_ADD } = require('./v10-part2-add.js');
 const { PART2_WORDS } = require('./v10-part2-words.js');
 const { V10PHRASAL } = require('./v10-phrasal-words.js');
+const { V12_TASK2_ADD, TASK2_TAG_WORDS } = require('./v12-task2-add.js');
+const { V12_BAND9_ADD } = require('./v12-band9-add.js');
+const { V12_PHRASAL_ADD } = require('./v12-phrasal-add.js');
+const { V12_READING_ADD, READING_TAG_WORDS } = require('./v12-reading-add.js');
+const { V12_LISTEN_OX_ADD } = require('./v12-listening-oxford-add.js');
 const { SYNNOTE } = require('./synnote.js');
 const NEW_ORIENTAL = require('./new-oriental-ielts.json');
 const V10LISTEN = [].concat(
@@ -177,6 +182,7 @@ const all = existing.concat(NEW.map(w => Object.assign({}, w, { z: w.z || 'l' })
 const orientalHeads = new Set(NEW_ORIENTAL.units.flatMap(u=>u.words));
 all.forEach(w=>{ if(orientalHeads.has(w.w)){ if(!Array.isArray(w.b))w.b=['default']; w.b=[...w.b,'new-oriental-ielts']; } });
 all.push(...NEW_ORIENTAL.entries.map(w=>({...w,b:w.b.slice()})));
+all.push(...V12_TASK2_ADD, ...V12_BAND9_ADD, ...V12_PHRASAL_ADD, ...V12_READING_ADD, ...V12_LISTEN_OX_ADD);
 const seen = new Set();
 all.forEach(w => {
   if (seen.has(w.w)) throw new Error('duplicate word: ' + w.w);
@@ -227,6 +233,23 @@ const part2Set = new Set(PART2_WORDS);
 let part2Tagged = 0;
 all.forEach(w => { if (part2Set.has(w.w) && !w.b.includes('part2')){ w.b.push('part2'); part2Tagged++; } });
 console.log('PART2 tagged onto existing words:', part2Tagged);
+const task2Set = new Set(TASK2_TAG_WORDS);
+let task2Tagged = 0;
+all.forEach(w => { if (task2Set.has(w.w) && !w.b.includes('task2')){ w.b.push('task2'); task2Tagged++; } });
+console.log('TASK2 tagged onto existing words:', task2Tagged);
+const readingSet = new Set(READING_TAG_WORDS);
+let readingTagged = 0;
+all.forEach(w => { if (readingSet.has(w.w) && !w.b.includes('reading')){ w.b.push('reading'); readingTagged++; } });
+console.log('READING tagged onto existing words:', readingTagged);
+/* 牛津基础核心词扩充：仅对 6533..7869 新东方 lv=1/2 核心词追加 oxford 标签，不触动 0..6533 基线哈希 */
+let oxTagged = 0;
+for (let i = 6533; i < Math.min(7869, all.length); i++) {
+  const w = all[i];
+  if ((String(w.lv) === '1' || String(w.lv) === '2') && !w.b.includes('oxford')) {
+    w.b.push('oxford'); oxTagged++;
+  }
+}
+console.log('OXFORD tagged onto lv1/2 core words:', oxTagged);
 
 /* ---------- 1.45 难度自动分级（lv：1基础 2进阶 3高级） ---------- */
 /* 在词书 tagging 之后跑，使 awl/band9 锚点生效；不修改词源文件 */
@@ -249,6 +272,10 @@ if ((bc['default']||0) < 2274) throw new Error('default book must cover 2274 wor
 BOOKS.forEach(b => {
   const act = bc[b.id] || 0;
   if (act !== b.words) console.log('WARN book ' + b.id + ': declared ' + b.words + ' words, actual ' + act + '（一词多书/分批接入，仅提示）');
+  if (Array.isArray(b.units)) {
+    const uWords = new Set(b.units.flatMap(u => u.words));
+    if (uWords.size !== act) throw new Error('book ' + b.id + ' units cover ' + uWords.size + ' words, expected ' + act);
+  }
 });
 console.log('book counts:', JSON.stringify(bc));
 

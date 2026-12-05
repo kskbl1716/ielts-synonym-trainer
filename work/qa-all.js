@@ -27,11 +27,11 @@ function checkSyntax(){
 
 /* 2. 词数断言（词库已外置到 outputs/words.js，不再内联于 index.html） */
 function checkWords(){
-  if (!fs.existsSync(WORDS_JS)) { T('词库计数 7869', false, 'outputs/words.js 不存在'); return; }
+  if (!fs.existsSync(WORDS_JS)) { T('词库计数 >= 7869', false, 'outputs/words.js 不存在'); return; }
   const src = fs.readFileSync(WORDS_JS, 'utf8');
   const ws = src.match(/const WORDS_RAW=\[([\s\S]*?)\n\];/);
   const count = ws ? (ws[1].match(/\n\[/g) || []).length : 0;
-  T('词库计数 7869', count === 7869, 'count=' + count);
+  T('词库计数 >= 7869', count >= 7869, 'count=' + count);
   try { new Function(src); T('words.js 语法', true, Math.round(src.length / 1024) + ' KB'); }
   catch (e) { T('words.js 语法', false, e.message); }
   /* 外链引用必须在 index.html 里存在，否则页面拿不到词库 */

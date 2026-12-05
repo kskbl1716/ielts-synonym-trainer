@@ -1,19 +1,19 @@
 /* ================= v2: 单词详情弹窗 ================= */
 /* v11.7perf: 静态索引缓存（WORDS 构建后不变，一次性建立，替代重复全量 filter/find） */
-var WORDS_BY_W = {};
+var WORDS_BY_W = Object.create(null);
 var _bookWordsCache = {};
 var _zoneCount = { l: 0, w: 0 };
 var _lvCount = { '1': 0, '2': 0, '3': 0 };
 (function(){
   WORDS.forEach(function(w){
-    WORDS_BY_W[w.w] = w;
+    if(w && w.w && !/^(__proto__|constructor|prototype)$/.test(w.w)) WORDS_BY_W[w.w] = w;
     w._q = [w.w, w.c, (w.s||[]).join('\n'), w.e, w.rt||'', w.af||'', w.d||'', w.note||'', w.mn||'', w.pos||''].join('\n').toLowerCase();
     if(w.z === 'l') _zoneCount.l++; else if(w.z === 'w') _zoneCount.w++;
     if(_lvCount[String(w.lv)] !== undefined) _lvCount[String(w.lv)]++;
   });
 })();
 function dictOf(w){ return Object.prototype.hasOwnProperty.call(DICT, w) ? DICT[w] : null; }
-function hasWordDetail(w){ return !!(dictOf(w) || WORDS_BY_W[w]); }
+function hasWordDetail(w){ return !!(dictOf(w) || Object.prototype.hasOwnProperty.call(WORDS_BY_W, w)); }
 function syncModalScrollLock(){ document.body.style.overflow = document.querySelector('.modal-mask:not(.hidden)') ? 'hidden' : ''; }
 function sentenceSpeakButton(sentence, id){
   // 背诵卡先创建隐藏按钮，再随当前单词填入例句。
@@ -21,7 +21,7 @@ function sentenceSpeakButton(sentence, id){
   return '<button class="icon-btn sentence-speak'+(sentence?'':' hidden')+'"'+(id?' id="'+id+'"':'')+' data-speak="'+escapeHtml(sentence||'')+'" type="button" aria-label="朗读例句" title="朗读例句">🔊 例句</button>';
 }
 function openWordDetail(word){
-  const entry = WORDS_BY_W[word] || null;
+  const entry = Object.prototype.hasOwnProperty.call(WORDS_BY_W, word) ? WORDS_BY_W[word] : null;
   const d = dictOf(word);
   const w = word;
   const ipa = (d && d[0]) || (entry && entry.p) || '';
@@ -901,6 +901,7 @@ function openBookDetail(id){
         '<button class="btn btn-ghost btn-sm" data-book-back="1">← 返回</button>'+
         '<button class="btn btn-primary" id="book-recite-btn">📖 开始背诵</button>'+
         '<button class="btn btn-primary" id="book-practice-btn">✍️ 开始练习</button>'+
+        (b._custom ? '<button class="btn btn-ghost btn-sm custom-book-del" id="custom-book-del" type="button">🗑️ 删除词书</button>' : '')+
       '</div>'+
     '</div>'+
     '<div id="book-unit-controls"></div>'+
@@ -908,6 +909,8 @@ function openBookDetail(id){
     '<div class="chips" id="book-levels" style="margin-bottom:10px"></div>'+
     '<div class="book-word-list" id="book-word-list"></div>'+
     '<div id="book-recite" class="hidden"></div>';
+  const delBtn = $('#custom-book-del');
+  if(delBtn) delBtn.addEventListener('click', ()=>{ removeCustomBook(id); });
   renderBookWordList();
 }
 function renderBookWordList(){
@@ -2082,6 +2085,205 @@ document.addEventListener('keydown', function(e){
     }
   }
 });
+
+/* ---- C. 本地导入自定义词书（JSON / CSV / TSV，仅存 localStorage，不污染学习进度内核） ---- */
+const CUSTOM_BOOKS_KEY = 'ielts-custom-books-v1';
+const FORBIDDEN_WORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const BASE_WORDS_LEN = WORDS.length;
+const BASE_BOOKS_LEN = (typeof BOOKS !== 'undefined' && Array.isArray(BOOKS)) ? BOOKS.length : 0;
+function rebuildDerivedIndexes(){
+  _bookWordsCache = {};
+  _practiceOptions = null;
+  _rootCache = null;
+  _zoneCount = { l: 0, w: 0 };
+  _lvCount = { '1': 0, '2': 0, '3': 0 };
+  WORDS_BY_W = Object.create(null);
+  WORDS.forEach(w=>{
+    if(w && w.w && !FORBIDDEN_WORD_KEYS.has(w.w)) WORDS_BY_W[w.w] = w;
+    w._q = [w.w, w.c, (w.s||[]).join('\n'), w.e||'', w.rt||'', w.af||'', w.d||'', w.note||'', w.mn||'', w.pos||''].join('\n').toLowerCase();
+    if(w.z === 'l') _zoneCount.l++; else if(w.z === 'w') _zoneCount.w++;
+    if(_lvCount[String(w.lv)] !== undefined) _lvCount[String(w.lv)]++;
+  });
+}
+function loadCustomBooks(){
+  try{
+    const raw = localStorage.getItem(CUSTOM_BOOKS_KEY);
+    if(!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter(b=>b && typeof b.id==='string' && b.id.startsWith('custom-') && Array.isArray(b.entries)) : [];
+  }catch(e){ return []; }
+}
+function saveCustomBooks(list){
+  try{
+    localStorage.setItem(CUSTOM_BOOKS_KEY, JSON.stringify(list));
+    return true;
+  }catch(e){
+    toast('浏览器存储空间不足，自定义词书保存失败');
+    return false;
+  }
+}
+function parseCsvRows(text, delim){
+  const rows = []; let row = []; let cell = ''; let inQ = false;
+  for(let i=0;i<text.length;i++){
+    const ch = text[i];
+    if(inQ){
+      if(ch==='"' && text[i+1]==='"'){ cell+='"'; i++; }
+      else if(ch==='"') inQ=false;
+      else cell+=ch;
+      continue;
+    }
+    if(ch==='"' && !cell){ inQ=true; continue; }
+    if(ch===delim){ row.push(cell.trim()); cell=''; continue; }
+    if(ch==='\n' || ch==='\r'){
+      if(ch==='\r' && text[i+1]==='\n') i++;
+      row.push(cell.trim());
+      if(row.some(Boolean)) rows.push(row);
+      row=[]; cell='';
+      continue;
+    }
+    cell+=ch;
+  }
+  row.push(cell.trim());
+  if(row.some(Boolean)) rows.push(row);
+  return rows;
+}
+function normalizeCustomEntry(raw, bookId){
+  if(!raw || typeof raw !== 'object') return null;
+  const w = String(raw.w || raw.word || raw.head || '').trim();
+  const c = String(raw.c || raw.cn || raw.zh || raw.meaning || '').trim();
+  if(!w || !c || FORBIDDEN_WORD_KEYS.has(w)) return null;
+  let s = raw.s || raw.syn || raw.synonyms || [];
+  if(typeof s === 'string') s = s.split(/[;|]/).map(x=>x.trim()).filter(Boolean);
+  if(!Array.isArray(s)) s = [];
+  s = s.map(x=>String(x||'').trim()).filter(x=>x && !FORBIDDEN_WORD_KEYS.has(x) && x.toLowerCase()!==w.toLowerCase());
+  const e = String(raw.e || raw.example || '').trim();
+  const k = String(raw.k || (e ? w : '')).trim();
+  const p = String(raw.p || raw.ipa || '').trim() || '-';
+  const pos = String(raw.pos || '').trim() || 'n.';
+  const d = String(raw.d || raw.en || '').trim();
+  const t = TOPICS.some(tp=>tp.id===raw.t) ? raw.t : 'core';
+  const z = raw.z === 'w' ? 'w' : 'l';
+  const lv = ['1','2','3'].includes(String(raw.lv)) ? String(raw.lv) : '2';
+  const note = String(raw.note || '').trim();
+  return {t, w, s, c, e, k, p, pos, d, z, lv, b:[bookId], rt:'', af:'', mn:'', note};
+}
+function parseCustomBookFile(filename, text){
+  const baseName = String(filename||'自定义词书').replace(/\.(json|csv|tsv|txt)$/i,'').trim() || '自定义词书';
+  const trimmed = String(text||'').replace(/^\uFEFF/,'').trim();
+  if(!trimmed) return null;
+  let bookName = baseName, bookDesc = '用户本地导入词书', rawList = [];
+  if(trimmed[0]==='{' || trimmed[0]==='['){
+    const parsed = JSON.parse(trimmed);
+    if(Array.isArray(parsed)){ rawList = parsed; }
+    else if(parsed && typeof parsed === 'object'){
+      if(parsed.name || parsed.title) bookName = String(parsed.name || parsed.title).trim();
+      if(parsed.desc || parsed.description) bookDesc = String(parsed.desc || parsed.description).trim();
+      rawList = Array.isArray(parsed.entries) ? parsed.entries : (Array.isArray(parsed.words) ? parsed.words : []);
+    }
+  } else {
+    const firstLine = trimmed.split(/\r?\n/)[0] || '';
+    const delim = (firstLine.includes('\t') && (!firstLine.includes(',') || firstLine.split('\t').length >= firstLine.split(',').length)) ? '\t' : ',';
+    const rows = parseCsvRows(trimmed, delim);
+    if(!rows.length) return null;
+    const h0 = rows[0].map(x=>x.toLowerCase());
+    const hasHeader = h0.some(x=>['w','word','head','单词'].includes(x)) && h0.some(x=>['c','cn','zh','meaning','释义','中文'].includes(x));
+    if(hasHeader){
+      const idxOf = names => h0.findIndex(x=>names.includes(x));
+      const iw=idxOf(['w','word','head','单词']), ic=idxOf(['c','cn','zh','meaning','释义','中文']), is=idxOf(['s','syn','synonyms','同义词']), ie=idxOf(['e','example','例句']), ipos=idxOf(['pos','词性']), ip=idxOf(['p','ipa','音标']), id=idxOf(['d','en','英文释义']);
+      rawList = rows.slice(1).map(r=>({w:r[iw], c:r[ic], s:is>=0?r[is]:'', e:ie>=0?r[ie]:'', pos:ipos>=0?r[ipos]:'', p:ip>=0?r[ip]:'', d:id>=0?r[id]:''}));
+    } else {
+      rawList = rows.map(r=>({w:r[0], c:r[1], s:r[2]||'', e:r[3]||'', pos:r[4]||'', p:r[5]||'', d:r[6]||''}));
+    }
+  }
+  const id = 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
+  const seen = new Set(), entries = [];
+  for(const item of rawList){
+    const norm = normalizeCustomEntry(item, id);
+    if(!norm) continue;
+    const key = practiceKey(norm.w);
+    if(seen.has(key)) continue;
+    seen.add(key);
+    entries.push(norm);
+    if(entries.length >= 5000) break;
+  }
+  if(!entries.length) return null;
+  return { id, name: bookName.slice(0,40), desc: bookDesc.slice(0,80), icon: '📥', entries };
+}
+function syncCustomBooks(customList){
+  if(typeof BOOKS === 'undefined' || !Array.isArray(BOOKS)) return;
+  const list = customList || loadCustomBooks();
+  BOOKS.length = BASE_BOOKS_LEN;
+  WORDS.length = BASE_WORDS_LEN;
+  WORDS.forEach(w=>{ if(Array.isArray(w.b)) w.b = w.b.filter(id=>!String(id).startsWith('custom-')); });
+  const keyMap = new Map();
+  WORDS.forEach(w=>keyMap.set(practiceKey(w.w), w));
+  list.forEach(b=>{
+    if(!b || !b.id || !Array.isArray(b.entries) || !b.entries.length) return;
+    BOOKS.push({ id: b.id, name: b.name, desc: b.desc || '用户本地导入词书', icon: b.icon || '📥', zone: 'both', source: '本地自定义导入', license: '本地保存', words: b.entries.length, _custom: true });
+    b.entries.forEach(item=>{
+      const norm = normalizeCustomEntry(item, b.id);
+      if(!norm) return;
+      const k = practiceKey(norm.w);
+      const existing = keyMap.get(k);
+      if(existing){
+        if(!Array.isArray(existing.b)) existing.b = ['default'];
+        if(!existing.b.includes(b.id)) existing.b.push(b.id);
+      } else {
+        WORDS.push(norm);
+        keyMap.set(k, norm);
+      }
+    });
+  });
+  rebuildDerivedIndexes();
+  if(typeof renderBooksShelf === 'function' && $('#view-books') && $('#view-books').classList.contains('active')) renderBooksShelf();
+  if(typeof renderSettings === 'function' && $('#view-settings') && $('#view-settings').classList.contains('active')) renderSettings();
+}
+function importCustomBook(filename, text){
+  let book = null;
+  try{ book = parseCustomBookFile(filename, text); }catch(e){ book = null; }
+  if(!book){ toast('导入失败：未识别到有效词条（需包含单词与中文释义）'); return false; }
+  const current = loadCustomBooks();
+  if(current.length >= 20){ toast('最多保留 20 本本地自定义词书，请先删除旧词书'); return false; }
+  const next = current.concat([book]);
+  if(!saveCustomBooks(next)) return false;
+  syncCustomBooks(next);
+  toast('已导入自定义词书「'+book.name+'」（'+book.entries.length+' 词）');
+  return true;
+}
+function removeCustomBook(id){
+  const current = loadCustomBooks();
+  const target = current.find(b=>b.id===id);
+  if(!target) return false;
+  if(typeof confirm === 'function' && !confirm('确认删除自定义词书「'+target.name+'」？（已记录的学习进度仍会保留）')) return false;
+  const next = current.filter(b=>b.id!==id);
+  if(!saveCustomBooks(next)) return false;
+  if(typeof sett === 'function' && typeof saveSett === 'function' && sett().book === id) saveSett({ book: 'all' });
+  if(learnBook===id) learnBook='all';
+  if(flashBook===id) flashBook='all';
+  if(pBook===id) pBook='all';
+  syncCustomBooks(next);
+  toast('已删除自定义词书「'+target.name+'」');
+  location.hash = '#/books';
+  if(typeof applyRoute === 'function') applyRoute();
+  return true;
+}
+(function bindCustomBookUI(){
+  const btn = $('#custom-book-import-btn');
+  const inp = $('#custom-book-file');
+  if(btn && inp){
+    btn.addEventListener('click', ()=>{ inp.value=''; inp.click(); });
+    inp.addEventListener('change', ()=>{
+      const file = inp.files && inp.files[0];
+      if(!file) return;
+      if(file.size > 5 * 1024 * 1024){ toast('自定义词书文件不能超过 5 MB'); return; }
+      const reader = new FileReader();
+      reader.onload = ()=>{ importCustomBook(file.name, String(reader.result||'')); };
+      reader.onerror = ()=>{ toast('文件读取失败，请重试'); };
+      reader.readAsText(file);
+    });
+  }
+  syncCustomBooks();
+})();
 
 $('#p-types').addEventListener('change',()=>renderPracticeSetup());
 applyRoute();

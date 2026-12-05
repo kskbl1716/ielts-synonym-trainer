@@ -375,8 +375,8 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
     <div class="home-hint">💡 想了解网站的全部功能？到「⚙️ 设置」→「📖 网站功能说明」查看（每次更新都在那里补充）。</div>
   </section>
   <section id="view-books" class="view">
-    <div class="tip">📚 选择一本词书开始学习：内置词库包含原有基础词库，另有新东方雅思、真题高频、听力拼写、雅思真经、学术词汇 AWL/NAWL、Band 9、牛津基础词等词书。</div>
-    <div id="books-shelf"></div>
+    <div class="tip">📚 选择一本词书开始学习：内置词库包含原有基础词库，另有新东方雅思、真题高频、听力拼写、雅思真经、学术词汇 AWL/NAWL、Band 9、牛津基础词、写作 Task 2 与阅读主题词库，也支持本地导入自定义词书。</div>
+    <div class="books-toolbar" id="books-toolbar"><button class="btn btn-ghost btn-sm" id="custom-book-import-btn" type="button">📥 导入自定义词书 (JSON / CSV)</button><input id="custom-book-file" type="file" accept=".json,.csv,.tsv,.txt" hidden><span class="books-toolbar-hint">支持 JSON 或 CSV/TXT（单词, 释义, 同义词;分隔, 例句），仅存本地</span></div><div id="books-shelf"></div>
     <div id="books-detail" class="hidden"></div>
   </section>
   <section id="view-learn" class="view">
