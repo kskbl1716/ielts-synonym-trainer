@@ -115,28 +115,23 @@ var _hmt = _hmt || [];
         <img id="home-hero-img" referrerpolicy="no-referrer" alt="每日一句配图" loading="eager">
       </div>
     </div>
-    <div class="updates-bar" id="home-updates"></div>
-    <div class="home-sec-title"><h2>📌 每日一词</h2></div>
-    <div class="daily-card" id="home-daily-word"></div>
-    <div class="continue-card">
-      <div>
-        <div class="cc-title">📖 继续学习</div>
-        <div class="cc-sub" id="home-continue-sub">从上次进度接着学，保持节奏</div>
+    <div class="home-cta-grid" id="home-cta-grid">
+      <div class="panel review-panel" id="home-review"></div>
+      <div class="continue-card">
+        <div>
+          <div class="cc-eyebrow">CONTINUE BOOK</div>
+          <div class="cc-title" id="home-continue-title">📖 继续学习</div>
+          <div class="cc-sub" id="home-continue-sub">从上次进度接着学，保持节奏</div>
+        </div>
+        <div class="cc-actions">
+          <button class="btn continue-btn" id="home-continue-btn">开始练习 →</button>
+          <a class="cc-swap" href="#/books" data-goto="books">换词书 →</a>
+        </div>
       </div>
-      <button class="btn continue-btn" id="home-continue-btn">开始练习 →</button>
     </div>
-    <div class="panel review-panel" id="home-review"></div>
-    <div class="stat-grid">
-      <div class="stat-card"><div class="num" id="home-total">0</div><div class="lbl">📚 词库总词</div></div>
-      <div class="stat-card"><div class="num" id="home-mastered">0</div><div class="lbl">🏅 已掌握</div></div>
-      <div class="stat-card"><div class="num" id="home-wordbook">0</div><div class="lbl">⭐ 生词本</div></div>
-      <div class="stat-card"><div class="num" id="home-accuracy">0%</div><div class="lbl">✅ 正确率</div></div>
-    </div>
-    <div class="home-sec-title"><h2>📚 词书</h2><a href="#" data-goto="learn">进入词库 →</a></div>
-    <div class="book-grid" id="home-books"></div>
-    <div class="home-sec-title"><h2>⚡ 快捷工具</h2></div>
-    <div class="tools-grid" id="home-tools"></div>
-    <div class="home-hint">💡 想了解网站的全部功能？到「⚙️ 设置」→「📖 网站功能说明」查看（每次更新都在那里补充）。</div>
+    <div class="home-sec-title"><h2>📌 每日一词</h2><a href="#/learn" data-goto="learn">浏览全库 →</a></div>
+    <div class="daily-card" id="home-daily-word"></div>
+    <div class="home-hint">💡 更新日志与完整功能说明请前往「统计设置 → 偏好设置 → 账号与备份」。</div>
   </section>
   <section id="view-books" class="view">
     <div class="tip">📚 选择一本词书开始学习：内置词库包含原有基础词库，另有新东方雅思、真题高频、听力拼写、雅思真经、学术词汇 AWL/NAWL、Band 9、牛津基础词、写作 Task 2 与阅读主题词库，也支持本地导入自定义词书。</div>
@@ -145,15 +140,18 @@ var _hmt = _hmt || [];
   </section>
   <section id="view-learn" class="view">
     <div class="tip">💡 <b>雅思听力核心技巧：同义替换。</b>题目里的词，往往不会原样出现在录音里。例如题干写 <b>important</b>，录音里可能说 <b>crucial</b>。多积累同义词组，才能"听出答案"。</div>
-    <div class="toolbar"><div class="search-wrap"><input id="learn-search" type="search" name="word-search" placeholder="🔍 搜索单词 / 同义词 / 中文释义…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-      <div class="chips" id="learn-zones"></div>
-      <div class="chips" id="learn-topics"></div>
-      <div class="chips" id="learn-books"></div>
-      <div class="chips" id="learn-levels"></div>
-      <div class="chips" id="learn-roots"></div>
-      <div class="chips" id="learn-stars"></div>
-      <div class="search-wrap">
-        <!-- search-wrap moved above filters -->
+    <div class="toolbar">
+      <div class="learn-search-row">
+        <div class="search-wrap"><input id="learn-search" type="search" name="word-search" placeholder="🔍 搜索单词 / 同义词 / 中文释义…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <button class="btn btn-ghost btn-sm learn-filter-btn" id="learn-filter-toggle" type="button" aria-expanded="false" aria-controls="learn-more-filters">筛选条件</button>
+      </div>
+      <div class="chips chips-scroll" id="learn-books"></div>
+      <div class="learn-more-filters hidden" id="learn-more-filters">
+        <div class="chips" id="learn-zones"></div>
+        <div class="chips" id="learn-topics"></div>
+        <div class="chips" id="learn-levels"></div>
+        <div class="chips" id="learn-roots"></div>
+        <div class="chips" id="learn-stars"></div>
       </div>
     </div>
     <div class="word-grid" id="learn-list"></div>
@@ -178,7 +176,7 @@ var _hmt = _hmt || [];
       </div>
     </div>
     <div id="flash-game" class="hidden">
-      <div class="flash-progress"><span id="flash-pos"></span><span id="flash-count"></span></div>
+      <div class="flash-progress"><span id="flash-pos"></span><span id="flash-count"></span><button class="quit-btn" id="flash-quit" type="button">✕ 退出</button></div>
       <div class="flash-stage">
         <div class="flash-card" id="flash-card">
           <div class="face front" id="flash-front"></div>
@@ -290,34 +288,13 @@ var _hmt = _hmt || [];
   </section>
             <!-- ============ 设置 v4 ============ -->
   <section id="view-settings" class="view">
-    <div class="tip">⚙️ 在这里调整学习目标、发音、练习偏好和界面外观；所有设置自动保存；登录账号后自动云端同步，换设备不丢失。</div>
-    <div class="panel">
-      <h3>🎯 学习目标</h3>
-      <div class="set-row">
-        <div class="set-label">每日学习目标</div>
-        <div class="set-control">
-          <div class="goal-presets" id="set-goal-presets"></div>
-          <div class="goal-custom">
-            <input id="set-goal-input" type="number" min="1" max="500" placeholder="自定义 1~500">
-            <button class="btn btn-primary btn-sm" id="set-goal-save">保存</button>
-          </div>
-          <div class="set-hint">今日进度见「统计」页打卡面板，达成目标后记得打卡。</div>
-        </div>
-      </div>
+    <div class="tip">⚙️ 调整外观、发音、学习目标与备份设置；所有偏好自动保存，登录后同步云端。</div>
+    <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置分类">
+      <button class="set-tab active" type="button" role="tab" aria-selected="true" data-set-tab="appear">外观与发音</button>
+      <button class="set-tab" type="button" role="tab" aria-selected="false" data-set-tab="study">学习与提醒</button>
+      <button class="set-tab" type="button" role="tab" aria-selected="false" data-set-tab="data">账号与备份</button>
     </div>
-    <div class="panel">
-      <h3>🔊 发音设置</h3>
-      <div class="set-row"><div class="set-label">口音</div><div class="set-control chips" id="set-voice"></div></div>
-      <div class="set-row"><div class="set-label">语速</div><div class="set-control chips" id="set-rate"></div></div>
-      <div class="set-row"><div class="set-label">检测与试听</div><div class="set-control" id="voice-detail"></div></div>
-    </div>
-    <div class="panel">
-      <h3>✍️ 练习偏好</h3>
-      <div class="set-row"><div class="set-label">默认题数</div><div class="set-control chips" id="set-pcount"></div></div>
-      <div class="set-row"><div class="set-label">默认出题方向</div><div class="set-control chips" id="set-pdir"></div></div>
-      <div class="set-row"><div class="set-label">题目提示</div><div class="set-control chips" id="set-phint"></div></div>
-    </div>
-    <div class="panel">
+    <div class="panel" data-set-group="appear">
       <h3>🎨 外观</h3>
       <div class="set-row"><div class="set-label">主题</div><div class="set-control chips" id="set-theme"></div></div>
       <div class="set-row">
@@ -335,7 +312,33 @@ var _hmt = _hmt || [];
         </div>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel" data-set-group="appear">
+      <h3>🔊 发音设置</h3>
+      <div class="set-row"><div class="set-label">口音</div><div class="set-control chips" id="set-voice"></div></div>
+      <div class="set-row"><div class="set-label">语速</div><div class="set-control chips" id="set-rate"></div></div>
+      <div class="set-row"><div class="set-label">检测与试听</div><div class="set-control" id="voice-detail"></div></div>
+    </div>
+    <div class="panel hidden" data-set-group="study">
+      <h3>🎯 学习目标</h3>
+      <div class="set-row">
+        <div class="set-label">每日学习目标</div>
+        <div class="set-control">
+          <div class="goal-presets" id="set-goal-presets"></div>
+          <div class="goal-custom">
+            <input id="set-goal-input" type="number" min="1" max="500" placeholder="自定义 1~500">
+            <button class="btn btn-primary btn-sm" id="set-goal-save">保存</button>
+          </div>
+          <div class="set-hint">今日进度见「统计设置 → 学习统计」打卡面板，达成目标后记得打卡。</div>
+        </div>
+      </div>
+    </div>
+    <div class="panel hidden" data-set-group="study">
+      <h3>✍️ 练习偏好</h3>
+      <div class="set-row"><div class="set-label">默认题数</div><div class="set-control chips" id="set-pcount"></div></div>
+      <div class="set-row"><div class="set-label">默认出题方向</div><div class="set-control chips" id="set-pdir"></div></div>
+      <div class="set-row"><div class="set-label">题目提示</div><div class="set-control chips" id="set-phint"></div></div>
+    </div>
+    <div class="panel hidden" data-set-group="study">
       <h3>🔔 每日提醒</h3>
       <div class="set-row">
         <div class="set-label">提醒开关</div>
@@ -349,7 +352,7 @@ var _hmt = _hmt || [];
         <div class="set-control"><input type="time" id="set-remind-time"></div>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel hidden" data-set-group="data">
       <h3>💾 数据管理</h3>
       <div class="set-row">
         <div class="set-label">备份与恢复</div>
@@ -366,11 +369,11 @@ var _hmt = _hmt || [];
         </div>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel hidden" data-set-group="data">
       <h3>ℹ️ 关于</h3>
       <div class="about-line" id="set-about"></div>
     </div>
-    <div class="panel">
+    <div class="panel hidden" data-set-group="data">
       <details class="feature-guide" id="feature-guide">
         <summary>📖 网站功能说明 <span class="fg-hint">（点击展开 · 所有功能都在这里）</span></summary>
         <div class="fg-body" id="feature-guide-body"></div>
@@ -2259,6 +2262,7 @@ if(!sec || $('#feedback-panel')) return;
 const panel = document.createElement('div');
 panel.className = 'panel';
 panel.id = 'feedback-panel';
+panel.setAttribute('data-set-group', 'data');
 panel.innerHTML =
 '<h3>💬 意见反馈</h3>'+
 '<div class="set-row"><div class="set-label">反馈类型</div><div class="set-control"><select id="fb-type" class="fb-select">'+
@@ -2274,6 +2278,7 @@ panel.innerHTML =
 const about = sec.querySelector('#set-about');
 const anchor = about ? about.closest('.panel') : null;
 if(anchor) sec.insertBefore(panel, anchor); else sec.appendChild(panel);
+if(typeof syncSettingsTabs==='function') syncSettingsTabs();
 const fb = $('#fb-send');
 if(fb) fb.addEventListener('click', submitFeedback);
 const fbc = $('#fb-content');
@@ -2424,6 +2429,7 @@ if(rEl){ rEl.innerHTML = rootChipsHtml(learnRoot); rEl.onclick = e=>{ const b=e.
 const sEl = $('#learn-stars');
 if(sEl){ sEl.innerHTML = starChipsHtml(learnStar); sEl.onclick = e=>{ const b=e.target.closest('[data-star-f]'); if(b){ learnStar=b.dataset.starF; renderLearn(); } }; }
 if(typeof renderRailBook==='function') renderRailBook();
+if(typeof updateLearnFilterToggle==='function') updateLearnFilterToggle();
 };
 const _baseRenderFlashSetup = renderFlashSetup;
 renderFlashSetup = function(){
@@ -2500,6 +2506,7 @@ bookLimit = 100; lastBookQ = '';
 bookLv = 'all'; lastBookLv = '';
 shelf.classList.add('hidden');
 detail.classList.remove('hidden');
+if(typeof syncFocusChrome==='function') syncFocusChrome();
 const ws = bookWords(id);
 const m = ws.filter(w=>isMastered(w.w)).length;
 const wbN = ws.filter(w=>state.wordbook.includes(w.w)).length;
@@ -2699,6 +2706,7 @@ if(!panel){
 panel = document.createElement('div');
 panel.className = 'panel';
 panel.id = 'set-book-panel';
+panel.setAttribute('data-set-group', 'study');
 panel.innerHTML =
 '<h3>📚 词书</h3>'+
 '<div class="set-row"><div class="set-label">默认词书</div><div class="set-control chips" id="set-book"></div></div>'+
@@ -2707,6 +2715,7 @@ const about = sec.querySelector('#set-about');
 const anchor = about ? about.closest('.panel') : null;
 if(anchor && anchor.parentNode) sec.insertBefore(panel, anchor);
 else sec.appendChild(panel);
+if(typeof syncSettingsTabs==='function') syncSettingsTabs();
 }
 const sb = $('#set-book');
 if(sb){
@@ -2769,10 +2778,12 @@ br.innerHTML =
 '<button class="chip'+(recite.order==='rand'?' on':'')+'" data-order="rand">乱序</button>'+
 '</div>'+
 '<div class="br-stats">'+stats+'</div>'+
-'<button class="btn btn-primary" id="br-start">🚀 开始背诵</button>'+
+'<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" id="br-start">🚀 开始背诵</button><button class="btn btn-ghost" id="br-back-detail" type="button">← 返回词书</button></div>'+
 '</div>';
 const start = $('#br-start');
 if(start) start.addEventListener('click', ()=>beginReciteRound(recite.order==='rand' ? shuffle(ws) : ws.slice()));
+const bdBtn = $('#br-back-detail');
+if(bdBtn) bdBtn.addEventListener('click', exitRecite);
 br.querySelectorAll('.chip[data-order]').forEach(c=>c.addEventListener('click', ()=>{
 recite.order = c.dataset.order;
 br.querySelectorAll('.chip[data-order]').forEach(x=>x.classList.toggle('on', x===c));
@@ -4068,11 +4079,41 @@ el.innerHTML =
 '<div class="rb-name">'+escapeHtml(b.name)+'</div>'+
 '<div class="rb-track"><div class="rb-fill" style="width:'+pct+'%"></div></div>'+
 '<div class="rb-sub">已掌握 '+done+' / '+total+' 词</div>';
+const hcTitle = $('#home-continue-title'), hcSub = $('#home-continue-sub');
+if(hcTitle) hcTitle.textContent = '📖 ' + b.name;
+if(hcSub) hcSub.textContent = '已掌握 ' + done + ' / ' + total + ' 词（' + pct + '%），点击继续练习';
+}
+function syncSettingsTabs(){
+const tabs = $('#settings-tabs');
+if(!tabs) return;
+const active = tabs.querySelector('.set-tab.active');
+const group = active ? active.dataset.setTab : 'appear';
+$$('#view-settings [data-set-group]').forEach(p=>{
+p.classList.toggle('hidden', p.dataset.setGroup !== group);
+});
+}
+function updateLearnFilterToggle(){
+const btn = $('#learn-filter-toggle');
+if(!btn) return;
+let cnt = 0;
+if(typeof learnZone !== 'undefined' && learnZone !== 'all') cnt++;
+if(typeof learnTopic !== 'undefined' && learnTopic !== 'all') cnt++;
+if(typeof learnLv !== 'undefined' && learnLv !== 'all') cnt++;
+if(typeof learnRoot !== 'undefined' && learnRoot !== 'all') cnt++;
+if(typeof learnStar !== 'undefined' && learnStar !== 'all') cnt++;
+const box = $('#learn-more-filters');
+const open = box ? !box.classList.contains('hidden') : false;
+btn.textContent = (open ? '收起筛选' : '更多筛选') + (cnt ? (' · ' + cnt) : '');
+btn.classList.toggle('on', cnt > 0 || open);
+btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 function syncFocusChrome(){
 if(!__featuresReady) return;
 const active = !!document.querySelector('#view-flash.active #flash-game:not(.hidden), #view-practice.active #practice-game:not(.hidden), #view-books.active #books-detail:not(.hidden) #book-recite:not(.hidden) .br-card');
 document.body.classList.toggle('in-focus', active);
+const inDetail = !!document.querySelector('#view-books.active #books-detail:not(.hidden)');
+document.body.classList.toggle('in-book-detail', inDetail);
+if(typeof updateLearnFilterToggle === 'function') updateLearnFilterToggle();
 }
 (function initEditorialShell(){
 __featuresReady = true;
@@ -4110,8 +4151,43 @@ rt.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️ 浅
 }
 const feb = $('#flash-end-back');
 if(feb) feb.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
+const fq = $('#flash-quit');
+if(fq){
+fq.addEventListener('click', ()=>{
+if('speechSynthesis' in window) speechSynthesis.cancel();
+if(typeof flash !== 'undefined' && flash){ flash.list = []; flash.idx = 0; }
+if(typeof reviewMode !== 'undefined') reviewMode = false;
+const fg = $('#flash-game'); if(fg) fg.classList.add('hidden');
+const fc = $('#flash-card'); if(fc) fc.classList.remove('flipped');
+syncFocusChrome();
+});
+}
+const lft = $('#learn-filter-toggle');
+if(lft){
+lft.addEventListener('click', ()=>{
+const box = $('#learn-more-filters');
+if(box) box.classList.toggle('hidden');
+updateLearnFilterToggle();
+});
+}
+const lmf = $('#learn-more-filters');
+if(lmf) lmf.addEventListener('click', ()=>setTimeout(updateLearnFilterToggle, 0));
+const st = $('#settings-tabs');
+if(st){
+st.addEventListener('click', e=>{
+const btn = e.target.closest('.set-tab[data-set-tab]');
+if(!btn) return;
+st.querySelectorAll('.set-tab').forEach(b=>{
+const on = b === btn;
+b.classList.toggle('active', on);
+b.setAttribute('aria-selected', on ? 'true' : 'false');
+});
+syncSettingsTabs();
+});
+}
 window.addEventListener('hashchange', ()=>{ setTimeout(syncFocusChrome, 30); setTimeout(renderRailBook, 30); });
 renderRailBook();
+syncSettingsTabs();
 syncFocusChrome();
 })();
 applyRoute();
@@ -4211,7 +4287,12 @@ if(!v || document.getElementById('cloud-card')) return;
 var card = document.createElement('div');
 card.id = 'cloud-card';
 card.className = 'panel cloud-card';
-v.insertBefore(card, v.firstChild);
+card.setAttribute('data-set-group', 'data');
+var tabs = document.getElementById('settings-tabs');
+if(tabs && tabs.parentNode === v) v.insertBefore(card, tabs.nextSibling);
+else v.insertBefore(card, v.firstChild);
+var activeTab = v.querySelector('#settings-tabs .set-tab.active');
+if(activeTab && activeTab.dataset.setTab !== 'data') card.classList.add('hidden');
 }
 function renderCloudCard(){
 var card = document.getElementById('cloud-card');
@@ -4707,7 +4788,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 .empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:14px;background:var(--card);border:1.5px dashed var(--line);border-radius:var(--radius);margin-bottom:14px}
 
 /* ---------- 闪卡 ---------- */
-.flash-progress{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:10px}
+.flash-progress{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-bottom:10px}
 .flash-stage{display:flex;justify-content:center;perspective:1200px;margin:6px 0 16px}
 .flash-card{position:relative;width:min(560px,100%);height:320px;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.4,.2,.2,1);cursor:pointer}
 .flash-card.flipped{transform:rotateY(180deg)}
@@ -5220,8 +5301,9 @@ html[data-theme="dark"] .continue-card{background:linear-gradient(125deg,#1C2B45
 html:not([data-layout="mobile"]) .app-rail{position:fixed;top:0;left:0;bottom:0;width:236px;padding:18px 14px;background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px;z-index:45;overflow-y:auto;transition:opacity .22s ease}
 html:not([data-layout="mobile"]) .streak{white-space:normal;text-align:center;line-height:1.4;font-size:11.5px}
 }
-html:not([data-layout="mobile"]) body.in-focus .app-rail{opacity:.48}
-html:not([data-layout="mobile"]) body.in-focus .app-rail:hover,html:not([data-layout="mobile"]) body.in-focus .app-rail:focus-within{opacity:1}
+html:not([data-layout="mobile"]) body.in-focus .app-rail{display:none}
+html:not([data-layout="mobile"]) body.in-focus .app-content{margin-left:0}
+html:not([data-layout="mobile"]) body.in-focus .app-content main{margin:0 auto}
 @media (min-width:720px){
 html:not([data-layout="mobile"]) .app-content{margin-left:236px;min-height:100vh;display:flex;flex-direction:column}
 html:not([data-layout="mobile"]) .app-content footer{width:100%;max-width:940px;padding:0 28px 30px}
@@ -5453,5 +5535,39 @@ html[data-theme="dark"] .subtab.active{background:var(--primary-l);color:var(--p
 html[data-layout="mobile"] .subnav{margin-bottom:12px}
 html[data-layout="mobile"] .subnav-group{width:100%}
 html[data-layout="mobile"] .subtab{flex:1;min-height:40px;padding:8px 12px;text-align:center}
+.home-cta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;align-items:stretch}
+.home-cta-grid .review-panel{margin:0;display:flex;flex-direction:column;justify-content:space-between}
+.home-cta-grid .continue-card{margin:0;flex-direction:column;align-items:stretch;justify-content:space-between}
+.cc-eyebrow{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.78;margin-bottom:4px}
+.cc-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px}
+.cc-swap{font-size:12.5px;font-weight:600;color:rgba(255,255,255,.92);text-decoration:none;padding:6px 4px}
+.cc-swap:hover{text-decoration:underline;color:#fff}
+@media (max-width:760px){
+.home-cta-grid{grid-template-columns:1fr}
+}
+.learn-search-row{display:flex;align-items:center;gap:10px}
+.learn-search-row .search-wrap{flex:1;min-width:0;margin:0}
+.learn-filter-btn{flex-shrink:0;white-space:nowrap}
+.learn-filter-btn.on{background:var(--primary-l);color:var(--primary-hi);border-color:var(--primary)}
+.chips-scroll{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:4px}
+.chips-scroll .chip{flex:0 0 auto;white-space:nowrap}
+.learn-more-filters{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px dashed var(--line)}
+.settings-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:var(--card-2);border:1px solid var(--line);margin-bottom:14px;flex-wrap:wrap}
+.set-tab{border:1px solid transparent;background:transparent;color:var(--muted);font-size:13px;font-weight:600;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.16s;white-space:nowrap}
+.set-tab:hover{color:var(--ink)}
+.set-tab.active{background:var(--card);color:var(--primary-hi);border-color:var(--line);box-shadow:var(--shadow);font-weight:700}
+html[data-theme="dark"] .set-tab.active{background:var(--primary-l);color:var(--primary-hi);border-color:var(--line-2)}
+html[data-layout="mobile"] .settings-tabs{display:flex;width:100%}
+html[data-layout="mobile"] .set-tab{flex:1;text-align:center;min-height:40px;padding:8px 6px}
+body.in-book-detail .subnav{display:none}
+html[data-layout="mobile"] body.in-focus .tabs{display:none}
+html[data-layout="mobile"] body.in-focus{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+html[data-layout="mobile"] body.in-focus .flash-actions,html[data-layout="mobile"] body.in-focus .br-btns{bottom:env(safe-area-inset-bottom)}
+html[data-layout="mobile"] body.in-focus #toast{bottom:20px}
+#view-learn .toolbar .book-unit-picker{margin:2px 0}
+#learn-book-unit:empty,#flash-book-unit:empty,#practice-book-unit:empty{display:none}
+#home-cta-grid .review-panel .home-sec-title{margin:0 0 10px}
+#home-cta-grid .review-panel .empty{margin-bottom:0}
+#learn-more-filters #learn-zones{margin-bottom:0}
 /*@CSS_END@*/</style></body>
 </html>

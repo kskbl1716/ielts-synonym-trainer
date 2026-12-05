@@ -663,6 +663,7 @@ function renderFeedbackPanel(){
   const panel = document.createElement('div');
   panel.className = 'panel';
   panel.id = 'feedback-panel';
+  panel.setAttribute('data-set-group', 'data');
   panel.innerHTML =
     '<h3>💬 意见反馈</h3>'+
     '<div class="set-row"><div class="set-label">反馈类型</div><div class="set-control"><select id="fb-type" class="fb-select">'+
@@ -678,6 +679,7 @@ function renderFeedbackPanel(){
   const about = sec.querySelector('#set-about');
   const anchor = about ? about.closest('.panel') : null;
   if(anchor) sec.insertBefore(panel, anchor); else sec.appendChild(panel);
+  if(typeof syncSettingsTabs==='function') syncSettingsTabs();
   const fb = $('#fb-send');
   if(fb) fb.addEventListener('click', submitFeedback);
   const fbc = $('#fb-content');
@@ -831,6 +833,7 @@ renderLearn = function(){
   const sEl = $('#learn-stars');
   if(sEl){ sEl.innerHTML = starChipsHtml(learnStar); sEl.onclick = e=>{ const b=e.target.closest('[data-star-f]'); if(b){ learnStar=b.dataset.starF; renderLearn(); } }; }
   if(typeof renderRailBook==='function') renderRailBook();
+  if(typeof updateLearnFilterToggle==='function') updateLearnFilterToggle();
 };
 const _baseRenderFlashSetup = renderFlashSetup;
 renderFlashSetup = function(){
@@ -907,6 +910,7 @@ function openBookDetail(id){
   bookLv = 'all'; lastBookLv = '';
   shelf.classList.add('hidden');
   detail.classList.remove('hidden');
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
   const ws = bookWords(id);
   const m = ws.filter(w=>isMastered(w.w)).length;
   const wbN = ws.filter(w=>state.wordbook.includes(w.w)).length;
@@ -1110,6 +1114,7 @@ function renderBookSettings(){
     panel = document.createElement('div');
     panel.className = 'panel';
     panel.id = 'set-book-panel';
+    panel.setAttribute('data-set-group', 'study');
     panel.innerHTML =
       '<h3>📚 词书</h3>'+
       '<div class="set-row"><div class="set-label">默认词书</div><div class="set-control chips" id="set-book"></div></div>'+
@@ -1118,6 +1123,7 @@ function renderBookSettings(){
     const anchor = about ? about.closest('.panel') : null;
     if(anchor && anchor.parentNode) sec.insertBefore(panel, anchor);
     else sec.appendChild(panel);
+    if(typeof syncSettingsTabs==='function') syncSettingsTabs();
   }
   const sb = $('#set-book');
   if(sb){
@@ -1181,10 +1187,12 @@ function brSetup(){
         '<button class="chip'+(recite.order==='rand'?' on':'')+'" data-order="rand">乱序</button>'+
       '</div>'+
       '<div class="br-stats">'+stats+'</div>'+
-      '<button class="btn btn-primary" id="br-start">🚀 开始背诵</button>'+
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" id="br-start">🚀 开始背诵</button><button class="btn btn-ghost" id="br-back-detail" type="button">← 返回词书</button></div>'+
     '</div>';
   const start = $('#br-start');
   if(start) start.addEventListener('click', ()=>beginReciteRound(recite.order==='rand' ? shuffle(ws) : ws.slice()));
+  const bdBtn = $('#br-back-detail');
+  if(bdBtn) bdBtn.addEventListener('click', exitRecite);
   br.querySelectorAll('.chip[data-order]').forEach(c=>c.addEventListener('click', ()=>{
     recite.order = c.dataset.order;
     br.querySelectorAll('.chip[data-order]').forEach(x=>x.classList.toggle('on', x===c));
@@ -2553,11 +2561,41 @@ function renderRailBook(){
     '<div class="rb-name">'+escapeHtml(b.name)+'</div>'+
     '<div class="rb-track"><div class="rb-fill" style="width:'+pct+'%"></div></div>'+
     '<div class="rb-sub">已掌握 '+done+' / '+total+' 词</div>';
+  const hcTitle = $('#home-continue-title'), hcSub = $('#home-continue-sub');
+  if(hcTitle) hcTitle.textContent = '📖 ' + b.name;
+  if(hcSub) hcSub.textContent = '已掌握 ' + done + ' / ' + total + ' 词（' + pct + '%），点击继续练习';
+}
+function syncSettingsTabs(){
+  const tabs = $('#settings-tabs');
+  if(!tabs) return;
+  const active = tabs.querySelector('.set-tab.active');
+  const group = active ? active.dataset.setTab : 'appear';
+  $$('#view-settings [data-set-group]').forEach(p=>{
+    p.classList.toggle('hidden', p.dataset.setGroup !== group);
+  });
+}
+function updateLearnFilterToggle(){
+  const btn = $('#learn-filter-toggle');
+  if(!btn) return;
+  let cnt = 0;
+  if(typeof learnZone !== 'undefined' && learnZone !== 'all') cnt++;
+  if(typeof learnTopic !== 'undefined' && learnTopic !== 'all') cnt++;
+  if(typeof learnLv !== 'undefined' && learnLv !== 'all') cnt++;
+  if(typeof learnRoot !== 'undefined' && learnRoot !== 'all') cnt++;
+  if(typeof learnStar !== 'undefined' && learnStar !== 'all') cnt++;
+  const box = $('#learn-more-filters');
+  const open = box ? !box.classList.contains('hidden') : false;
+  btn.textContent = (open ? '收起筛选' : '更多筛选') + (cnt ? (' · ' + cnt) : '');
+  btn.classList.toggle('on', cnt > 0 || open);
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 function syncFocusChrome(){
   if(!__featuresReady) return;
   const active = !!document.querySelector('#view-flash.active #flash-game:not(.hidden), #view-practice.active #practice-game:not(.hidden), #view-books.active #books-detail:not(.hidden) #book-recite:not(.hidden) .br-card');
   document.body.classList.toggle('in-focus', active);
+  const inDetail = !!document.querySelector('#view-books.active #books-detail:not(.hidden)');
+  document.body.classList.toggle('in-book-detail', inDetail);
+  if(typeof updateLearnFilterToggle === 'function') updateLearnFilterToggle();
 }
 (function initEditorialShell(){
   __featuresReady = true;
@@ -2595,8 +2633,43 @@ function syncFocusChrome(){
   }
   const feb = $('#flash-end-back');
   if(feb) feb.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
+  const fq = $('#flash-quit');
+  if(fq){
+    fq.addEventListener('click', ()=>{
+      if('speechSynthesis' in window) speechSynthesis.cancel();
+      if(typeof flash !== 'undefined' && flash){ flash.list = []; flash.idx = 0; }
+      if(typeof reviewMode !== 'undefined') reviewMode = false;
+      const fg = $('#flash-game'); if(fg) fg.classList.add('hidden');
+      const fc = $('#flash-card'); if(fc) fc.classList.remove('flipped');
+      syncFocusChrome();
+    });
+  }
+  const lft = $('#learn-filter-toggle');
+  if(lft){
+    lft.addEventListener('click', ()=>{
+      const box = $('#learn-more-filters');
+      if(box) box.classList.toggle('hidden');
+      updateLearnFilterToggle();
+    });
+  }
+  const lmf = $('#learn-more-filters');
+  if(lmf) lmf.addEventListener('click', ()=>setTimeout(updateLearnFilterToggle, 0));
+  const st = $('#settings-tabs');
+  if(st){
+    st.addEventListener('click', e=>{
+      const btn = e.target.closest('.set-tab[data-set-tab]');
+      if(!btn) return;
+      st.querySelectorAll('.set-tab').forEach(b=>{
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      syncSettingsTabs();
+    });
+  }
   window.addEventListener('hashchange', ()=>{ setTimeout(syncFocusChrome, 30); setTimeout(renderRailBook, 30); });
   renderRailBook();
+  syncSettingsTabs();
   syncFocusChrome();
 })();
 

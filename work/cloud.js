@@ -106,7 +106,12 @@
     var card = document.createElement('div');
     card.id = 'cloud-card';
     card.className = 'panel cloud-card';
-    v.insertBefore(card, v.firstChild);
+    card.setAttribute('data-set-group', 'data');
+    var tabs = document.getElementById('settings-tabs');
+    if(tabs && tabs.parentNode === v) v.insertBefore(card, tabs.nextSibling);
+    else v.insertBefore(card, v.firstChild);
+    var activeTab = v.querySelector('#settings-tabs .set-tab.active');
+    if(activeTab && activeTab.dataset.setTab !== 'data') card.classList.add('hidden');
   }
   function renderCloudCard(){
     var card = document.getElementById('cloud-card');

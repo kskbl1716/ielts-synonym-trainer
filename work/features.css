@@ -369,8 +369,9 @@ html[data-theme="dark"] .continue-card{background:linear-gradient(125deg,#1C2B45
   html:not([data-layout="mobile"]) .app-rail{position:fixed;top:0;left:0;bottom:0;width:236px;padding:18px 14px;background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px;z-index:45;overflow-y:auto;transition:opacity .22s ease}
   html:not([data-layout="mobile"]) .streak{white-space:normal;text-align:center;line-height:1.4;font-size:11.5px}
 }
-html:not([data-layout="mobile"]) body.in-focus .app-rail{opacity:.48}
-html:not([data-layout="mobile"]) body.in-focus .app-rail:hover,html:not([data-layout="mobile"]) body.in-focus .app-rail:focus-within{opacity:1}
+html:not([data-layout="mobile"]) body.in-focus .app-rail{display:none}
+html:not([data-layout="mobile"]) body.in-focus .app-content{margin-left:0}
+html:not([data-layout="mobile"]) body.in-focus .app-content main{margin:0 auto}
 @media (min-width:720px){
   html:not([data-layout="mobile"]) .app-content{margin-left:236px;min-height:100vh;display:flex;flex-direction:column}
   html:not([data-layout="mobile"]) .app-content footer{width:100%;max-width:940px;padding:0 28px 30px}
@@ -614,3 +615,39 @@ html[data-theme="dark"] .subtab.active{background:var(--primary-l);color:var(--p
 html[data-layout="mobile"] .subnav{margin-bottom:12px}
 html[data-layout="mobile"] .subnav-group{width:100%}
 html[data-layout="mobile"] .subtab{flex:1;min-height:40px;padding:8px 12px;text-align:center}
+
+/* ---- 4. 首页双主行动卡、词库收拢筛选、设置分组与专注态 ---- */
+.home-cta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;align-items:stretch}
+.home-cta-grid .review-panel{margin:0;display:flex;flex-direction:column;justify-content:space-between}
+.home-cta-grid .continue-card{margin:0;flex-direction:column;align-items:stretch;justify-content:space-between}
+.cc-eyebrow{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.78;margin-bottom:4px}
+.cc-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px}
+.cc-swap{font-size:12.5px;font-weight:600;color:rgba(255,255,255,.92);text-decoration:none;padding:6px 4px}
+.cc-swap:hover{text-decoration:underline;color:#fff}
+@media (max-width:760px){
+  .home-cta-grid{grid-template-columns:1fr}
+}
+.learn-search-row{display:flex;align-items:center;gap:10px}
+.learn-search-row .search-wrap{flex:1;min-width:0;margin:0}
+.learn-filter-btn{flex-shrink:0;white-space:nowrap}
+.learn-filter-btn.on{background:var(--primary-l);color:var(--primary-hi);border-color:var(--primary)}
+.chips-scroll{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:4px}
+.chips-scroll .chip{flex:0 0 auto;white-space:nowrap}
+.learn-more-filters{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px dashed var(--line)}
+.settings-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:var(--card-2);border:1px solid var(--line);margin-bottom:14px;flex-wrap:wrap}
+.set-tab{border:1px solid transparent;background:transparent;color:var(--muted);font-size:13px;font-weight:600;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.16s;white-space:nowrap}
+.set-tab:hover{color:var(--ink)}
+.set-tab.active{background:var(--card);color:var(--primary-hi);border-color:var(--line);box-shadow:var(--shadow);font-weight:700}
+html[data-theme="dark"] .set-tab.active{background:var(--primary-l);color:var(--primary-hi);border-color:var(--line-2)}
+html[data-layout="mobile"] .settings-tabs{display:flex;width:100%}
+html[data-layout="mobile"] .set-tab{flex:1;text-align:center;min-height:40px;padding:8px 6px}
+body.in-book-detail .subnav{display:none}
+html[data-layout="mobile"] body.in-focus .tabs{display:none}
+html[data-layout="mobile"] body.in-focus{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+html[data-layout="mobile"] body.in-focus .flash-actions,html[data-layout="mobile"] body.in-focus .br-btns{bottom:env(safe-area-inset-bottom)}
+html[data-layout="mobile"] body.in-focus #toast{bottom:20px}
+#view-learn .toolbar .book-unit-picker{margin:2px 0}
+#learn-book-unit:empty,#flash-book-unit:empty,#practice-book-unit:empty{display:none}
+#home-cta-grid .review-panel .home-sec-title{margin:0 0 10px}
+#home-cta-grid .review-panel .empty{margin-bottom:0}
+#learn-more-filters #learn-zones{margin-bottom:0}

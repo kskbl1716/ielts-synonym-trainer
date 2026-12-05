@@ -66,6 +66,7 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
     assert(await page.evaluate(()=>flash.list.length>1&&flash.list.every(w=>practiceUsableSynonyms(w).length>0)));
     assert(!(await page.locator('#flash-front').innerText()).includes('undefined'));
     pass('正向闪卡保留全部单元词，反向闪卡跳过无近义表达的词');
+    await page.locator('#flash-quit').click();
     await page.locator('.tab[data-view="books"]').click();await page.locator('.subtab[data-view="learn"]').click();
     await page.locator('#learn-books [data-book="new-oriental-ielts"]').click();
     await page.locator('#learn-book-unit select').selectOption('unit-02');

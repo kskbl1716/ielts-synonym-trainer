@@ -264,6 +264,7 @@ class CDP {
     const railBook = document.getElementById('rail-book');
     const tabCount = document.querySelectorAll('.tabs .tab').length;
     const subnavHiddenOnHome = document.getElementById('view-subnav').classList.contains('hidden');
+    const homeHasCtaGrid = !!document.getElementById('home-cta-grid') && !document.getElementById('home-books');
     openWordDetail('important');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
     const blockedByModal = document.getElementById('view-home').classList.contains('active');
@@ -273,18 +274,31 @@ class CDP {
     const subnavShownOnLearn = !document.getElementById('view-subnav').classList.contains('hidden') &&
       document.querySelector('.tab[data-view="books"]').classList.contains('active') &&
       document.querySelector('.subtab[data-view="learn"]').classList.contains('active');
+    const moreFilterHiddenInit = document.getElementById('learn-more-filters').classList.contains('hidden');
+    document.getElementById('learn-filter-toggle').click();
+    const moreFilterExpanded = !document.getElementById('learn-more-filters').classList.contains('hidden');
+    document.getElementById('learn-filter-toggle').click();
     await new Promise(r=>setTimeout(r, 60));
     const searchInp = document.getElementById('learn-search');
     if(searchInp) searchInp.blur();
     if(railBook) railBook.click();
     const railHash = location.hash;
+    const subnavHiddenInDetail = document.body.classList.contains('in-book-detail') && getComputedStyle(document.getElementById('view-subnav')).display === 'none';
     switchView('flash');
     startFlash(true);
-    const inFocusDuringFlash = document.body.classList.contains('in-focus');
+    const inFocusDuringFlash = document.body.classList.contains('in-focus') && getComputedStyle(rail).display === 'none';
+    document.getElementById('flash-quit').click();
+    const quitFlashRestored = !document.body.classList.contains('in-focus') && getComputedStyle(rail).display !== 'none';
+    startFlash(true);
     flash.idx = flash.list.length - 1;
     document.getElementById('flash-yes').click();
-    const clearedAfterEnd = !document.body.classList.contains('in-focus');
+    const clearedAfterEnd = !document.body.classList.contains('in-focus') && getComputedStyle(rail).display !== 'none';
     document.getElementById('flash-end-back').click();
+    switchView('settings');
+    document.querySelector('.set-tab[data-set-tab="data"]').click();
+    const setTabSwitched = !document.getElementById('set-export').closest('.panel').classList.contains('hidden') &&
+      document.getElementById('set-theme').closest('.panel').classList.contains('hidden');
+    document.querySelector('.set-tab[data-set-tab="appear"]').click();
     // 回归校验：词书背诵态点一级导航退回书架时必须退出 in-focus 且恢复 #view-subnav
     location.hash = '#/book/default';
     applyRoute();
@@ -293,8 +307,9 @@ class CDP {
     const brStart = document.getElementById('br-start');
     if(brStart) brStart.click();
     const inFocusRecite = document.body.classList.contains('in-focus');
-    document.querySelector('.tab[data-view="books"]').click();
-    const reciteExitClean = !document.body.classList.contains('in-focus') && !document.getElementById('view-subnav').classList.contains('hidden');
+    location.hash = '#/books';
+    applyRoute();
+    const reciteExitClean = !document.body.classList.contains('in-focus') && !document.body.classList.contains('in-book-detail') && !document.getElementById('view-subnav').classList.contains('hidden');
     // 回归校验：#nav-due-badge 空隐藏、有到期词显示
     const badgeBefore = document.getElementById('nav-due-badge').classList.contains('hidden');
     state.review = state.review || {};
@@ -310,20 +325,22 @@ class CDP {
       railWidth: Math.round(rail.getBoundingClientRect().width),
       contentML: parseFloat(cs.marginLeft),
       tabsDir: ts.flexDirection,
-      tabCount, subnavHiddenOnHome, subnavShownOnLearn,
+      tabCount, subnavHiddenOnHome, homeHasCtaGrid, subnavShownOnLearn,
+      moreFilterHiddenInit, moreFilterExpanded, subnavHiddenInDetail, setTabSwitched,
       hasRailBook: !!(railBook && railBook.tagName==='BUTTON' && !railBook.classList.contains('hidden')),
       blockedByModal, switchedToLearn,
       railBookDeepLink: railHash.startsWith('#/book/'),
-      inFocusDuringFlash, clearedAfterEnd,
+      inFocusDuringFlash, quitFlashRestored, clearedAfterEnd,
       inFocusRecite, reciteExitClean, badgeBefore, badgeAfter
     };
   })()`);
   T('d2-desktop-editorial-rail',
     desktopRail && desktopRail.railPos === 'fixed' && desktopRail.railWidth >= 200 &&
     desktopRail.contentML >= 200 && desktopRail.tabsDir === 'column' &&
-    desktopRail.tabCount === 4 && desktopRail.subnavHiddenOnHome && desktopRail.subnavShownOnLearn &&
+    desktopRail.tabCount === 4 && desktopRail.subnavHiddenOnHome && desktopRail.homeHasCtaGrid && desktopRail.subnavShownOnLearn &&
+    desktopRail.moreFilterHiddenInit && desktopRail.moreFilterExpanded && desktopRail.subnavHiddenInDetail && desktopRail.setTabSwitched &&
     desktopRail.hasRailBook && desktopRail.blockedByModal && desktopRail.switchedToLearn &&
-    desktopRail.railBookDeepLink && desktopRail.inFocusDuringFlash && desktopRail.clearedAfterEnd &&
+    desktopRail.railBookDeepLink && desktopRail.inFocusDuringFlash && desktopRail.quitFlashRestored && desktopRail.clearedAfterEnd &&
     desktopRail.inFocusRecite && desktopRail.reciteExitClean && desktopRail.badgeAfter,
     JSON.stringify(desktopRail));
 

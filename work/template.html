@@ -139,7 +139,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 .empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:14px;background:var(--card);border:1.5px dashed var(--line);border-radius:var(--radius);margin-bottom:14px}
 
 /* ---------- 闪卡 ---------- */
-.flash-progress{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:10px}
+.flash-progress{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-bottom:10px}
 .flash-stage{display:flex;justify-content:center;perspective:1200px;margin:6px 0 16px}
 .flash-card{position:relative;width:min(560px,100%);height:320px;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.4,.2,.2,1);cursor:pointer}
 .flash-card.flipped{transform:rotateY(180deg)}
@@ -372,28 +372,23 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
         <img id="home-hero-img" referrerpolicy="no-referrer" alt="每日一句配图" loading="eager">
       </div>
     </div>
-    <div class="updates-bar" id="home-updates"></div>
-    <div class="home-sec-title"><h2>📌 每日一词</h2></div>
-    <div class="daily-card" id="home-daily-word"></div>
-    <div class="continue-card">
-      <div>
-        <div class="cc-title">📖 继续学习</div>
-        <div class="cc-sub" id="home-continue-sub">从上次进度接着学，保持节奏</div>
+    <div class="home-cta-grid" id="home-cta-grid">
+      <div class="panel review-panel" id="home-review"></div>
+      <div class="continue-card">
+        <div>
+          <div class="cc-eyebrow">CONTINUE BOOK</div>
+          <div class="cc-title" id="home-continue-title">📖 继续学习</div>
+          <div class="cc-sub" id="home-continue-sub">从上次进度接着学，保持节奏</div>
+        </div>
+        <div class="cc-actions">
+          <button class="btn continue-btn" id="home-continue-btn">开始练习 →</button>
+          <a class="cc-swap" href="#/books" data-goto="books">换词书 →</a>
+        </div>
       </div>
-      <button class="btn continue-btn" id="home-continue-btn">开始练习 →</button>
     </div>
-    <div class="panel review-panel" id="home-review"></div>
-    <div class="stat-grid">
-      <div class="stat-card"><div class="num" id="home-total">0</div><div class="lbl">📚 词库总词</div></div>
-      <div class="stat-card"><div class="num" id="home-mastered">0</div><div class="lbl">🏅 已掌握</div></div>
-      <div class="stat-card"><div class="num" id="home-wordbook">0</div><div class="lbl">⭐ 生词本</div></div>
-      <div class="stat-card"><div class="num" id="home-accuracy">0%</div><div class="lbl">✅ 正确率</div></div>
-    </div>
-    <div class="home-sec-title"><h2>📚 词书</h2><a href="#" data-goto="learn">进入词库 →</a></div>
-    <div class="book-grid" id="home-books"></div>
-    <div class="home-sec-title"><h2>⚡ 快捷工具</h2></div>
-    <div class="tools-grid" id="home-tools"></div>
-    <div class="home-hint">💡 想了解网站的全部功能？到「⚙️ 设置」→「📖 网站功能说明」查看（每次更新都在那里补充）。</div>
+    <div class="home-sec-title"><h2>📌 每日一词</h2><a href="#/learn" data-goto="learn">浏览全库 →</a></div>
+    <div class="daily-card" id="home-daily-word"></div>
+    <div class="home-hint">💡 更新日志与完整功能说明请前往「统计设置 → 偏好设置 → 账号与备份」。</div>
   </section>
   <section id="view-books" class="view">
     <div class="tip">📚 选择一本词书开始学习：内置词库包含原有基础词库，另有新东方雅思、真题高频、听力拼写、雅思真经、学术词汇 AWL/NAWL、Band 9、牛津基础词、写作 Task 2 与阅读主题词库，也支持本地导入自定义词书。</div>
@@ -402,15 +397,18 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
   </section>
   <section id="view-learn" class="view">
     <div class="tip">💡 <b>雅思听力核心技巧：同义替换。</b>题目里的词，往往不会原样出现在录音里。例如题干写 <b>important</b>，录音里可能说 <b>crucial</b>。多积累同义词组，才能"听出答案"。</div>
-    <div class="toolbar"><div class="search-wrap"><input id="learn-search" type="search" name="word-search" placeholder="🔍 搜索单词 / 同义词 / 中文释义…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-      <div class="chips" id="learn-zones"></div>
-      <div class="chips" id="learn-topics"></div>
-      <div class="chips" id="learn-books"></div>
-      <div class="chips" id="learn-levels"></div>
-      <div class="chips" id="learn-roots"></div>
-      <div class="chips" id="learn-stars"></div>
-      <div class="search-wrap">
-        <!-- search-wrap moved above filters -->
+    <div class="toolbar">
+      <div class="learn-search-row">
+        <div class="search-wrap"><input id="learn-search" type="search" name="word-search" placeholder="🔍 搜索单词 / 同义词 / 中文释义…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <button class="btn btn-ghost btn-sm learn-filter-btn" id="learn-filter-toggle" type="button" aria-expanded="false" aria-controls="learn-more-filters">筛选条件</button>
+      </div>
+      <div class="chips chips-scroll" id="learn-books"></div>
+      <div class="learn-more-filters hidden" id="learn-more-filters">
+        <div class="chips" id="learn-zones"></div>
+        <div class="chips" id="learn-topics"></div>
+        <div class="chips" id="learn-levels"></div>
+        <div class="chips" id="learn-roots"></div>
+        <div class="chips" id="learn-stars"></div>
       </div>
     </div>
     <div class="word-grid" id="learn-list"></div>
@@ -435,7 +433,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
       </div>
     </div>
     <div id="flash-game" class="hidden">
-      <div class="flash-progress"><span id="flash-pos"></span><span id="flash-count"></span></div>
+      <div class="flash-progress"><span id="flash-pos"></span><span id="flash-count"></span><button class="quit-btn" id="flash-quit" type="button">✕ 退出</button></div>
       <div class="flash-stage">
         <div class="flash-card" id="flash-card">
           <div class="face front" id="flash-front"></div>
@@ -547,34 +545,13 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
   </section>
             <!-- ============ 设置 v4 ============ -->
   <section id="view-settings" class="view">
-    <div class="tip">⚙️ 在这里调整学习目标、发音、练习偏好和界面外观；所有设置自动保存；登录账号后自动云端同步，换设备不丢失。</div>
-    <div class="panel">
-      <h3>🎯 学习目标</h3>
-      <div class="set-row">
-        <div class="set-label">每日学习目标</div>
-        <div class="set-control">
-          <div class="goal-presets" id="set-goal-presets"></div>
-          <div class="goal-custom">
-            <input id="set-goal-input" type="number" min="1" max="500" placeholder="自定义 1~500">
-            <button class="btn btn-primary btn-sm" id="set-goal-save">保存</button>
-          </div>
-          <div class="set-hint">今日进度见「统计」页打卡面板，达成目标后记得打卡。</div>
-        </div>
-      </div>
+    <div class="tip">⚙️ 调整外观、发音、学习目标与备份设置；所有偏好自动保存，登录后同步云端。</div>
+    <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置分类">
+      <button class="set-tab active" type="button" role="tab" aria-selected="true" data-set-tab="appear">外观与发音</button>
+      <button class="set-tab" type="button" role="tab" aria-selected="false" data-set-tab="study">学习与提醒</button>
+      <button class="set-tab" type="button" role="tab" aria-selected="false" data-set-tab="data">账号与备份</button>
     </div>
-    <div class="panel">
-      <h3>🔊 发音设置</h3>
-      <div class="set-row"><div class="set-label">口音</div><div class="set-control chips" id="set-voice"></div></div>
-      <div class="set-row"><div class="set-label">语速</div><div class="set-control chips" id="set-rate"></div></div>
-      <div class="set-row"><div class="set-label">检测与试听</div><div class="set-control" id="voice-detail"></div></div>
-    </div>
-    <div class="panel">
-      <h3>✍️ 练习偏好</h3>
-      <div class="set-row"><div class="set-label">默认题数</div><div class="set-control chips" id="set-pcount"></div></div>
-      <div class="set-row"><div class="set-label">默认出题方向</div><div class="set-control chips" id="set-pdir"></div></div>
-      <div class="set-row"><div class="set-label">题目提示</div><div class="set-control chips" id="set-phint"></div></div>
-    </div>
-    <div class="panel">
+    <div class="panel" data-set-group="appear">
       <h3>🎨 外观</h3>
       <div class="set-row"><div class="set-label">主题</div><div class="set-control chips" id="set-theme"></div></div>
       <div class="set-row">
@@ -592,7 +569,33 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
         </div>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel" data-set-group="appear">
+      <h3>🔊 发音设置</h3>
+      <div class="set-row"><div class="set-label">口音</div><div class="set-control chips" id="set-voice"></div></div>
+      <div class="set-row"><div class="set-label">语速</div><div class="set-control chips" id="set-rate"></div></div>
+      <div class="set-row"><div class="set-label">检测与试听</div><div class="set-control" id="voice-detail"></div></div>
+    </div>
+    <div class="panel hidden" data-set-group="study">
+      <h3>🎯 学习目标</h3>
+      <div class="set-row">
+        <div class="set-label">每日学习目标</div>
+        <div class="set-control">
+          <div class="goal-presets" id="set-goal-presets"></div>
+          <div class="goal-custom">
+            <input id="set-goal-input" type="number" min="1" max="500" placeholder="自定义 1~500">
+            <button class="btn btn-primary btn-sm" id="set-goal-save">保存</button>
+          </div>
+          <div class="set-hint">今日进度见「统计设置 → 学习统计」打卡面板，达成目标后记得打卡。</div>
+        </div>
+      </div>
+    </div>
+    <div class="panel hidden" data-set-group="study">
+      <h3>✍️ 练习偏好</h3>
+      <div class="set-row"><div class="set-label">默认题数</div><div class="set-control chips" id="set-pcount"></div></div>
+      <div class="set-row"><div class="set-label">默认出题方向</div><div class="set-control chips" id="set-pdir"></div></div>
+      <div class="set-row"><div class="set-label">题目提示</div><div class="set-control chips" id="set-phint"></div></div>
+    </div>
+    <div class="panel hidden" data-set-group="study">
       <h3>🔔 每日提醒</h3>
       <div class="set-row">
         <div class="set-label">提醒开关</div>
@@ -606,7 +609,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
         <div class="set-control"><input type="time" id="set-remind-time"></div>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel hidden" data-set-group="data">
       <h3>💾 数据管理</h3>
       <div class="set-row">
         <div class="set-label">备份与恢复</div>
@@ -623,11 +626,11 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
         </div>
       </div>
     </div>
-    <div class="panel">
+    <div class="panel hidden" data-set-group="data">
       <h3>ℹ️ 关于</h3>
       <div class="about-line" id="set-about"></div>
     </div>
-    <div class="panel">
+    <div class="panel hidden" data-set-group="data">
       <details class="feature-guide" id="feature-guide">
         <summary>📖 网站功能说明 <span class="fg-hint">（点击展开 · 所有功能都在这里）</span></summary>
         <div class="fg-body" id="feature-guide-body"></div>
