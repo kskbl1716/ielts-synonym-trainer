@@ -25,7 +25,8 @@ function contrast(a,b){
     await page.evaluate(()=>{state.stats.thesis={seen:4,correct:3,wrong:1};state.stats['saved-progress']={seen:9,correct:8,wrong:1};state.wordbook=['thesis'];saveState();});
     await page.reload({waitUntil:'load'});
     assert.equal(await page.evaluate(()=>state.stats.thesis.seen),4);pass('旧格式进度重新加载保留');
-    await page.locator('.tab[data-view="settings"]').click();
+    await page.locator('.tab[data-view="stats"]').click();
+    await page.locator('.subtab[data-view="settings"]').click();
     await page.locator('#set-theme [data-v="dark"]').click();
     await page.waitForTimeout(550);
     let colors=await page.evaluate(()=>[...document.querySelectorAll('#set-theme .chip,#set-font .chip')].map(e=>{const s=getComputedStyle(e);return {text:e.textContent,on:e.classList.contains('on'),color:s.color,bg:s.backgroundColor,border:s.borderColor};}));

@@ -63,19 +63,30 @@ var _hmt = _hmt || [];
 </header>
 <button class="rail-search" id="rail-search-btn" type="button" aria-label="搜索全库词汇"><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> 搜索全库词汇…</span><kbd>⌘K</kbd></button>
 <nav class="tabs" aria-label="主导航">
-  <button class="tab active" data-view="home"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span> <span class="tab-tx">首页</span></button>
-  <button class="tab" data-view="books"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span> <span class="tab-tx">词书</span></button>
-  <button class="tab" data-view="learn"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span> <span class="tab-tx">词库</span></button>
-  <button class="tab" data-view="flash"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="18" x="5" y="3" rx="2"/><path d="M9 7h6M9 12h6M9 17h4"/></svg></span> <span class="tab-tx">闪卡</span></button>
-  <button class="tab" data-view="practice"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span> <span class="tab-tx">练习</span></button>
-  <button class="tab" data-view="stats"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span> <span class="tab-tx">统计</span></button>
-  <button class="tab" data-view="settings"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span> <span class="tab-tx">设置</span></button>
+  <button class="tab active" data-view="home" data-group="today" data-views="home"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span> <span class="tab-tx">今日学习</span><span class="tab-badge hidden" id="nav-due-badge" aria-label="今日待复习词数"></span></button>
+  <button class="tab" data-view="books" data-group="library" data-views="books,learn"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg></span> <span class="tab-tx">词书词库</span></button>
+  <button class="tab" data-view="practice" data-group="train" data-views="practice,flash"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span> <span class="tab-tx">专项训练</span></button>
+  <button class="tab" data-view="stats" data-group="me" data-views="stats,settings"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span> <span class="tab-tx">统计设置</span></button>
 </nav>
 <button class="rail-book hidden" id="rail-book" type="button" aria-label="查看当前词书详情"></button>
 <div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v12.1</span></div>
 </aside>
 <div class="app-content">
 <main>
+  <div class="subnav hidden" id="view-subnav" aria-label="子页面切换">
+    <div class="subnav-group hidden" data-group="library">
+      <button class="subtab" type="button" data-view="books">词书</button>
+      <button class="subtab" type="button" data-view="learn">词库</button>
+    </div>
+    <div class="subnav-group hidden" data-group="train">
+      <button class="subtab" type="button" data-view="practice">专项练习</button>
+      <button class="subtab" type="button" data-view="flash">闪卡记忆</button>
+    </div>
+    <div class="subnav-group hidden" data-group="me">
+      <button class="subtab" type="button" data-view="stats">学习统计</button>
+      <button class="subtab" type="button" data-view="settings">偏好设置</button>
+    </div>
+  </div>
   <!-- ============ 词库 ============ -->
     <!-- ============ 首页学习中心 v9 ============ -->
   <section id="view-home" class="view active">
@@ -1092,7 +1103,29 @@ function renderHome(){
 }
 /* ================= 视图切换 ================= */
 function switchView(name){
-  $$('.tab').forEach(b=>{ const on = b.dataset.view===name; b.classList.toggle('active', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+  let activeGroup = '';
+  $$('.tab').forEach(b=>{
+    const views = (b.dataset.views || b.dataset.view || '').split(',');
+    const on = views.indexOf(name) >= 0;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-current', on ? 'page' : 'false');
+    if(on && b.dataset.group) activeGroup = b.dataset.group;
+  });
+  const subnav = $('#view-subnav');
+  if(subnav){
+    let hasSub = false;
+    subnav.querySelectorAll('.subnav-group').forEach(g=>{
+      const show = g.dataset.group === activeGroup;
+      g.classList.toggle('hidden', !show);
+      if(show) hasSub = true;
+    });
+    subnav.classList.toggle('hidden', !hasSub);
+    subnav.querySelectorAll('.subtab').forEach(sb=>{
+      const on = sb.dataset.view === name;
+      sb.classList.toggle('active', on);
+      sb.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+  }
   $$('.view').forEach(v=>v.classList.toggle('active', v.id==='view-'+name));
   if('speechSynthesis' in window) speechSynthesis.cancel();
   window.scrollTo({top:0});
@@ -1101,6 +1134,7 @@ function switchView(name){
   if(name==='stats') renderStats();
 }
 $$('.tab').forEach(b=>b.addEventListener('click', ()=>switchView(b.dataset.view)));
+$$('.subtab').forEach(b=>b.addEventListener('click', ()=>switchView(b.dataset.view)));
 
 /* ================= 词库 ================= */
 let learnTopic = 'all';
@@ -1507,6 +1541,7 @@ $('#res-again').addEventListener('click', ()=>{
   $('#quiz-score').textContent = '0';
   renderQuizTop();
   renderQuestion();
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 });
 $('#res-back').addEventListener('click', quitPractice);
 
@@ -2879,6 +2914,7 @@ const again = $('#br-again');
 if(again) again.addEventListener('click', ()=>beginReciteRound(recite.wrongs.slice()));
 const done = $('#br-done');
 if(done) done.addEventListener('click', exitRecite);
+if(typeof syncFocusChrome==='function') syncFocusChrome();
 if(wrongN===0 && fz===0) toast('全部认识，太棒了！');
 }
 function brResult(acc, total, wrongN, fz){
@@ -2928,9 +2964,11 @@ if(parts[0]==='book' && parts[1]) return {view:'books', book:parts[1]};
 return {view:'home'};
 }
 function showBookShelf(){
+if(typeof exitRecite==='function') exitRecite();
 const s = $('#books-shelf'), d = $('#books-detail');
 if(s) s.classList.remove('hidden');
 if(d) d.classList.add('hidden');
+if(typeof syncFocusChrome==='function') syncFocusChrome();
 }
 function applyRoute(){
 __routeApplying = true;
@@ -2954,14 +2992,14 @@ if(location.hash !== want) history.replaceState(null, '', want);
 }
 if(typeof syncFocusChrome==='function') syncFocusChrome();
 };
-$$('.tab').forEach(tab=>{
+$$('.tab, .subtab').forEach(tab=>{
 const cl = tab.cloneNode(true);
 tab.parentNode.replaceChild(cl, tab);
 cl.addEventListener('click', ()=>{ location.hash = '#/'+cl.dataset.view; applyRoute(); });
 });
 window.addEventListener('hashchange', applyRoute);
 var UPDATES = [
-{d:'2026-12-05', v:'v12.1', t:'全站升级为「学术纸墨」界面：桌面端改为左侧固定边栏、线性图标、全局 ⌘K 搜词与沉浸刷词调光，手机端同步精简顶栏与底栏'},
+{d:'2026-12-05', v:'v12.1', t:'全站升级为「学术纸墨」界面：主导航收拢为 4 栏（今日学习 / 词书词库 / 专项训练 / 统计设置）配顶部二级切换，桌面端左侧固定边栏、全局 ⌘K 搜词与沉浸刷词调光，手机端同步精简为 4 栏底栏'},
 {d:'2026-12-05', v:'v12.0', t:'词库扩至 8103 词、16 本词书（新增写作 Task 2 与阅读高频库）；支持本地导入 JSON/CSV/TSV 词书；手机端底部导航、左右滑手势与 PWA 安装，桌面端导航滚动吸顶'},
 {d:'2026-10-25', v:'v11.9.1', t:'修复备份校验、多标签页保存、账号隔离与同步冲突；修正配对判分、反向复习、背诵重学和离开后自动发音；更新后请刷新其他标签页'},
 {d:'2026-10-25', v:'v11.9', t:'新增新东方雅思乱序版：50 个单元、3540 词（补入 1336 词）；支持按单元背诵、闪卡和练习；新增 759 组已复核近义表达，其余新词可练基础词义'},
@@ -4006,6 +4044,13 @@ tts: safeDailyUrl(d.tts)
 var __featuresReady = false;
 function renderRailBook(){
 if(!__featuresReady) return;
+const dueBadge = $('#nav-due-badge');
+if(dueBadge && typeof dueWords === 'function'){
+const n = dueWords().length;
+dueBadge.textContent = n > 99 ? '99+' : String(n);
+dueBadge.setAttribute('aria-label', n > 0 ? ('今日待复习 ' + n + ' 词') : '');
+dueBadge.classList.toggle('hidden', n <= 0);
+}
 const el = $('#rail-book');
 if(!el) return;
 const bid = (typeof learnBook !== 'undefined' && learnBook && learnBook !== 'all') ? learnBook : ((typeof BOOKS !== 'undefined' && BOOKS.length) ? BOOKS[0].id : '');
@@ -4026,7 +4071,7 @@ el.innerHTML =
 }
 function syncFocusChrome(){
 if(!__featuresReady) return;
-const active = !!document.querySelector('#view-flash.active #flash-game:not(.hidden), #view-practice.active #practice-game:not(.hidden), #view-books.active #book-recite:not(.hidden) .br-card');
+const active = !!document.querySelector('#view-flash.active #flash-game:not(.hidden), #view-practice.active #practice-game:not(.hidden), #view-books.active #books-detail:not(.hidden) #book-recite:not(.hidden) .br-card');
 document.body.classList.toggle('in-focus', active);
 }
 (function initEditorialShell(){
@@ -4065,8 +4110,6 @@ rt.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️ 浅
 }
 const feb = $('#flash-end-back');
 if(feb) feb.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
-const recEl = $('#book-recite');
-if(recEl) recEl.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
 window.addEventListener('hashchange', ()=>{ setTimeout(syncFocusChrome, 30); setTimeout(renderRailBook, 30); });
 renderRailBook();
 syncFocusChrome();
@@ -5183,13 +5226,6 @@ html:not([data-layout="mobile"]) body.in-focus .app-rail:hover,html:not([data-la
 html:not([data-layout="mobile"]) .app-content{margin-left:236px;min-height:100vh;display:flex;flex-direction:column}
 html:not([data-layout="mobile"]) .app-content footer{width:100%;max-width:940px;padding:0 28px 30px}
 }
-@media (max-width:719px){
-html:not([data-layout="mobile"]) .app-rail{position:static;width:auto;border-right:none;border-bottom:1px solid var(--line);background:var(--card);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
-html:not([data-layout="mobile"]) .app-content{margin-left:0}
-html:not([data-layout="mobile"]) .rail-book,html:not([data-layout="mobile"]) .rail-foot,html:not([data-layout="mobile"]) .rail-search{display:none}
-html:not([data-layout="mobile"]) .tabs{flex-direction:row;flex-wrap:wrap;gap:4px}
-html:not([data-layout="mobile"]) .tab{width:auto;flex:1 1 auto;justify-content:center;padding:7px 10px;font-size:12.5px}
-}
 html:not([data-layout="mobile"]) .app-content main{width:100%;max-width:940px;padding:28px 28px 56px;flex:1}
 html:not([data-layout="mobile"]) .topbar-inner{flex-direction:column;align-items:stretch;gap:10px}
 html:not([data-layout="mobile"]) .cloud-area{width:100%;flex-wrap:wrap}
@@ -5197,6 +5233,13 @@ html:not([data-layout="mobile"]) .tabs{position:static;flex-direction:column;gap
 html:not([data-layout="mobile"]) .tab{flex:none;width:100%;display:flex;align-items:center;gap:10px;justify-content:flex-start;padding:9px 12px;border-radius:10px;border:1px solid transparent;font-size:13.5px;font-weight:500;color:var(--ink);opacity:.82;text-align:left;background:transparent}
 html:not([data-layout="mobile"]) .tab:hover{background:var(--card-2);color:var(--ink);opacity:1}
 html:not([data-layout="mobile"]) .tab.active{background:var(--card);color:var(--primary-hi);border-color:var(--line);font-weight:700;opacity:1;box-shadow:var(--shadow)}
+@media (max-width:719px){
+html:not([data-layout="mobile"]) .app-rail{position:static;width:auto;border-right:none;border-bottom:1px solid var(--line);background:var(--card);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+html:not([data-layout="mobile"]) .app-content{margin-left:0}
+html:not([data-layout="mobile"]) .rail-book,html:not([data-layout="mobile"]) .rail-foot,html:not([data-layout="mobile"]) .rail-search{display:none}
+html:not([data-layout="mobile"]) .tabs{flex-direction:row;flex-wrap:wrap;gap:4px}
+html:not([data-layout="mobile"]) .tab{width:auto;flex:1 1 auto;justify-content:center;padding:7px 10px;font-size:12.5px;white-space:nowrap}
+}
 .rail-search{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:12.5px;cursor:pointer;transition:.16s}
 .rail-search span{display:inline-flex;align-items:center;gap:7px}
 .rail-search kbd{font-family:inherit;font-size:10.5px;padding:1px 5px;border-radius:5px;background:var(--card-2);border:1px solid var(--line);color:var(--muted)}
@@ -5390,5 +5433,25 @@ html[data-layout="mobile"] .hero-main{padding:14px}
 html[data-layout="mobile"] .home-hero.has-daily .home-hero-stats{gap:10px}
 html[data-layout="mobile"] .hq-en{font-size:16px}
 html[data-layout="mobile"] .hero-speak{min-height:40px;padding:6px 12px}
+.tab{position:relative}
+.tab-badge{margin-left:auto;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.4;font-variant-numeric:tabular-nums;background:var(--amber-l);color:#8a5200}
+html[data-theme="dark"] .tab-badge{background:rgba(217,119,6,.22);color:#fbbf24}
+html[data-layout="mobile"] .tab-ic svg{width:19px;height:19px}
+html[data-layout="mobile"] .tab-tx{font-size:11px;line-height:1.15}
+html[data-layout="mobile"] .tab{gap:3px;padding:5px 4px}
+html[data-layout="mobile"] .tab-badge{position:absolute;top:3px;left:calc(50% + 4px);right:auto;margin-left:0;padding:0 5px;font-size:10px;line-height:15px;min-width:15px;text-align:center}
+@media (max-width:719px){
+html:not([data-layout="mobile"]) .tab-badge{margin-left:4px}
+}
+.subnav{display:flex;align-items:center;margin-bottom:14px}
+body.in-focus .subnav{display:none}
+.subnav-group{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:var(--card-2);border:1px solid var(--line)}
+.subtab{border:1px solid transparent;background:transparent;color:var(--muted);font-size:13.5px;font-weight:600;padding:7px 18px;border-radius:9px;cursor:pointer;transition:.16s;white-space:nowrap}
+.subtab:hover{color:var(--ink)}
+.subtab.active{background:var(--card);color:var(--primary-hi);border-color:var(--line);box-shadow:var(--shadow);font-weight:700}
+html[data-theme="dark"] .subtab.active{background:var(--primary-l);color:var(--primary-hi);border-color:var(--line-2)}
+html[data-layout="mobile"] .subnav{margin-bottom:12px}
+html[data-layout="mobile"] .subnav-group{width:100%}
+html[data-layout="mobile"] .subtab{flex:1;min-height:40px;padding:8px 12px;text-align:center}
 /*@CSS_END@*/</style></body>
 </html>

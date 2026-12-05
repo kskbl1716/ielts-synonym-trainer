@@ -56,7 +56,7 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
     assert(await page.evaluate(()=>prac.queue.every(w=>practiceUsableSynonyms(w).length>0)));
     assert.equal(await page.locator('#quiz-body .opt').count(),4);await page.locator('#quiz-quit').click();
     pass('替换题只选择有可用近义表达的词，显示真实可练数量');
-    await page.locator('.tab[data-view="flash"]').click();
+    await page.locator('.tab[data-view="practice"]').click();await page.locator('.subtab[data-view="flash"]').click();
     await page.locator('#flash-books [data-book="new-oriental-ielts"]').click();
     await page.locator('#flash-book-unit select').selectOption('unit-01');
     await page.locator('#flash-start').click();
@@ -66,7 +66,7 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
     assert(await page.evaluate(()=>flash.list.length>1&&flash.list.every(w=>practiceUsableSynonyms(w).length>0)));
     assert(!(await page.locator('#flash-front').innerText()).includes('undefined'));
     pass('正向闪卡保留全部单元词，反向闪卡跳过无近义表达的词');
-    await page.locator('.tab[data-view="learn"]').click();
+    await page.locator('.tab[data-view="books"]').click();await page.locator('.subtab[data-view="learn"]').click();
     await page.locator('#learn-books [data-book="new-oriental-ielts"]').click();
     await page.locator('#learn-book-unit select').selectOption('unit-02');
     assert.equal(await page.evaluate(()=>learnPool().length),data.units[1].words.length);
@@ -101,7 +101,7 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
         if(options.length!==3||options.includes(practiceKey(WORDS[0].c)))throw new Error('same-meaning distractor leaked');
       }finally{WORDS.splice(0,WORDS.length,...originalWords);}
     },pendingCount);pass(pendingCount+'个待补近义表达的新词不进入同义题；1336个新词的中文选项均不重复');
-    await page.locator('.tab[data-view="settings"]').click();await page.locator('#set-theme [data-v="dark"]').click();
+    await page.locator('.tab[data-view="stats"]').click();await page.locator('.subtab[data-view="settings"]').click();await page.locator('#set-theme [data-v="dark"]').click();
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(()=>{switchView('books');openBookDetail('new-oriental-ielts');});
     await page.waitForTimeout(550);

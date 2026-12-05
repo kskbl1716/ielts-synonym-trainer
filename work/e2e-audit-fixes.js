@@ -262,12 +262,17 @@ class CDP {
     const cs = getComputedStyle(content);
     const ts = getComputedStyle(tabs);
     const railBook = document.getElementById('rail-book');
+    const tabCount = document.querySelectorAll('.tabs .tab').length;
+    const subnavHiddenOnHome = document.getElementById('view-subnav').classList.contains('hidden');
     openWordDetail('important');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
     const blockedByModal = document.getElementById('view-home').classList.contains('active');
     document.getElementById('wm-close').click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
     const switchedToLearn = document.getElementById('view-learn').classList.contains('active');
+    const subnavShownOnLearn = !document.getElementById('view-subnav').classList.contains('hidden') &&
+      document.querySelector('.tab[data-view="books"]').classList.contains('active') &&
+      document.querySelector('.subtab[data-view="learn"]').classList.contains('active');
     await new Promise(r=>setTimeout(r, 60));
     const searchInp = document.getElementById('learn-search');
     if(searchInp) searchInp.blur();
@@ -280,6 +285,24 @@ class CDP {
     document.getElementById('flash-yes').click();
     const clearedAfterEnd = !document.body.classList.contains('in-focus');
     document.getElementById('flash-end-back').click();
+    // 回归校验：词书背诵态点一级导航退回书架时必须退出 in-focus 且恢复 #view-subnav
+    location.hash = '#/book/default';
+    applyRoute();
+    const recBtn = document.getElementById('book-recite-btn');
+    if(recBtn) recBtn.click();
+    const brStart = document.getElementById('br-start');
+    if(brStart) brStart.click();
+    const inFocusRecite = document.body.classList.contains('in-focus');
+    document.querySelector('.tab[data-view="books"]').click();
+    const reciteExitClean = !document.body.classList.contains('in-focus') && !document.getElementById('view-subnav').classList.contains('hidden');
+    // 回归校验：#nav-due-badge 空隐藏、有到期词显示
+    const badgeBefore = document.getElementById('nav-due-badge').classList.contains('hidden');
+    state.review = state.review || {};
+    state.review['important'] = { int: 1, next: todayStr(), lapses: 0, last: todayStr() };
+    renderRailBook();
+    const badgeAfter = !document.getElementById('nav-due-badge').classList.contains('hidden') && Number(document.getElementById('nav-due-badge').textContent) >= 1;
+    delete state.review['important'];
+    renderRailBook();
     saveSett({ layout: 'auto' });
     applyAppearance();
     return {
@@ -287,17 +310,21 @@ class CDP {
       railWidth: Math.round(rail.getBoundingClientRect().width),
       contentML: parseFloat(cs.marginLeft),
       tabsDir: ts.flexDirection,
+      tabCount, subnavHiddenOnHome, subnavShownOnLearn,
       hasRailBook: !!(railBook && railBook.tagName==='BUTTON' && !railBook.classList.contains('hidden')),
       blockedByModal, switchedToLearn,
       railBookDeepLink: railHash.startsWith('#/book/'),
-      inFocusDuringFlash, clearedAfterEnd
+      inFocusDuringFlash, clearedAfterEnd,
+      inFocusRecite, reciteExitClean, badgeBefore, badgeAfter
     };
   })()`);
   T('d2-desktop-editorial-rail',
     desktopRail && desktopRail.railPos === 'fixed' && desktopRail.railWidth >= 200 &&
     desktopRail.contentML >= 200 && desktopRail.tabsDir === 'column' &&
+    desktopRail.tabCount === 4 && desktopRail.subnavHiddenOnHome && desktopRail.subnavShownOnLearn &&
     desktopRail.hasRailBook && desktopRail.blockedByModal && desktopRail.switchedToLearn &&
-    desktopRail.railBookDeepLink && desktopRail.inFocusDuringFlash && desktopRail.clearedAfterEnd,
+    desktopRail.railBookDeepLink && desktopRail.inFocusDuringFlash && desktopRail.clearedAfterEnd &&
+    desktopRail.inFocusRecite && desktopRail.reciteExitClean && desktopRail.badgeAfter,
     JSON.stringify(desktopRail));
 
   /* 10. 首页每日一句（daily.json + 右侧 2:1 配图结构、原声点击与兜底） */

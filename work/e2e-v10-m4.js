@@ -59,9 +59,9 @@ const tick = () => wait(200);
 
   // 初始加载
   await T('r1-initial-home', "(()=>{ const h=(location.hash||'').replace(/^#/,''); const act=document.querySelector('.view.active'); return {hash:h, active:act?act.id:null}; })()");
-  // tab 点击 → hash + view
-  await T('r2-tab-learn', "(()=>{ [...document.querySelectorAll('.tab')].find(t=>t.dataset.view==='learn').click(); return {hash:location.hash, active:document.querySelector('.view.active').id}; })()");
-  await T('r3-tab-flash', "(()=>{ [...document.querySelectorAll('.tab')].find(t=>t.dataset.view==='flash').click(); return {hash:location.hash, active:document.querySelector('.view.active').id}; })()");
+  // tab + subtab 点击 → hash + view
+  await T('r2-tab-learn', "(()=>{ document.querySelector('.tab[data-view=\"books\"]').click(); document.querySelector('.subtab[data-view=\"learn\"]').click(); return {hash:location.hash, active:document.querySelector('.view.active').id}; })()");
+  await T('r3-tab-flash', "(()=>{ document.querySelector('.tab[data-view=\"practice\"]').click(); document.querySelector('.subtab[data-view=\"flash\"]').click(); return {hash:location.hash, active:document.querySelector('.view.active').id}; })()");
   // 浏览器后退/前进
   await T('r4-history-back', "history.back(); new Promise(r=>setTimeout(r,300)).then(()=>({hash:location.hash, active:document.querySelector('.view.active').id}))");
   await T('r5-history-forward', "history.forward(); new Promise(r=>setTimeout(r,300)).then(()=>({hash:location.hash, active:document.querySelector('.view.active').id}))");

@@ -1326,6 +1326,7 @@ function showReciteResult(){
   if(again) again.addEventListener('click', ()=>beginReciteRound(recite.wrongs.slice()));
   const done = $('#br-done');
   if(done) done.addEventListener('click', exitRecite);
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
   if(wrongN===0 && fz===0) toast('全部认识，太棒了！');
 }
 function brResult(acc, total, wrongN, fz){
@@ -1382,9 +1383,11 @@ function parseRoute(){
   return {view:'home'};
 }
 function showBookShelf(){
+  if(typeof exitRecite==='function') exitRecite();
   const s = $('#books-shelf'), d = $('#books-detail');
   if(s) s.classList.remove('hidden');
   if(d) d.classList.add('hidden');
+  if(typeof syncFocusChrome==='function') syncFocusChrome();
 }
 function applyRoute(){
   __routeApplying = true;
@@ -1408,8 +1411,8 @@ switchView = function(name){
   }
   if(typeof syncFocusChrome==='function') syncFocusChrome();
 };
-/* tab 点击改为写 hash（克隆替换以去掉基础 JS 的直连 switchView 绑定） */
-$$('.tab').forEach(tab=>{
+/* tab / subtab 点击改为写 hash（克隆替换以去掉基础 JS 的直连 switchView 绑定） */
+$$('.tab, .subtab').forEach(tab=>{
   const cl = tab.cloneNode(true);
   tab.parentNode.replaceChild(cl, tab);
   cl.addEventListener('click', ()=>{ location.hash = '#/'+cl.dataset.view; applyRoute(); });
@@ -1418,7 +1421,7 @@ window.addEventListener('hashchange', applyRoute);
 
 /* ================= v10.3: 首页更新内容 ================= */
 var UPDATES = [
-  {d:'2026-12-05', v:'v12.1', t:'全站升级为「学术纸墨」界面：桌面端改为左侧固定边栏、线性图标、全局 ⌘K 搜词与沉浸刷词调光，手机端同步精简顶栏与底栏'},
+  {d:'2026-12-05', v:'v12.1', t:'全站升级为「学术纸墨」界面：主导航收拢为 4 栏（今日学习 / 词书词库 / 专项训练 / 统计设置）配顶部二级切换，桌面端左侧固定边栏、全局 ⌘K 搜词与沉浸刷词调光，手机端同步精简为 4 栏底栏'},
   {d:'2026-12-05', v:'v12.0', t:'词库扩至 8103 词、16 本词书（新增写作 Task 2 与阅读高频库）；支持本地导入 JSON/CSV/TSV 词书；手机端底部导航、左右滑手势与 PWA 安装，桌面端导航滚动吸顶'},
   {d:'2026-10-25', v:'v11.9.1', t:'修复备份校验、多标签页保存、账号隔离与同步冲突；修正配对判分、反向复习、背诵重学和离开后自动发音；更新后请刷新其他标签页'},
   {d:'2026-10-25', v:'v11.9', t:'新增新东方雅思乱序版：50 个单元、3540 词（补入 1336 词）；支持按单元背诵、闪卡和练习；新增 759 组已复核近义表达，其余新词可练基础词义'},
@@ -2526,6 +2529,13 @@ const DAILY_FALLBACK_QUOTES = [
 var __featuresReady = false;
 function renderRailBook(){
   if(!__featuresReady) return;
+  const dueBadge = $('#nav-due-badge');
+  if(dueBadge && typeof dueWords === 'function'){
+    const n = dueWords().length;
+    dueBadge.textContent = n > 99 ? '99+' : String(n);
+    dueBadge.setAttribute('aria-label', n > 0 ? ('今日待复习 ' + n + ' 词') : '');
+    dueBadge.classList.toggle('hidden', n <= 0);
+  }
   const el = $('#rail-book');
   if(!el) return;
   const bid = (typeof learnBook !== 'undefined' && learnBook && learnBook !== 'all') ? learnBook : ((typeof BOOKS !== 'undefined' && BOOKS.length) ? BOOKS[0].id : '');
@@ -2546,7 +2556,7 @@ function renderRailBook(){
 }
 function syncFocusChrome(){
   if(!__featuresReady) return;
-  const active = !!document.querySelector('#view-flash.active #flash-game:not(.hidden), #view-practice.active #practice-game:not(.hidden), #view-books.active #book-recite:not(.hidden) .br-card');
+  const active = !!document.querySelector('#view-flash.active #flash-game:not(.hidden), #view-practice.active #practice-game:not(.hidden), #view-books.active #books-detail:not(.hidden) #book-recite:not(.hidden) .br-card');
   document.body.classList.toggle('in-focus', active);
 }
 (function initEditorialShell(){
@@ -2585,8 +2595,6 @@ function syncFocusChrome(){
   }
   const feb = $('#flash-end-back');
   if(feb) feb.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
-  const recEl = $('#book-recite');
-  if(recEl) recEl.addEventListener('click', ()=>setTimeout(syncFocusChrome, 0));
   window.addEventListener('hashchange', ()=>{ setTimeout(syncFocusChrome, 30); setTimeout(renderRailBook, 30); });
   renderRailBook();
   syncFocusChrome();
