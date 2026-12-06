@@ -31,7 +31,7 @@
   function num(n,p){need(Number.isSafeInteger(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER,p);return n;}
   function str(s,p){need(typeof s==='string'&&s.length<=10000,p);return s;}
   function obj(o,p){need(plain(o),p);Object.keys(o).forEach(k=>need(safeKey(k),p));return o;}
-  function defaults(){return {stats:{},daily:{date:'',count:0},streak:0,lastDate:'',wordbook:[],goal:30,checkins:[],settings:{voice:'auto',rate:0.85,theme:'light',font:'m',pCount:10,pDir:'forward',book:'all',pHint:'c',layout:'auto',remindOn:false,remindTime:'20:00',voiceName:''}};}
+  function defaults(){return {stats:{},daily:{date:'',count:0},streak:0,lastDate:'',wordbook:[],goal:30,checkins:[],settings:{voice:'auto',rate:0.85,theme:'dark',font:'m',pCount:10,pDir:'forward',book:'all',pHint:'c',layout:'auto',remindOn:false,remindTime:'20:00',voiceName:''}};}
   function validate(raw){
     obj(raw,'文件');
     ['stats','daily','wordbook'].forEach(k=>need(own(raw,k),k));

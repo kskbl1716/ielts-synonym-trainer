@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <!-- 安全策略（CSP）：必须在任何 script/style 之前，故紧跟 charset。
@@ -8,7 +8,7 @@
      form-action/object-src/base-uri 全关；frame-ancestors 在 meta 里无效，
      点击劫持需响应头（GitHub Pages 不能自定义响应头）。 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://hm.baidu.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; font-src 'self' data:; media-src 'self' blob: https://staticedu-wps-cache.iciba.com https://cdn.iciba.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://formsubmit.co https://hm.baidu.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#1E3A68"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="雅思词汇"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#111317"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="雅思词汇"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg">
 <title>雅思同义替换训练营 · 雅思听力写作词汇学习网站（免费）</title>
 <meta name="description" content="免费雅思学习网站：8103 个雅思听力、阅读与写作同义替换词，16 本词书，闪卡、听写、选择题、配对题、背诵模式与本地自定义词书导入，智能记忆复习，无需注册即可使用。">
 <meta name="robots" content="index,follow">
@@ -704,7 +704,7 @@ function need(ok,path){if(!ok) throw new Error('备份字段不正确：'+path);
 function num(n,p){need(Number.isSafeInteger(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER,p);return n;}
 function str(s,p){need(typeof s==='string'&&s.length<=10000,p);return s;}
 function obj(o,p){need(plain(o),p);Object.keys(o).forEach(k=>need(safeKey(k),p));return o;}
-function defaults(){return {stats:{},daily:{date:'',count:0},streak:0,lastDate:'',wordbook:[],goal:30,checkins:[],settings:{voice:'auto',rate:0.85,theme:'light',font:'m',pCount:10,pDir:'forward',book:'all',pHint:'c',layout:'auto',remindOn:false,remindTime:'20:00',voiceName:''}};}
+function defaults(){return {stats:{},daily:{date:'',count:0},streak:0,lastDate:'',wordbook:[],goal:30,checkins:[],settings:{voice:'auto',rate:0.85,theme:'dark',font:'m',pCount:10,pDir:'forward',book:'all',pHint:'c',layout:'auto',remindOn:false,remindTime:'20:00',voiceName:''}};}
 function validate(raw){
 obj(raw,'文件');
 ['stats','daily','wordbook'].forEach(k=>need(own(raw,k),k));
@@ -1962,7 +1962,7 @@ $('#cal-prev').addEventListener('click', ()=>{ CAL.m--; if(CAL.m<0){ CAL.m=11; C
 $('#cal-next').addEventListener('click', ()=>{ CAL.m++; if(CAL.m>11){ CAL.m=0; CAL.y++; } renderCalendar(); renderCalFoot(); });
 renderCheckinPanel();
 })();
-function defaultSettings(){ return { voice:'auto', rate:0.85, theme:'light', font:'m', pCount:10, pDir:'forward', book:'all', pHint:'c', layout:'auto', remindOn:false, remindTime:'20:00', voiceName:'' }; }
+function defaultSettings(){ return { voice:'auto', rate:0.85, theme:'dark', font:'m', pCount:10, pDir:'forward', book:'all', pHint:'c', layout:'auto', remindOn:false, remindTime:'20:00', voiceName:'' }; }
 function sett(){ if(!state.settings || typeof state.settings!=='object') state.settings = defaultSettings(); return state.settings; }
 function saveSett(patch){ state.settings = Object.assign(sett(), patch||{}); saveState(); applyAppearance(); renderSettings(); scheduleReminder(); }
 function scheduleReminder(){
@@ -1992,6 +1992,8 @@ root.dataset.layout = (s.layout || 'auto') === 'auto' ? (mqLayout.matches ? 'mob
 if(typeof applyAppearance._onSyncTop === 'function') applyAppearance._onSyncTop();
 const rtb = $('#rail-theme-btn');
 if(rtb) rtb.textContent = root.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
+const mc = document.querySelector('meta[name="theme-color"]');
+if(mc) mc.setAttribute('content', root.dataset.theme === 'dark' ? '#111317' : '#FAF8F4');
 clearTimeout(applyAppearance._t); applyAppearance._t = setTimeout(()=>root.classList.remove('th-trans'), 450);
 };
 apply();

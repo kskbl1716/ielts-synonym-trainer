@@ -263,6 +263,7 @@ class CDP {
     const ts = getComputedStyle(tabs);
     const railBook = document.getElementById('rail-book');
     const tabCount = document.querySelectorAll('.tabs .tab').length;
+    const defaultDark = document.documentElement.dataset.theme === 'dark';
     const subnavHiddenOnHome = document.getElementById('view-subnav').classList.contains('hidden');
     const homeHasCtaGrid = !!document.getElementById('home-cta-grid') && !document.getElementById('home-books');
     openWordDetail('important');
@@ -325,7 +326,7 @@ class CDP {
       railWidth: Math.round(rail.getBoundingClientRect().width),
       contentML: parseFloat(cs.marginLeft),
       tabsDir: ts.flexDirection,
-      tabCount, subnavHiddenOnHome, homeHasCtaGrid, subnavShownOnLearn,
+      tabCount, defaultDark, subnavHiddenOnHome, homeHasCtaGrid, subnavShownOnLearn,
       moreFilterHiddenInit, moreFilterExpanded, subnavHiddenInDetail, setTabSwitched,
       hasRailBook: !!(railBook && railBook.tagName==='BUTTON' && !railBook.classList.contains('hidden')),
       blockedByModal, switchedToLearn,
@@ -337,7 +338,7 @@ class CDP {
   T('d2-desktop-editorial-rail',
     desktopRail && desktopRail.railPos === 'fixed' && desktopRail.railWidth >= 200 &&
     desktopRail.contentML >= 200 && desktopRail.tabsDir === 'column' &&
-    desktopRail.tabCount === 4 && desktopRail.subnavHiddenOnHome && desktopRail.homeHasCtaGrid && desktopRail.subnavShownOnLearn &&
+    desktopRail.tabCount === 4 && desktopRail.defaultDark && desktopRail.subnavHiddenOnHome && desktopRail.homeHasCtaGrid && desktopRail.subnavShownOnLearn &&
     desktopRail.moreFilterHiddenInit && desktopRail.moreFilterExpanded && desktopRail.subnavHiddenInDetail && desktopRail.setTabSwitched &&
     desktopRail.hasRailBook && desktopRail.blockedByModal && desktopRail.switchedToLearn &&
     desktopRail.railBookDeepLink && desktopRail.inFocusDuringFlash && desktopRail.quitFlashRestored && desktopRail.clearedAfterEnd &&

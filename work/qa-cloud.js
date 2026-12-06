@@ -84,10 +84,10 @@ async function main(){
     assert.equal(h.ctx.state.review.delve.next,'2026-10-25');assert.equal(h.ctx.state.notebook.delve.count,2);assert.equal(h.ctx.state.recite.books.book.rounds,2);
   });
   await check('offline deletions/default resets survive cloud merge',async()=>{
-    const base=P.migrate({...P.defaults(),wordbook:['removed'],starred:['removed'],goal:40,settings:{...P.defaults().settings,theme:'dark'}}),candidate=clone(base);
-    candidate.wordbook=[];candidate.starred=[];candidate.goal=30;candidate.settings.theme='light';
+    const base=P.migrate({...P.defaults(),wordbook:['removed'],starred:['removed'],goal:40,settings:{...P.defaults().settings,theme:'light'}}),candidate=clone(base);
+    candidate.wordbook=[];candidate.starred=[];candidate.goal=30;candidate.settings.theme='dark';
     const s=server({A:base}),h=harness(s,{A:P.commit(base,candidate,'local',clock++)});h.auth('A');await h.sync();
-    assert.deepEqual(h.ctx.state.wordbook,[]);assert.deepEqual(h.ctx.state.starred,[]);assert.equal(h.ctx.state.goal,30);assert.equal(h.ctx.state.settings.theme,'light');
+    assert.deepEqual(h.ctx.state.wordbook,[]);assert.deepEqual(h.ctx.state.starred,[]);assert.equal(h.ctx.state.goal,30);assert.equal(h.ctx.state.settings.theme,'dark');
   });
   await check('single flight serializes snapshots and drains edit made during write',async()=>{
     const s=server({A:P.defaults()}),h=harness(s);h.auth('A');await h.sync();

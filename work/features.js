@@ -355,7 +355,7 @@ function renderCalendar(){
 
 
 /* ================= v4: 设置 + 专区 + 新模式 ================= */
-function defaultSettings(){ return { voice:'auto', rate:0.85, theme:'light', font:'m', pCount:10, pDir:'forward', book:'all', pHint:'c', layout:'auto', remindOn:false, remindTime:'20:00', voiceName:'' }; }
+function defaultSettings(){ return { voice:'auto', rate:0.85, theme:'dark', font:'m', pCount:10, pDir:'forward', book:'all', pHint:'c', layout:'auto', remindOn:false, remindTime:'20:00', voiceName:'' }; }
 function sett(){ if(!state.settings || typeof state.settings!=='object') state.settings = defaultSettings(); return state.settings; }
 function saveSett(patch){ state.settings = Object.assign(sett(), patch||{}); saveState(); applyAppearance(); renderSettings(); scheduleReminder(); }
 /* v11.5 P5: 每日提醒（前台 Notification；页面打开时到点触发，浏览器会节流后台标签页定时器） */
@@ -387,6 +387,8 @@ function applyAppearance(){
     if(typeof applyAppearance._onSyncTop === 'function') applyAppearance._onSyncTop();
     const rtb = $('#rail-theme-btn');
     if(rtb) rtb.textContent = root.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
+    const mc = document.querySelector('meta[name="theme-color"]');
+    if(mc) mc.setAttribute('content', root.dataset.theme === 'dark' ? '#111317' : '#FAF8F4');
     clearTimeout(applyAppearance._t); applyAppearance._t = setTimeout(()=>root.classList.remove('th-trans'), 450);
   };
   apply();
