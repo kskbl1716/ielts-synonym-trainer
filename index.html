@@ -42,12 +42,13 @@
 
 <script>
 var _hmt = _hmt || [];
-(function() {
+window.addEventListener("load", function() {
+  if (navigator.onLine === false) return;
   var hm = document.createElement("script");
+  hm.async = true;
   hm.src = "https://hm.baidu.com/hm.js?6f1cd1ed4a7bb4d719cc658d4b84b730";
-  var s = document.getElementsByTagName("script")[0];
-  s.parentNode.insertBefore(hm, s);
-})();
+  document.head.appendChild(hm);
+});
 </script>
 
 <style>/*===BOOT===*/html,body{margin:0}.view{display:none}.view.active{display:block}.modal-mask.hidden{display:none}</style></head>

@@ -1,11 +1,12 @@
 'use strict';
-const CACHE_NAME = 'ielts-trainer-e5ed99785b56';
+const CACHE_NAME = 'ielts-trainer-43c328c6a667';
 const CORE_ASSETS = ['./', './index.html', './words.js', './supabase.js', './manifest.webmanifest', './icon.svg'];
+const NET_TIMEOUT_MS = 1200;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then((cache) => cache.addAll(CORE_ASSETS.map((u) => new Request(u, { cache: 'no-cache' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -21,6 +22,46 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function matchAny(keys) {
+  return keys.reduce((p, k) => p.then((hit) => hit || caches.match(k)), Promise.resolve(null));
+}
+
+function networkWithTimeout(event, req, cacheKey, fallbackKeys, isValid) {
+  let bgPut = Promise.resolve();
+  const netTask = fetch(req).then((res) => {
+    if (res && isValid(res)) {
+      const clone = res.clone();
+      bgPut = caches.open(CACHE_NAME).then((c) => c.put(cacheKey, clone)).catch(() => {});
+      return { res: res, ok: true };
+    }
+    return { res: res || null, ok: false };
+  }).catch(() => ({ res: null, ok: false }));
+
+  event.waitUntil(netTask.then(() => bgPut));
+
+  return matchAny(fallbackKeys).then((cached) => {
+    if (!cached) {
+      return netTask.then((r) => r.res || new Response('', { status: 503, statusText: 'Offline' }));
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) { settled = true; resolve(cached); }
+      }, NET_TIMEOUT_MS);
+      netTask.then((r) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (r.ok || (r.res && r.res.type === 'opaqueredirect')) {
+          resolve(r.res);
+        } else {
+          resolve(cached);
+        }
+      });
+    });
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -33,49 +74,38 @@ self.addEventListener('fetch', (event) => {
 
   if (isDailyJson) {
     event.respondWith(
-      fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const clone = res.clone();
-          event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put('./daily.json', clone)).catch(() => {}));
-          return res;
-        }
-        return caches.match('./daily.json').then((cached) => cached || res || new Response('', { status: 503, statusText: 'Offline' }));
-      }).catch(() => caches.match('./daily.json').then((cached) => cached || new Response('', { status: 503, statusText: 'Offline' })))
+      networkWithTimeout(
+        event, req, './daily.json', ['./daily.json'],
+        (res) => res.ok && res.type === 'basic'
+      )
     );
     return;
   }
 
   if (isShellDoc) {
     event.respondWith(
-      fetch(req).then((res) => {
-        const ct = ((res && res.headers && res.headers.get('content-type')) || '').toLowerCase();
-        if (res && res.ok && res.type === 'basic' && ct.includes('text/html')) {
-          const clone = res.clone();
-          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone)).catch(() => {}));
-          return res;
+      networkWithTimeout(
+        event, req, './index.html', ['./index.html', './'],
+        (res) => {
+          const ct = ((res.headers && res.headers.get('content-type')) || '').toLowerCase();
+          return res.ok && res.type === 'basic' && ct.includes('text/html');
         }
-        return caches.match('./index.html')
-          .then((c) => c || caches.match('./'))
-          .then((c) => c || res);
-      }).catch(() =>
-        caches.match('./index.html')
-          .then((c) => c || caches.match('./'))
-          .then((c) => c || new Response('', { status: 503, statusText: 'Offline' }))
       )
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
-    })
-  );
+  let bgPut = Promise.resolve();
+  const resp = caches.match(req, { ignoreSearch: true }).then((cached) => {
+    if (cached) return cached;
+    return fetch(req).then((res) => {
+      if (res && res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        bgPut = caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+      }
+      return res;
+    });
+  });
+  event.respondWith(resp);
+  event.waitUntil(resp.then(() => bgPut).catch(() => {}));
 });
