@@ -9,3 +9,4 @@ outputs/
 *.md
 .gitignore
 *.bak-*
+wrangler.jsonc
