@@ -110,6 +110,7 @@ async function pool(items, limit, fn) {
   console.log('base commit', baseCommitSha.slice(0, 7), 'tree', baseTreeSha.slice(0, 7));
 
   let paths = [];
+  let pruneDeleted = false;
   if (fs.existsSync('work/.push-filelist.txt')) {
     const rawList = fs.readFileSync('work/.push-filelist.txt');
     let listTxt = rawList.includes(0) ? rawList.toString('utf16le') : rawList.toString('utf8');
@@ -117,20 +118,38 @@ async function pool(items, limit, fn) {
     paths = listTxt.split(/\r?\n/).filter(Boolean);
   } else {
     paths = execSync('git ls-files', { encoding: 'utf8' }).split(/\r?\n/).filter(p => p && fs.existsSync(p));
+    pruneDeleted = true;
   }
   if (!paths.includes('index.html') && fs.existsSync('index.html')) paths.push('index.html');
   const entries = paths.map(p => ({ path: p, data: fs.readFileSync(p) }));
   console.log('files to push:', entries.length);
+
+  const treeEntries = [];
+  if (pruneDeleted) {
+    const remoteTree = await ghRetry('GET', `${BASE}/repos/${OWNER}/${REPO}/git/trees/${baseTreeSha}?recursive=1`);
+    if (remoteTree.status !== 200 || !remoteTree.body || !Array.isArray(remoteTree.body.tree) || remoteTree.body.truncated) {
+      console.error('remote tree inspect failed or truncated:', remoteTree.status);
+      process.exit(1);
+    }
+    const keepSet = new Set(paths);
+    for (const item of remoteTree.body.tree) {
+      if (item && item.type === 'blob' && item.path && !keepSet.has(item.path)) {
+        treeEntries.push({ path: item.path, mode: item.mode || '100644', type: 'blob', sha: null });
+      }
+    }
+    if (treeEntries.length) console.log('deleted remote paths to prune:', treeEntries.length);
+  }
 
   const blobs = await pool(entries, 6, async (e) => {
     const r = await ghRetry('POST', `${BASE}/repos/${OWNER}/${REPO}/git/blobs`, { content: e.data.toString('base64'), encoding: 'base64' });
     if (r.status !== 201) throw new Error('blob fail ' + e.path + ' ' + r.status + ' ' + JSON.stringify(r.body));
     return { path: e.path, sha: r.body.sha };
   });
+  for (const b of blobs) treeEntries.push({ path: b.path, mode: '100644', type: 'blob', sha: b.sha });
 
   const tree = await ghRetry('POST', `${BASE}/repos/${OWNER}/${REPO}/git/trees`, {
     base_tree: baseTreeSha,
-    tree: blobs.map(b => ({ path: b.path, mode: '100644', type: 'blob', sha: b.sha }))
+    tree: treeEntries
   });
   if (tree.status !== 201) { console.error('tree fail', tree.status, JSON.stringify(tree.body)); process.exit(1); }
   console.log('tree created', tree.body.sha.slice(0, 7));

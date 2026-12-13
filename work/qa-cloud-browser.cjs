@@ -28,13 +28,14 @@ async function main(){
     const url=new URL(route.request().url());if(url.origin!==origin)return route.abort();
     if(url.pathname==='/supabase.js')return route.fulfill({contentType:'text/javascript',body:'/* synthetic SDK injected before application startup */'});
     if(url.pathname==='/auth/v1/settings')return route.fulfill({contentType:'application/json',body:'{}'});
-    const file=url.pathname==='/'?'index.html':url.pathname.slice(1);if(!['index.html','words.js','favicon.svg','robots.txt'].includes(file))return route.abort();
+    if(url.pathname.startsWith('/assets/')){const rel=url.pathname.slice(1);const assetsRoot=path.resolve('outputs','assets');const target=path.resolve('outputs',rel);if(!target.startsWith(assetsRoot+path.sep)||!fs.existsSync(target))return route.abort();return route.fulfill({body:fs.readFileSync(target),contentType:rel.endsWith('.js')?'text/javascript':rel.endsWith('.json')?'application/json':'text/plain'});}
+    const file=url.pathname==='/'?'index.html':url.pathname.slice(1);if(!['index.html','favicon.svg','robots.txt'].includes(file))return route.abort();
     const target=path.resolve('outputs',file);if(!fs.existsSync(target))return route.abort();
     return route.fulfill({body:fs.readFileSync(target),contentType:file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':'image/svg+xml'});
   });
   const checks=[];
   try{
-    await page.goto(origin+'/#/settings');await page.waitForFunction(()=>typeof switchProgressNamespace==='function'&&typeof acceptProgressState==='function'&&window.__cloudMock);
+    await page.goto(origin+'/#/settings');await page.waitForFunction(()=>window.__ieltsStorageHydrated===true&&typeof switchProgressNamespace==='function'&&typeof acceptProgressState==='function'&&window.__cloudMock);
     assert.deepEqual(await page.evaluate(()=>state.wordbook),['guest-only']);
     await page.evaluate(()=>window.__cloudMock.emit('A'));
     await page.waitForFunction(()=>window.__cloudMock.writes.some(r=>r.user_id==='A'));
@@ -45,7 +46,7 @@ async function main(){
     checks.push('logout restores unchanged legacy guest data');
     await page.evaluate(()=>window.__cloudMock.emit('B'));await page.waitForFunction(()=>window.__cloudMock.writes.some(r=>r.user_id==='B'));
     assert.deepEqual(await page.evaluate(()=>state.wordbook),[]);
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ielts-syn-trainer-v1:user:B')).wordbook.includes('A-only')),false);
+    assert.equal(await page.evaluate(()=>progressNamespaceRead('ielts-syn-trainer-v1:user:B').wordbook.includes('A-only')),false);
     checks.push('real A→guest→empty B contains no A or guest progress');
     await page.evaluate(()=>{state.wordbook.push('B-saved');saveState();});
     await page.waitForFunction(()=>window.__cloudMock.rows.B.data.wordbook.includes('B-saved'));
@@ -60,7 +61,7 @@ async function main(){
     assert.deepEqual(await page.evaluate(()=>state.wordbook),['B-saved']);
     assert.equal(await page.evaluate(()=>window.__cloudMock.rows.B.data.wordbook.includes('A-only')),false);
     checks.push('real cloud IIFE discards held A read after B login');
-    await page.reload();await page.waitForFunction(()=>typeof switchProgressNamespace==='function'&&window.__cloudMock);
+    await page.reload();await page.waitForFunction(()=>window.__ieltsStorageHydrated===true&&typeof switchProgressNamespace==='function'&&window.__cloudMock);
     assert.deepEqual(await page.evaluate(()=>state.wordbook),['guest-only']);
     await page.evaluate(()=>window.__cloudMock.emit('B'));assert.deepEqual(await page.evaluate(()=>state.wordbook),['B-saved']);
     await page.waitForFunction(()=>window.__cloudMock.rows.B.data.wordbook.includes('B-saved'));

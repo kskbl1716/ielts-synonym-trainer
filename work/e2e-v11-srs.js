@@ -35,6 +35,7 @@ class CDP {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: mock });
   await cdp.eval("localStorage.clear(); location.reload(); true");
   await new Promise(r => setTimeout(r, 2500));
+  await cdp.eval("typeof ensureAllLexicon==='function' && ensureAllLexicon()");
   await cdp.eval("window.__errs=[]; window.addEventListener('error',e=>window.__errs.push(String(e.message))); true");
   const results = [];
   const T = async (name, expr) => { try { const v = await cdp.eval(expr); const s = v === undefined ? 'undefined' : JSON.stringify(v); results.push([String(s).includes('__EXC__') ? 'FAIL' : 'OK', name + ' => ' + String(s).slice(0, 220)]); } catch(e){ results.push(['FAIL', name + ' => ' + e.message]); } };

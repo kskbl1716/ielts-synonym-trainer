@@ -183,7 +183,8 @@ async function main() {
 {
   const html = fs.readFileSync(path.join(ROOT, 'outputs', 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, 'features.css'), 'utf8');
-  const words = fs.readFileSync(path.join(ROOT, 'outputs', 'words.js'), 'utf8');
+  const { reconstructWordsFromShards } = require('./qa-lexicon-loader.js');
+  const words = 'const WORDS=' + JSON.stringify(reconstructWordsFromShards(ROOT).words) + ';';
   const features = fs.readFileSync(path.join(__dirname, 'features.js'), 'utf8');
 
   // @media (max-width:640px) must wrap mobile rules

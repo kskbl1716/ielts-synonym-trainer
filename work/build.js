@@ -1,5 +1,7 @@
 'use strict';
 const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
 const crypto = require('crypto');
 const { DICT, NEW } = require('./dict-data.js');
 const { V4NEW } = require('./v4-words.js');
@@ -91,10 +93,13 @@ const V10OX = [].concat(
 );
 const BOOK_IDS = new Set(BOOKS.map(b => b.id));
 const OUT = 'outputs/index.html';
-const SRC = fs.existsSync('work/template.html') ? 'work/template.html' : OUT;
-// 公开仓库已包含固定的 SDK 副本；优先使用开发副本，否则复用已提交的根目录副本。
-const SDK_SOURCE = ['work/supabase.js','supabase.js'].find(p => fs.existsSync(p));
-if (!SDK_SOURCE) throw new Error('Missing local Supabase SDK; restore the committed supabase.js before building');
+const SRC = 'work/template.html';
+if (!fs.existsSync(SRC)) throw new Error('Missing required build template: ' + SRC);
+// 公开仓库已包含固定的 SDK 副本；优先使用开发副本，否则复用已提交的源码/资源副本。
+const SDK_SOURCE = ['work/supabase.js', 'supabase.js'].find(p => fs.existsSync(p))
+  || (fs.existsSync('outputs/assets') && fs.readdirSync('outputs/assets').filter(n => /^supabase\.[a-f0-9]+\.js$/.test(n)).map(n => path.join('outputs/assets', n))[0])
+  || (fs.existsSync('assets') && fs.readdirSync('assets').filter(n => /^supabase\.[a-f0-9]+\.js$/.test(n)).map(n => path.join('assets', n))[0]);
+if (!SDK_SOURCE) throw new Error('Missing local Supabase SDK; restore work/supabase.js before building');
 const CSS_MARK = '/* ===== v2: 单词详情弹窗 / 备份 ===== */';
 const HTML_MARK = '<!-- ============ 单词详情弹窗 v2 ============ -->';
 const JS_MARK = '/* ================= v2: 单词详情弹窗 ================= */';
@@ -279,46 +284,147 @@ BOOKS.forEach(b => {
 });
 console.log('book counts:', JSON.stringify(bc));
 
-/* ---------- 2. 序列化（紧凑元组：省 ~570KB，运行时一次映射为对象） ---------- */
+/* ---------- 2. 构建内容哈希词库分片与按需资源 ---------- */
 function jsStr(s){ return "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '').replace(/\n/g, '\\n') + "'"; }
 const WORDS_K = ['t','w','s','c','e','k','p','pos','d','z','lv','b','rt','af','mn','note'];
-function entryStr(o){
+function toTuple(o){
   const fields = [o.t, o.w, o.s, o.c, o.e, o.k, o.p, o.pos, o.d, o.z, String(o.lv), o.b, (o.rt||''), (o.af||''), (o.mn||''), (o.note||'')];
   let last = fields.length - 1;
   while (last > 11 && fields[last] === '') last--;
-  return '[' + fields.slice(0, last + 1).map(v => Array.isArray(v) ? '[' + v.map(jsStr).join(',') + ']' : jsStr(v)).join(',') + ']';
+  return fields.slice(0, last + 1);
 }
-const WORDS_RAW_LIT = 'const WORDS_K=' + JSON.stringify(WORDS_K) + ';\nconst WORDS_RAW=[\n' + all.map(entryStr).join(',\n') + '\n];\nconst WORDS=WORDS_RAW.map(function(r){var o={},i;for(i=0;i<r.length;i++)o[WORDS_K[i]]=r[i];o.rt=o.rt||"";o.af=o.af||"";o.mn=o.mn||"";o.note=o.note||"";return o;});';
+const ASSETS_DIR = 'outputs/assets';
+// Buffer the SDK BEFORE cleaning outputs/assets in case SDK_SOURCE pointed into outputs/assets on rebuild
+const sdkBuf = fs.readFileSync(SDK_SOURCE);
+fs.rmSync(ASSETS_DIR, { recursive: true, force: true });
+fs.mkdirSync(ASSETS_DIR, { recursive: true });
+for (const stale of ['outputs/words.js', 'outputs/supabase.js']) {
+  if (fs.existsSync(stale)) fs.unlinkSync(stale);
+}
+function writeHashedAsset(prefix, ext, content) {
+  const buf = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
+  const hash = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 12);
+  const name = prefix + '.' + hash + ext;
+  fs.writeFileSync(path.join(ASSETS_DIR, name), buf);
+  const gzBytes = zlib.gzipSync(buf, { level: 9 }).length;
+  return { name, url: './assets/' + name, hash, rawBytes: buf.length, gzBytes };
+}
 
-/* 词库外置为独立文件 words.js（占页面 86% 体积且极少随 UI 变动）。
-   收益：改 UI/修 bug 时用户不再重下整个词库，词库靠 ETag 命中 304。
-   注意：外链是同步阻塞 script，执行顺序仍严格早于下方内联代码，WORDS 的
-   顶层 const 在全局词法环境中对后续 script 可见，行为与内联时一致。 */
-const reviewedCount=JSON.parse(fs.readFileSync('work/new-oriental-reviewed.json','utf8')).pairs.length;
-const contentNotices='/*\nNew Oriental book membership: WordCatcher v0.16.0 compiled catalog (2026-09-19 import); original source terms retained.\n'+
-  'New word difficulty ranks derived from hermitdave/FrequencyWords content/2018/en/en_50k.txt; content CC-BY-SA-4.0: https://creativecommons.org/licenses/by-sa/4.0/ . Existing word levels retained.\n'+
-  reviewedCount+' new synonym relations checked against Princeton WordNet 3.0; authored examples and sense restrictions: work/new-oriental-reviewed.json .\n'+
-  fs.readFileSync('work/licenses/WordNet-3.0-LICENSE.txt','utf8')+'\n*/\n';
-fs.writeFileSync('outputs/words.js', contentNotices+WORDS_RAW_LIT, 'utf8');
-console.log('words.js written, size:', Buffer.byteLength(WORDS_RAW_LIT));
-/* 标记必须落在 script 内部（它们是 JS 注释，裸露在 HTML 里会显示成正文）：
-   WORDS_START 收尾上半段 script → 外链 → 重开 script 并补回 'use strict'
-   （原巨型 script 顶部声明了严格模式，拆分后必须显式恢复，否则后半段语义改变）。 */
-const newBlock = WORDS_START + '\n</script>\n<script src="words.js"></script>\n<script>\n\'use strict\';\n' + WORDS_END;
-html = html.slice(0, wordsIns) + newBlock + html.slice(wordsIns);
+const reviewedCount = JSON.parse(fs.readFileSync('work/new-oriental-reviewed.json','utf8')).pairs.length;
+const contentNotices = 'New Oriental book membership: WordCatcher v0.16.0 compiled catalog (2026-09-19 import); original source terms retained.\n' +
+  'New word difficulty ranks derived from hermitdave/FrequencyWords content/2018/en/en_50k.txt; content CC-BY-SA-4.0: https://creativecommons.org/licenses/by-sa/4.0/ . Existing word levels retained.\n' +
+  reviewedCount + ' new synonym relations checked against Princeton WordNet 3.0; authored examples and sense restrictions: work/new-oriental-reviewed.json .\n' +
+  fs.readFileSync('work/licenses/WordNet-3.0-LICENSE.txt','utf8');
+const noticeAsset = writeHashedAsset('notices', '.txt', contentNotices);
+const supabaseAsset = writeHashedAsset('supabase', '.js', sdkBuf);
+const dictAsset = writeHashedAsset('dict', '.json', JSON.stringify(DICT));
 
-/* ---------- 3. 注入 BOOKS + DICT ---------- */
+const TOPIC_IDS = ['core','edu','work','travel','health','env','living','academic','shopping','feelings'];
+const topicIdxMap = Object.fromEntries(TOPIC_IDS.map((id, i) => [id, i]));
+const bookIdxMap = Object.fromEntries(BOOKS.map((b, i) => [b.id, i]));
+const lvCount = { '1': 0, '2': 0, '3': 0 };
+const topicCount = {};
+const rootMap = {};
+let rootTotal = 0;
+const lexRows = all.map(w => {
+  const lvKey = String(w.lv);
+  if (lvCount[lvKey] !== undefined) lvCount[lvKey]++;
+  if (w.t) topicCount[w.t] = (topicCount[w.t] || 0) + 1;
+  if (w.rt) { rootTotal++; rootMap[w.rt] = (rootMap[w.rt] || 0) + 1; }
+  return [
+    w.w,
+    topicIdxMap[w.t] !== undefined ? topicIdxMap[w.t] : 0,
+    w.z === 'l' ? 0 : 1,
+    Number(w.lv) || 2,
+    w.b.reduce((m, id) => m | (1 << bookIdxMap[id]), 0),
+    w.rt || '',
+    (w.s && w.s.length) ? 1 : 0
+  ];
+});
+const topRoots = Object.entries(rootMap).sort((a, b) => b[1] - a[1]).slice(0, 20);
+const lexIndexAsset = writeHashedAsset('lex-index', '.json', JSON.stringify({
+  version: 1,
+  topics: TOPIC_IDS,
+  books: BOOKS.map(b => b.id),
+  rows: lexRows
+}));
+
+const bookShardMeta = {};
+BOOKS.forEach(b => {
+  const entries = [];
+  for (let i = 0; i < all.length; i++) {
+    if (all[i].b.includes(b.id)) entries.push([i, toTuple(all[i])]);
+  }
+  const shardPayload = {
+    id: b.id,
+    units: b.units || null,
+    entries
+  };
+  const asset = writeHashedAsset('book-' + b.id, '.json', JSON.stringify(shardPayload));
+  bookShardMeta[b.id] = {
+    url: asset.url,
+    hash: asset.hash,
+    words: entries.length,
+    rawBytes: asset.rawBytes,
+    gzKB: +(asset.gzBytes / 1024).toFixed(1)
+  };
+});
+
+// Deterministic rotating daily pool of lv=3 words (~3.5KB gz) so Home renders without loading shards
+const advWords = all.filter(w => String(w.lv) === '3');
+const dailyStep = Math.max(1, Math.floor(advWords.length / 60));
+const dailyPool = [];
+for (let i = 0; i < advWords.length && dailyPool.length < 60; i += dailyStep) {
+  const w = advWords[i];
+  dailyPool.push({ w: w.w, s: (w.s || []).slice(0, 3), c: w.c, e: w.e, lv: w.lv });
+}
+
+const lexiconMeta = {
+  version: 1,
+  total: all.length,
+  keys: WORDS_K,
+  zoneCount: zc,
+  lvCount,
+  topicCount,
+  rootTotal,
+  rootChips: topRoots,
+  bookCounts: bc,
+  dailyPool,
+  noticesUrl: noticeAsset.url,
+  assets: {
+    indexUrl: lexIndexAsset.url,
+    indexGzKB: +(lexIndexAsset.gzBytes / 1024).toFixed(1),
+    dictUrl: dictAsset.url,
+    supabaseUrl: supabaseAsset.url,
+    books: bookShardMeta
+  }
+};
+const metaDecl = WORDS_START + '\nconst LEXICON_META = ' + JSON.stringify(lexiconMeta) + ';\nif (typeof window !== \'undefined\') window.LEXICON_META = LEXICON_META;\nconst WORDS = [];\n' + WORDS_END;
+html = html.slice(0, wordsIns) + metaDecl + html.slice(wordsIns);
+console.log('shards built:', Object.keys(bookShardMeta).length, '| total words:', all.length, '| lex-index gzKB:', lexiconMeta.assets.indexGzKB);
+
+/* ---------- 3. 注入轻量 BOOKS 目录 + 空 DICT 占位 ---------- */
 if (!html.includes(UTIL_ANCHOR)) throw new Error('UTIL anchor not found');
-const booksConst = '\n\nconst BOOKS = ' + JSON.stringify(BOOKS) + ';\n\n' + UTIL_ANCHOR;
+const lightBooks = BOOKS.map(b => {
+  const copy = Object.assign({}, b);
+  if (copy.units) {
+    copy.unitCount = copy.units.length;
+    delete copy.units;
+  }
+  return copy;
+});
+const booksConst = '\n\nconst BOOKS = ' + JSON.stringify(lightBooks) + ';\n\n' + UTIL_ANCHOR;
 html = html.replace(UTIL_ANCHOR, booksConst);
-const dictConst = '\n\nconst DICT = {\n' + Object.keys(DICT).map(k => '  ' + jsStr(k) + ':[' + DICT[k].map(jsStr).join(',') + ']').join(',\n') + '\n};\n\n' + UTIL_ANCHOR;
+const dictConst = '\n\nconst DICT = {};\n\n' + UTIL_ANCHOR;
 html = html.replace(UTIL_ANCHOR, dictConst);
 
-/* State helpers must execute before the first loadState, not in late features. */
+/* State helpers and lexicon loader must execute before the first loadState/renderHome. */
 const persistenceStart = html.indexOf('/* ================= 数据持久化 ================= */');
 const persistenceEnd = html.indexOf('function wordStat(', persistenceStart);
 if (persistenceStart < 0 || persistenceEnd < 0) throw new Error('Persistence anchors missing');
-const progressJS = ['work/progress-state.js','work/progress-runtime.js'].map(p=>minify(fs.readFileSync(p,'utf8'))).join('\n');
+const progressJS = ['work/progress-state.js', 'work/progress-runtime.js', 'work/lexicon-runtime.js']
+  .map(p => minify(fs.readFileSync(p, 'utf8')))
+  .join('\n');
 if (progressJS.includes('</script')) throw new Error('progress helper contains script close tag');
 html = html.slice(0,persistenceStart) + '/* ================= 数据持久化 ================= */\n' + progressJS + '\n' + html.slice(persistenceEnd);
 
@@ -370,8 +476,6 @@ if (fs.existsSync('work/cloud.js')){
 html = html.slice(0, scriptEnd) + '\n' + jsAll + '\n' + html.slice(scriptEnd);
 
 /* ---------- 7. 静态资源落盘 + 写回 ---------- */
-/* supabase 从 jsdelivr CDN 改自托管（钉死 2.112.3，避免 @2 浮动版本在无发布时偷偷升级登录功能） */
-fs.copyFileSync(SDK_SOURCE, 'outputs/supabase.js');
 if (fs.existsSync('work/manifest.webmanifest')) fs.copyFileSync('work/manifest.webmanifest', 'outputs/manifest.webmanifest');
 if (fs.existsSync('work/icon.svg')) fs.copyFileSync('work/icon.svg', 'outputs/icon.svg');
 if (fs.existsSync('work/daily.json')) fs.copyFileSync('work/daily.json', 'outputs/daily.json');
@@ -379,14 +483,22 @@ if (fs.existsSync('work/_headers')) fs.copyFileSync('work/_headers', 'outputs/_h
 fs.writeFileSync(OUT, html, 'utf8');
 if (fs.existsSync('work/sw.js')) {
   const swTpl = fs.readFileSync('work/sw.js', 'utf8');
-  const hash = crypto.createHash('sha256')
-    .update(html)
-    .update(fs.readFileSync('outputs/words.js'))
-    .update(fs.readFileSync('outputs/supabase.js'))
-    .update(swTpl)
-    .digest('hex')
-    .slice(0, 12);
-  const swSrc = swTpl.replace('__CACHE_HASH__', hash);
+  const coreAssets = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+  const assetNames = fs.readdirSync(ASSETS_DIR).sort();
+  const assetUrls = assetNames.map(n => './assets/' + n);
+  const hasher = crypto.createHash('sha256').update(html).update(swTpl);
+  for (const extra of ['outputs/manifest.webmanifest', 'outputs/icon.svg']) {
+    if (fs.existsSync(extra)) hasher.update(fs.readFileSync(extra));
+  }
+  for (const name of assetNames) {
+    hasher.update(name);
+    hasher.update(fs.readFileSync(path.join(ASSETS_DIR, name)));
+  }
+  const hash = hasher.digest('hex').slice(0, 12);
+  const swSrc = swTpl
+    .replace('__CORE_ASSETS__', JSON.stringify(coreAssets))
+    .replace('__ASSET_URLS__', JSON.stringify(assetUrls))
+    .replace('__CACHE_HASH__', hash);
   fs.writeFileSync('outputs/sw.js', swSrc, 'utf8');
 }
 console.log('build OK, size:', Buffer.byteLength(html));

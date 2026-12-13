@@ -134,6 +134,184 @@
   }
   function setPath(s,p,v){let o=s;for(let i=0;i<p.length-1;i++){if(!own(o,p[i])||!plain(o[p[i]]))Object.defineProperty(o,p[i],{value:{},enumerable:true,writable:true,configurable:true});o=o[p[i]];}o[p[p.length-1]]=clone(v);}
   function total(c){return c.base.value+Object.values(c.writers).reduce((a,b)=>a+b,0);}
+  function maxClockOf(meta){
+    let ms=0,seq=0;
+    const bump=c=>{if(!c)return;if(c[0]>ms){ms=c[0];seq=c[1];}else if(c[0]===ms&&c[1]>seq)seq=c[1];};
+    Object.values(meta.cells).forEach(r=>bump(r.clock));
+    Object.values(meta.counters).forEach(c=>bump(c.base&&c.base.clock));
+    return [ms,seq];
+  }
+  function nextStamp(maxClock,writer,now){
+    let ms=Number.isSafeInteger(now)?now:Date.now(),seq=0;
+    if(maxClock[0]>ms){ms=maxClock[0];seq=maxClock[1]+1;}
+    else if(maxClock[0]===ms){seq=maxClock[1]+1;}
+    maxClock[0]=ms;maxClock[1]=seq;
+    return [ms,seq,writer];
+  }
+  function mergeCounter(l,r){
+    if(!l)return clone(r);if(!r)return clone(l);
+    const c=cmp(l.base.clock,r.base.clock);if(c)return clone(c>0?l:r);
+    const base=choose(l.base,r.base),writers={};base.value=Math.max(l.base.value,r.base.value);
+    if(l.base.deleted!==undefined||r.base.deleted!==undefined)base.deleted=!!(l.base.deleted&&r.base.deleted);
+    for(const w of new Set(Object.keys(l.writers).concat(Object.keys(r.writers))))writers[w]=Math.max(own(l.writers,w)?l.writers[w]:0,own(r.writers,w)?r.writers[w]:0);
+    return {base,writers};
+  }
+  function readPath(s,p){
+    if(p[0]==='list'){const arr=s[p[1]];return Array.isArray(arr)&&arr.includes(p[2])?{has:true,val:true}:{has:false};}
+    if(p[0]==='dailyCounts'){return s.daily&&s.daily.date===p[1]?{has:true,val:s.daily.count}:{has:false};}
+    let o=s;
+    for(let i=0;i<p.length-1;i++){if(!o||!own(o,p[i])||!plain(o[p[i]]))return {has:false};o=o[p[i]];}
+    const last=p[p.length-1];
+    if(!o||!own(o,last)||o[last]===undefined)return {has:false};
+    return {has:true,val:o[last]};
+  }
+  function collectScopePaths(s,scope){
+    const out=[];
+    if(scope&&Array.isArray(scope.words)){
+      for(const w of scope.words){
+        if(!safeKey(w)||w==='')continue;
+        out.push(['stats',w,'seen'],['stats',w,'correct'],['stats',w,'wrong'],['review',w],['notebook',w,'count'],['notebook',w,'last'],['list','wordbook',w],['list','starred',w]);
+      }
+    }
+    if(scope&&Array.isArray(scope.days)){
+      for(const d of scope.days){
+        if(!date(d)||d==='')continue;
+        out.push(['activity',d],['dayStats',d,'n'],['dayStats',d,'c'],['dayStats',d,'w'],['dailyCounts',d],['list','checkins',d]);
+      }
+    }
+    if(scope&&Array.isArray(scope.reciteBooks)){
+      for(const b of scope.reciteBooks){
+        if(!safeKey(b)||b==='')continue;
+        out.push(['recite','books',b,'rounds'],['recite','books',b,'correct'],['recite','books',b,'wrong'],['recite','books',b,'last']);
+      }
+    }
+    if(!scope||scope.meta){
+      out.push(['goal'],['streak'],['lastDate']);
+      const sk=Object.keys(defaults().settings);
+      for(let i=0;i<sk.length;i++)out.push(['settings',sk[i]]);
+    }
+    if(scope&&Array.isArray(scope.extraPaths)){
+      for(const p of scope.extraPaths)if(pathOK(p))out.push(p);
+    }
+    return out;
+  }
+  function commitDelta(stateObj,prevFlat,scope,writer,now,maxClock){
+    if(!stateObj._progress||!stateObj._progress.cells||!stateObj._progress.counters){
+      const next=commit(prevFlat?materialize({version:1,cells:stateObj._progress?stateObj._progress.cells:{},counters:stateObj._progress?stateObj._progress.counters:{}}):defaults(),stateObj,writer,now);
+      return {state:next,fragment:clone(next._progress),flat:flat(next),fullRebuild:true};
+    }
+    const m=stateObj._progress;
+    const mc=maxClock||maxClockOf(m);
+    const paths=collectScopePaths(stateObj,scope);
+    const seenKeys=new Set();
+    const frag={version:1,cells:{},counters:{}};
+    let stamp=null;
+    const getStamp=()=>{if(!stamp)stamp=nextStamp(mc,writer,now);return stamp;};
+    for(const p of paths){
+      if(!pathOK(p)||(!isCell(p)&&!isCounter(p)))continue;
+      const k=JSON.stringify(p);
+      if(seenKeys.has(k))continue;
+      seenKeys.add(k);
+      const cur=readPath(stateObj,p);
+      const has=cur.has;
+      const was=own(prevFlat,k);
+      if(has===was&&(!has||sameVal(prevFlat[k],cur.val)))continue;
+      const st=getStamp();
+      if(isCounter(p)){
+        const nextVal=has?num(cur.val,'counter.'+k):0;
+        const oldVal=was?prevFlat[k]:0;
+        const diff=has?(nextVal-oldVal):0;
+        let r=m.counters[k];
+        if(!has||diff<0){
+          r={base:{value:nextVal,clock:st.slice(),deleted:!has},writers:{}};
+        }else if(diff>0||!was){
+          if(!r||r.base.deleted)r={base:{value:0,clock:r?r.base.clock.slice():ZERO.slice(),deleted:false},writers:{}};
+          if(diff>0)r.writers[writer]=(own(r.writers,writer)?r.writers[writer]:0)+diff;
+        }
+        m.counters[k]=r;
+        frag.counters[k]=clone(r);
+        if(has)prevFlat[k]=nextVal;else delete prevFlat[k];
+      }else{
+        if(has){
+          // Validate leaf value using targeted check
+          cellValue(p,{value:cur.val,deleted:false});
+          m.cells[k]={value:clone(cur.val),clock:st.slice(),deleted:false};
+          prevFlat[k]=clone(cur.val);
+        }else{
+          m.cells[k]={value:null,clock:st.slice(),deleted:true};
+          delete prevFlat[k];
+        }
+        frag.cells[k]=clone(m.cells[k]);
+      }
+    }
+    return {state:stateObj,fragment:frag,flat:prevFlat,fullRebuild:false,maxClock:mc};
+  }
+  function mergeMetaInto(targetMeta,fragMeta){
+    const outCells={};
+    const outCounters={};
+    const fc=(fragMeta&&fragMeta.cells)||{};
+    const fcnt=(fragMeta&&fragMeta.counters)||{};
+    for(const k of Object.keys(fc)){
+      const p=JSON.parse(k);
+      if(!pathOK(p)||!isCell(p))continue;
+      need(clock(fc[k].clock),'_progress.clock');
+      cellValue(p,fc[k]);
+      targetMeta.cells[k]=choose(targetMeta.cells[k],fc[k],p);
+      outCells[k]=clone(targetMeta.cells[k]);
+    }
+    for(const k of Object.keys(fcnt)){
+      const p=JSON.parse(k);
+      if(!pathOK(p)||!isCounter(p))continue;
+      const r=fcnt[k];
+      obj(r.base,'_progress.base');num(r.base.value,'_progress.base.value');need(clock(r.base.clock),'_progress.base.clock');need(r.base.deleted===undefined||typeof r.base.deleted==='boolean','_progress.base.deleted');
+      obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>num(r.writers[w],'_progress.writer'));
+      targetMeta.counters[k]=mergeCounter(targetMeta.counters[k],r);
+      outCounters[k]=clone(targetMeta.counters[k]);
+    }
+    return {cells:outCells,counters:outCounters};
+  }
+  function partitionMeta(meta){
+    const words={},days={},recite={},kv={cells:{},counters:{}};
+    const ensure=(map,k)=>{if(!own(map,k))map[k]={cells:{},counters:{}};return map[k];};
+    for(const k of Object.keys(meta.cells)){
+      const p=JSON.parse(k),r=meta.cells[k];
+      if(p[0]==='review'||p[0]==='notebook'||(p[0]==='list'&&(p[1]==='wordbook'||p[1]==='starred'))){
+        ensure(words,p[0]==='list'?p[2]:p[1]).cells[k]=clone(r);
+      }else if(p[0]==='list'&&p[1]==='checkins'){
+        ensure(days,p[2]).cells[k]=clone(r);
+      }else if(p[0]==='recite'&&p[1]==='books'){
+        ensure(recite,p[2]).cells[k]=clone(r);
+      }else{
+        kv.cells[k]=clone(r);
+      }
+    }
+    for(const k of Object.keys(meta.counters)){
+      const p=JSON.parse(k),r=meta.counters[k];
+      if(p[0]==='stats'||p[0]==='notebook'){
+        ensure(words,p[1]).counters[k]=clone(r);
+      }else if(p[0]==='activity'||p[0]==='dayStats'||p[0]==='dailyCounts'){
+        ensure(days,p[1]).counters[k]=clone(r);
+      }else if(p[0]==='recite'&&p[1]==='books'){
+        ensure(recite,p[2]).counters[k]=clone(r);
+      }else{
+        kv.counters[k]=clone(r);
+      }
+    }
+    return {kv,words,days,recite};
+  }
+  function assembleMeta(kv,wordList,dayList,reciteList){
+    const meta={version:1,cells:{},counters:{}};
+    const ingest=rec=>{
+      if(!rec)return;
+      if(rec.cells)Object.keys(rec.cells).forEach(k=>{meta.cells[k]=clone(rec.cells[k]);});
+      if(rec.counters)Object.keys(rec.counters).forEach(k=>{meta.counters[k]=clone(rec.counters[k]);});
+    };
+    ingest(kv);
+    (wordList||[]).forEach(ingest);
+    (dayList||[]).forEach(ingest);
+    (reciteList||[]).forEach(ingest);
+    return materialize(meta);
+  }
   function materialize(meta){
     const s=defaults();s.starred=[];s.review={};s.notebook={};s.activity={};s.dayStats={};s.recite={books:{}};
     let latest='';let dailyCount=0;
@@ -185,7 +363,7 @@
     }
     return materialize(m);
   }
-  const api={defaults,validate,migrate,merge,commit,clone,sameVal};
+  const api={defaults,validate,migrate,merge,commit,clone,sameVal,flat,materialize,commitDelta,mergeMetaInto,partitionMeta,assembleMeta,maxClockOf};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.ProgressState=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

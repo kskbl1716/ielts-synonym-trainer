@@ -10,9 +10,10 @@ fs.mkdirSync(out,{recursive:true});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:960}});
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',r=>{const u=new URL(r.request().url());const f=u.pathname==='/'?'index.html':u.pathname==='/words.js'?'words.js':null;return f?r.fulfill({body:fs.readFileSync(path.join(root,'outputs',f)),contentType:f.endsWith('.js')?'text/javascript':'text/html'}):r.abort();});
+  await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.pathname.startsWith('/assets/')){const ar=path.resolve(root,'outputs','assets'),tp=path.resolve(root,'outputs',u.pathname.slice(1));if(!tp.startsWith(ar+path.sep)||!fs.existsSync(tp))return r.abort();return r.fulfill({body:fs.readFileSync(tp),contentType:tp.endsWith('.js')?'text/javascript':tp.endsWith('.json')?'application/json':'text/plain'});}const f=u.pathname==='/'?'index.html':null;return f?r.fulfill({body:fs.readFileSync(path.join(root,'outputs',f)),contentType:'text/html'}):r.abort();});
   await page.goto('http://match.local/');
   if(await page.locator('#ob-skip').isVisible())await page.locator('#ob-skip').click();
+  await page.evaluate(()=>typeof ensureAllLexicon==='function'&&ensureAllLexicon());
   const result=await page.evaluate(()=>{
    switchView('practice');
    const queue=['important','key'].map(w=>WORDS_BY_W[w]);
@@ -41,7 +42,7 @@ fs.mkdirSync(out,{recursive:true});
   for(const w of result.queue){const prev=result.before[w]||{seen:0,correct:0,wrong:0},after=result.after[w];assert.equal(after.seen-prev.seen,1);assert.equal(after.wrong-prev.wrong,w===result.wrongWord?1:0);assert.equal(after.correct-prev.correct,w===result.wrongWord?0:1);}
   assert(result.wordbook.includes(result.wrongWord));checks.push('每个词只计一次，重复错误不重复扣分，错词进入生词本');
   await page.screenshot({path:path.join(out,'matching-result.png')});
-  await page.reload();assert.equal(await page.evaluate(w=>state.stats[w].wrong,result.wrongWord),result.after[result.wrongWord].wrong);checks.push('配对进度刷新后保留');
+  await page.reload();await page.waitForFunction(()=>window.__ieltsStorageHydrated===true);assert.equal(await page.evaluate(w=>state.stats[w].wrong,result.wrongWord),result.after[result.wrongWord].wrong);checks.push('配对进度刷新后保留');
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,result,errors},null,2));
   console.log(JSON.stringify({passed:checks.length,checks}));

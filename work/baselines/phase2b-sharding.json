@@ -1,0 +1,375 @@
+{
+  "meta": {
+    "timestamp": "2026-12-13T09:03:45.122Z",
+    "gitCommit": "e527f9a",
+    "platform": "darwin 27.3.0",
+    "arch": "arm64",
+    "nodeVersion": "v24.21.0",
+    "cpuModel": "Apple M5"
+  },
+  "assets": {
+    "files": {
+      "index.html": {
+        "rawBytes": 450964,
+        "gzipBytes": 120703
+      },
+      "sw.js": {
+        "rawBytes": 4840,
+        "gzipBytes": 1769
+      },
+      "daily.json": {
+        "rawBytes": 360,
+        "gzipBytes": 289
+      },
+      "icon.svg": {
+        "rawBytes": 817,
+        "gzipBytes": 454
+      },
+      "manifest.webmanifest": {
+        "rawBytes": 565,
+        "gzipBytes": 403
+      },
+      "assets/dict.json": {
+        "rawBytes": 9744,
+        "gzipBytes": 3836
+      },
+      "assets/lex-index.json": {
+        "rawBytes": 237346,
+        "gzipBytes": 57123
+      },
+      "assets/supabase.js": {
+        "rawBytes": 211907,
+        "gzipBytes": 54254
+      },
+      "assets/book-*.json (16 shards total, lazy)": {
+        "rawBytes": 3464195,
+        "gzipBytes": 1222964
+      }
+    },
+    "coldPathCoreRawBytes": 450964,
+    "coldPathCoreGzipBytes": 120703,
+    "indexHtmlStyleBytes": 79032,
+    "indexHtmlInlineScriptBytes": 343834
+  },
+  "boot": {
+    "coldLocal": {
+      "firstPaintMs": 260,
+      "firstContentfulPaintMs": 260,
+      "domContentLoadedMs": 187,
+      "loadEventMs": 228,
+      "domNodes": 516,
+      "wordsLoaded": 0,
+      "lexiconTotal": 8103,
+      "swControlled": true,
+      "pageErrors": [],
+      "wireTransferBytes": 124441,
+      "cdp": {
+        "layoutCount": 18,
+        "recalcStyleCount": 29,
+        "scriptDurationMs": 39,
+        "layoutDurationMs": 156,
+        "recalcStyleDurationMs": 35,
+        "nodesCreated": 1546,
+        "jsEventListeners": 187,
+        "jsHeapUsedMB": 1.48
+      }
+    },
+    "swInstall": {
+      "supported": true,
+      "active": true,
+      "controller": true
+    },
+    "warmReload": {
+      "firstPaintMs": 36,
+      "firstContentfulPaintMs": 36,
+      "domContentLoadedMs": 22,
+      "loadEventMs": 27,
+      "domNodes": 566,
+      "wordsLoaded": 0,
+      "lexiconTotal": 8103,
+      "swControlled": true,
+      "pageErrors": [],
+      "wireTransferBytes": 0,
+      "cdp": {
+        "layoutCount": 19,
+        "recalcStyleCount": 32,
+        "scriptDurationMs": 4,
+        "layoutDurationMs": 11,
+        "recalcStyleDurationMs": 31,
+        "nodesCreated": 3423,
+        "jsEventListeners": 378,
+        "jsHeapUsedMB": 2.02
+      }
+    },
+    "offlineBoot": {
+      "firstPaintMs": 24,
+      "firstContentfulPaintMs": 24,
+      "domContentLoadedMs": 22,
+      "loadEventMs": 27,
+      "domNodes": 565,
+      "wordsLoaded": 0,
+      "lexiconTotal": 8103,
+      "swControlled": true,
+      "pageErrors": [],
+      "wireTransferBytes": 0,
+      "cdp": {
+        "layoutCount": 19,
+        "recalcStyleCount": 32,
+        "scriptDurationMs": 4,
+        "layoutDurationMs": 12,
+        "recalcStyleDurationMs": 34,
+        "nodesCreated": 5267,
+        "jsEventListeners": 568,
+        "jsHeapUsedMB": 2.14
+      }
+    },
+    "uiInteractions": {
+      "coldAllLexiconHydrateMs": 154.7,
+      "switchLearn": {
+        "wallMs": 6.1,
+        "domNodes": 2472
+      },
+      "searchAlleviate": {
+        "wallWithDebounceMs": 260.8,
+        "matchedCards": 2,
+        "domNodes": 718
+      },
+      "switchFlash": {
+        "wallMs": 3.3,
+        "domNodes": 2532
+      },
+      "switchPractice": {
+        "wallMs": 285.5,
+        "domNodes": 2596
+      },
+      "switchStats": {
+        "wallMs": 13.3,
+        "domNodes": 2804
+      },
+      "switchSettings": {
+        "wallMs": 4.1,
+        "domNodes": 3124
+      },
+      "switchHome": {
+        "wallMs": 1.6,
+        "domNodes": 3124
+      }
+    },
+    "coldSlow4gSynthetic": {
+      "firstPaintMs": 228,
+      "firstContentfulPaintMs": 228,
+      "domContentLoadedMs": 763,
+      "loadEventMs": 790,
+      "domNodes": 525,
+      "wordsLoaded": 0,
+      "lexiconTotal": 8103,
+      "swControlled": false,
+      "pageErrors": [],
+      "wireTransferBytes": 123762,
+      "cdp": {
+        "layoutCount": 20,
+        "recalcStyleCount": 25,
+        "scriptDurationMs": 26,
+        "layoutDurationMs": 85,
+        "recalcStyleDurationMs": 30,
+        "nodesCreated": 1566,
+        "jsEventListeners": 189,
+        "jsHeapUsedMB": 1.49
+      }
+    }
+  },
+  "storageMatrix": [
+    {
+      "learnedWords": 100,
+      "hydratedStats": 100,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 86470,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 328,
+        "totalUTF16MB": 0.001,
+        "keys": {
+          "ielts-onboard-v1": 1,
+          "ielts-idb-active": 1,
+          "ielts-syn-trainer-v1:boot": 269
+        }
+      },
+      "afterLS": {
+        "totalChars": 14835,
+        "totalUTF16MB": 0.028,
+        "keys": {
+          "ielts-syn-trainer-v1:wal:tab-7bc84788-540d-4a5d-a0f7-be8a7ba2af6c": 14409,
+          "ielts-syn-trainer-v1:boot": 302,
+          "ielts-onboard-v1": 1,
+          "ielts-idb-active": 1
+        }
+      },
+      "trials": 10,
+      "okCount": 10,
+      "failCount": 0,
+      "progressDirtyPending": false,
+      "pageErrors": [],
+      "p50Ms": 0.4,
+      "p95Ms": 1.6,
+      "maxMs": 1.6,
+      "rawSamplesMs": [
+        1.6,
+        0.4,
+        0.4,
+        0.4,
+        0.2,
+        0.3,
+        0.4,
+        0.2,
+        0.3,
+        0.3
+      ]
+    },
+    {
+      "learnedWords": 1500,
+      "hydratedStats": 1500,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 941004,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 328,
+        "totalUTF16MB": 0.001,
+        "keys": {
+          "ielts-onboard-v1": 1,
+          "ielts-idb-active": 1,
+          "ielts-syn-trainer-v1:boot": 269
+        }
+      },
+      "afterLS": {
+        "totalChars": 14835,
+        "totalUTF16MB": 0.028,
+        "keys": {
+          "ielts-syn-trainer-v1:wal:tab-5e4eb141-6f8e-4717-a892-9e6782ff3f26": 14409,
+          "ielts-syn-trainer-v1:boot": 302,
+          "ielts-onboard-v1": 1,
+          "ielts-idb-active": 1
+        }
+      },
+      "trials": 10,
+      "okCount": 10,
+      "failCount": 0,
+      "progressDirtyPending": false,
+      "pageErrors": [],
+      "p50Ms": 1.4,
+      "p95Ms": 3,
+      "maxMs": 3,
+      "rawSamplesMs": [
+        3,
+        1.5,
+        1.4,
+        1.4,
+        1.3,
+        1.4,
+        1.4,
+        1.3,
+        1.4,
+        1.3
+      ]
+    },
+    {
+      "learnedWords": 3000,
+      "hydratedStats": 3000,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 1848306,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 328,
+        "totalUTF16MB": 0.001,
+        "keys": {
+          "ielts-onboard-v1": 1,
+          "ielts-idb-active": 1,
+          "ielts-syn-trainer-v1:boot": 269
+        }
+      },
+      "afterLS": {
+        "totalChars": 14835,
+        "totalUTF16MB": 0.028,
+        "keys": {
+          "ielts-syn-trainer-v1:boot": 302,
+          "ielts-onboard-v1": 1,
+          "ielts-syn-trainer-v1:wal:tab-3f45da9c-20c6-4430-8c8f-df12f8140dbb": 14409,
+          "ielts-idb-active": 1
+        }
+      },
+      "trials": 10,
+      "okCount": 10,
+      "failCount": 0,
+      "progressDirtyPending": false,
+      "pageErrors": [],
+      "p50Ms": 2.6,
+      "p95Ms": 4.2,
+      "maxMs": 4.2,
+      "rawSamplesMs": [
+        4.2,
+        2.8,
+        2.3,
+        2.6,
+        2.5,
+        2.6,
+        2.5,
+        2.5,
+        2.6,
+        2.6
+      ]
+    },
+    {
+      "learnedWords": 5000,
+      "hydratedStats": 5000,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 3047942,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 328,
+        "totalUTF16MB": 0.001,
+        "keys": {
+          "ielts-onboard-v1": 1,
+          "ielts-idb-active": 1,
+          "ielts-syn-trainer-v1:boot": 269
+        }
+      },
+      "afterLS": {
+        "totalChars": 14835,
+        "totalUTF16MB": 0.028,
+        "keys": {
+          "ielts-syn-trainer-v1:wal:tab-eb14a108-3656-4ac6-b428-389d5bcdbf18": 14409,
+          "ielts-syn-trainer-v1:boot": 302,
+          "ielts-onboard-v1": 1,
+          "ielts-idb-active": 1
+        }
+      },
+      "trials": 10,
+      "okCount": 10,
+      "failCount": 0,
+      "progressDirtyPending": false,
+      "pageErrors": [],
+      "p50Ms": 4.4,
+      "p95Ms": 6.3,
+      "maxMs": 6.3,
+      "rawSamplesMs": [
+        6.3,
+        4.7,
+        4,
+        4.4,
+        4.1,
+        4.2,
+        4.5,
+        4.3,
+        4.3,
+        5.5
+      ]
+    }
+  ],
+  "concurrentTab": {
+    "passed": true,
+    "thesisSeen": 10,
+    "delveSeen": 1,
+    "regentWrong": 1,
+    "dailyCount": 12,
+    "pageErrors": []
+  }
+}

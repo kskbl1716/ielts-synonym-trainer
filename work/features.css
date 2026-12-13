@@ -651,3 +651,7 @@ html[data-layout="mobile"] body.in-focus #toast{bottom:20px}
 #home-cta-grid .review-panel .home-sec-title{margin:0 0 10px}
 #home-cta-grid .review-panel .empty{margin-bottom:0}
 #learn-more-filters #learn-zones{margin-bottom:0}
+.books-offline-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--card-2);font-size:13px;color:var(--ink)}
+.bk-offline{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);margin:2px 0 4px}
+.bk-offline.ok{color:var(--green,#1e7e4f);font-weight:600}
+html[data-theme="dark"] .bk-offline.ok{color:#4ade80}

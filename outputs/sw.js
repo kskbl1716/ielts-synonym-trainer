@@ -1,6 +1,8 @@
 'use strict';
-const CACHE_NAME = 'ielts-trainer-43c328c6a667';
-const CORE_ASSETS = ['./', './index.html', './words.js', './supabase.js', './manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = 'ielts-trainer-1303c7d92eff';
+const ASSET_CACHE = 'ielts-assets-v1';
+const CORE_ASSETS = ["./","./index.html","./manifest.webmanifest","./icon.svg"];
+const ACTIVE_ASSET_URLS = ["./assets/book-awl.d10027323630.json","./assets/book-band9.c813a0f50d5f.json","./assets/book-camb.76268ff2b69e.json","./assets/book-chart.ddafe4c4caa1.json","./assets/book-default.dc415ed64c77.json","./assets/book-jianqiao.b72df23904f8.json","./assets/book-listening.9507a4f32f82.json","./assets/book-nawl.a83a01ab5c19.json","./assets/book-new-oriental-ielts.0874eadff4d6.json","./assets/book-oxford.d5fa459faf5b.json","./assets/book-part2.97de99bd96a6.json","./assets/book-phrasal.3f8557a9468f.json","./assets/book-reading.2e5da4dee0c4.json","./assets/book-spoken.4f57ea11ea87.json","./assets/book-task2.cc196a21ea8a.json","./assets/book-zhenjing.a5734c5af3a4.json","./assets/dict.2c1e8fa97300.json","./assets/lex-index.d8c04e97de2d.json","./assets/notices.7d6b754b8240.txt","./assets/supabase.ec004176d101.js"];
 const NET_TIMEOUT_MS = 1200;
 
 self.addEventListener('install', (event) => {
@@ -12,11 +14,20 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const activeAssetPaths = new Set(
+    ACTIVE_ASSET_URLS.map((u) => new URL(u, self.registration.scope).pathname)
+  );
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
         keys.filter((k) => k.startsWith('ielts-trainer-') && k !== CACHE_NAME)
             .map((k) => caches.delete(k))
+      ))
+      .then(() => caches.open(ASSET_CACHE).then((cache) =>
+        cache.keys().then((reqs) => Promise.all(
+          reqs.filter((req) => !activeAssetPaths.has(new URL(req.url).pathname))
+              .map((req) => cache.delete(req))
+        ))
       ))
       .then(() => self.clients.claim())
   );
@@ -95,13 +106,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isAsset = url.pathname.startsWith(scopePath + 'assets/');
+  const targetCacheName = isAsset ? ASSET_CACHE : CACHE_NAME;
   let bgPut = Promise.resolve();
   const resp = caches.match(req, { ignoreSearch: true }).then((cached) => {
     if (cached) return cached;
     return fetch(req).then((res) => {
       if (res && res.ok && res.type === 'basic') {
         const copy = res.clone();
-        bgPut = caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        bgPut = caches.open(targetCacheName).then((cache) => cache.put(req, copy)).catch(() => {});
       }
       return res;
     });

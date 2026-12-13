@@ -1,0 +1,107 @@
+name: CI QA & Baseline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa-node-and-build:
+    name: Node QA & Build Determinism
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Node QA suite and idempotent build check
+        run: node work/qa-all.js --node-only
+
+      - name: Verify clean working tree after build check
+        run: git diff --exit-code
+
+  qa-browser-e2e:
+    name: Headless Browser E2E (CDP + Playwright)
+    needs: qa-node-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify Chrome availability
+        run: |
+          command -v google-chrome
+          google-chrome --version
+
+      - name: Run standalone zero-dependency CDP E2E suite (8 suites)
+        run: node work/run-cdp-e2e.js
+
+      - name: Install Playwright (ephemeral runner, pinned version, system Chrome)
+        run: |
+          mkdir -p /tmp/pw-runner
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix /tmp/pw-runner --no-save playwright@1.65.2
+
+      - name: Run Playwright E2E regression suites (6 suites)
+        env:
+          NODE_PATH: /tmp/pw-runner/node_modules
+          QA_OUTPUT: ${{ runner.temp }}/pw-qa-out
+        run: |
+          mkdir -p "$QA_OUTPUT"
+          fails=0
+          for s in \
+            work/qa-cloud-browser.cjs \
+            work/e2e-progress-reliability.js \
+            work/e2e-learning-reliability.js \
+            work/e2e-match-reliability.js \
+            work/e2e-new-oriental.js \
+            work/e2e-content-fix.js; do
+            echo "=== Running $s ==="
+            if ! node "$s"; then fails=$((fails + 1)); fi
+          done
+          echo "Playwright suites failed: $fails"
+          exit "$fails"
+
+  baseline-report:
+    name: Reproducible Performance & Storage Baseline
+    needs: qa-node-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify Chrome availability
+        run: |
+          command -v google-chrome
+          google-chrome --version
+
+      - name: Run baseline benchmark
+        run: node work/bench-baseline.js --json "${{ runner.temp }}/baseline.json" --md "${{ runner.temp }}/baseline.md"
+
+      - name: Upload baseline report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-report
+          path: |
+            ${{ runner.temp }}/baseline.json
+            ${{ runner.temp }}/baseline.md
+          retention-days: 14

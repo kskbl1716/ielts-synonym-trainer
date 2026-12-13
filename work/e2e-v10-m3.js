@@ -47,6 +47,7 @@ class CDP {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: mock });
   await cdp.eval("localStorage.clear(); location.reload(); true");
   await new Promise(r => setTimeout(r, 2500));
+  await cdp.eval("typeof ensureAllLexicon==='function' && ensureAllLexicon()");
   await cdp.eval("window.__errs=[]; window.addEventListener('error',e=>window.__errs.push(String(e.message))); true");
 
   const results = [];

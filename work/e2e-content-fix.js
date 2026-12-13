@@ -17,13 +17,21 @@ function contrast(a,b){
     page.on('pageerror',e=>evidence.errors.push(e.message));
     await page.route('**/*',route=>{
       const u=new URL(route.request().url());
-      const name=u.pathname==='/'?'index.html':u.pathname==='/words.js'?'words.js':null;
-      return name?route.fulfill({contentType:name.endsWith('.js')?'text/javascript':'text/html',body:fs.readFileSync(path.join(root,'outputs',name))}):route.abort();
+      if(u.pathname.startsWith('/assets/')){
+        const ar=path.resolve(root,'outputs','assets'),tp=path.resolve(root,'outputs',u.pathname.slice(1));
+        if(!tp.startsWith(ar+path.sep)||!fs.existsSync(tp))return route.abort();
+        return route.fulfill({contentType:tp.endsWith('.js')?'text/javascript':tp.endsWith('.json')?'application/json':'text/plain',body:fs.readFileSync(tp)});
+      }
+      const name=u.pathname==='/'?'index.html':null;
+      return name?route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'outputs',name))}):route.abort();
     });
     await page.goto('http://127.0.0.1:9341/',{waitUntil:'load'});
     if(await page.locator('#ob-skip').isVisible())await page.locator('#ob-skip').click();
+    await page.evaluate(()=>typeof ensureAllLexicon==='function'&&ensureAllLexicon());
     await page.evaluate(()=>{state.stats.thesis={seen:4,correct:3,wrong:1};state.stats['saved-progress']={seen:9,correct:8,wrong:1};state.wordbook=['thesis'];saveState();});
     await page.reload({waitUntil:'load'});
+    await page.waitForFunction(()=>window.__ieltsStorageHydrated===true);
+    await page.evaluate(()=>typeof ensureAllLexicon==='function'&&ensureAllLexicon());
     assert.equal(await page.evaluate(()=>state.stats.thesis.seen),4);pass('旧格式进度重新加载保留');
     await page.locator('.tab[data-view="stats"]').click();
     await page.locator('.subtab[data-view="settings"]').click();
@@ -106,6 +114,7 @@ function contrast(a,b){
     await page.locator('.opt').first().click();await page.keyboard.press(' ');assert.equal(await page.evaluate(()=>prac.idx),1);pass('实际开始按钮、混合方向与键盘下一题');
     await page.locator('#quiz-quit').click();
     await page.reload({waitUntil:'load'});
+    await page.waitForFunction(()=>window.__ieltsStorageHydrated===true);
     assert.deepEqual(await page.evaluate(()=>state.stats['saved-progress']),{seen:9,correct:8,wrong:1});pass('完成练习后旧词条进度保持，刷新可恢复');
     assert.deepEqual(evidence.errors,[]);pass('页面无未捕获脚本异常');
     fs.writeFileSync(path.join(out,'browser-results.json'),JSON.stringify(evidence,null,2));

@@ -35,6 +35,7 @@ class CDP {
   await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: mock });
   await cdp.eval("localStorage.clear(); location.hash='#/home'; location.reload(); true");
   await wait(2200);
+  await cdp.eval("typeof ensureAllLexicon==='function' && ensureAllLexicon()");
   await cdp.eval("(()=>{ const sk=document.getElementById('ob-skip'); if(sk) sk.click(); window.__errs=[]; window.addEventListener('error',e=>window.__errs.push(String(e.message))); true })()");
 
   const results = [];
@@ -161,6 +162,7 @@ class CDP {
   })()`);
   await cdp.eval("location.reload(); true");
   await wait(2200);
+  await cdp.eval("typeof ensureAllLexicon==='function' && ensureAllLexicon()");
   await cdp.eval("(()=>{ window.__errs=[]; window.addEventListener('error',e=>window.__errs.push(String(e.message))); true })()");
   const customPersistAndClean = await cdp.eval(`((ids)=>{
     switchView('books');

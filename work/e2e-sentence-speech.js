@@ -50,6 +50,7 @@ class CDP {
   await cdp.send('Page.enable');
   await cdp.send('Page.reload', {ignoreCache:true});
   await wait(2200);
+  await cdp.eval("typeof ensureAllLexicon==='function' && ensureAllLexicon()");
   const checks = await cdp.eval(`(()=>{
     const sample = WORDS[0];
     const spoken = [];

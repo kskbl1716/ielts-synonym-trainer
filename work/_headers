@@ -6,10 +6,8 @@
   Cache-Control: public, max-age=0, must-revalidate
 /daily.json
   Cache-Control: public, max-age=0, must-revalidate
-/words.js
-  Cache-Control: public, max-age=0, must-revalidate
-/supabase.js
-  Cache-Control: public, max-age=0, must-revalidate
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 /icon.svg
   Cache-Control: public, max-age=604800
 /manifest.webmanifest

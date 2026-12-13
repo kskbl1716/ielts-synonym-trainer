@@ -9,9 +9,10 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
   try{
     const page=await browser.newPage({viewport:{width:1440,height:1100}});
     page.on('pageerror',e=>errors.push(e.message));
-    await page.route('**/*',route=>{const u=new URL(route.request().url()),file=u.pathname==='/'?'index.html':u.pathname==='/words.js'?'words.js':null;return file?route.fulfill({body:fs.readFileSync(path.join(root,'outputs',file)),contentType:file.endsWith('js')?'text/javascript':'text/html'}):route.abort();});
+    await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.pathname.startsWith('/assets/')){const ar=path.resolve(root,'outputs','assets'),tp=path.resolve(root,'outputs',u.pathname.slice(1));if(!tp.startsWith(ar+path.sep)||!fs.existsSync(tp))return route.abort();return route.fulfill({body:fs.readFileSync(tp),contentType:tp.endsWith('.js')?'text/javascript':tp.endsWith('.json')?'application/json':'text/plain'});}const file=u.pathname==='/'?'index.html':null;return file?route.fulfill({body:fs.readFileSync(path.join(root,'outputs',file)),contentType:'text/html'}):route.abort();});
     await page.goto('http://127.0.0.1:9341/',{waitUntil:'load'});
     if(await page.locator('#ob-skip').isVisible())await page.locator('#ob-skip').click();
+    await page.evaluate(()=>typeof ensureAllLexicon==='function'&&ensureAllLexicon());
     await page.evaluate(()=>{state.stats.thesis={seen:7,correct:6,wrong:1};state.wordbook=['thesis'];state.starred=['thesis'];saveState();});
     assert(await page.evaluate(()=>WORDS.length>=7869));
     assert(await page.evaluate(()=>BOOKS.length>=14));
@@ -112,6 +113,7 @@ const out=process.env.QA_OUTPUT||path.join(__dirname,'content-qa');fs.mkdirSync(
     await page.screenshot({path:path.join(out,'new-oriental-mobile-dark.png')});
     pass('390px手机视口与深色主题下单元选择可用、页面无横向溢出');
     await page.reload({waitUntil:'load'});
+    await page.waitForFunction(()=>window.__ieltsStorageHydrated===true);
     assert.equal(await page.evaluate(()=>state.stats.thesis.seen),7);
     assert(await page.evaluate(()=>state.stats.delve.seen>=1&&state.wordbook.includes('thesis')&&state.starred.includes('thesis')));
     assert.deepEqual(errors,[]);pass('旧进度与新词进度刷新后均保留，页面无未捕获异常');

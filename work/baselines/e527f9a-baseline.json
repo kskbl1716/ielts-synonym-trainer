@@ -1,0 +1,361 @@
+{
+  "meta": {
+    "timestamp": "2026-12-08T12:42:49.268Z",
+    "gitCommit": "e527f9a",
+    "platform": "darwin 27.3.0",
+    "arch": "arm64",
+    "nodeVersion": "v24.21.0",
+    "cpuModel": "Apple M5"
+  },
+  "assets": {
+    "files": {
+      "index.html": {
+        "rawBytes": 392090,
+        "gzipBytes": 113954
+      },
+      "words.js": {
+        "rawBytes": 2085266,
+        "gzipBytes": 719100
+      },
+      "supabase.js": {
+        "rawBytes": 211907,
+        "gzipBytes": 54254
+      },
+      "sw.js": {
+        "rawBytes": 3485,
+        "gzipBytes": 1269
+      },
+      "daily.json": {
+        "rawBytes": 360,
+        "gzipBytes": 289
+      },
+      "icon.svg": {
+        "rawBytes": 817,
+        "gzipBytes": 454
+      },
+      "manifest.webmanifest": {
+        "rawBytes": 565,
+        "gzipBytes": 403
+      }
+    },
+    "coldPathCoreRawBytes": 2689263,
+    "coldPathCoreGzipBytes": 887308,
+    "indexHtmlStyleBytes": 78558,
+    "indexHtmlInlineScriptBytes": 285439
+  },
+  "boot": {
+    "coldLocal": {
+      "firstPaintMs": 48,
+      "firstContentfulPaintMs": 48,
+      "domContentLoadedMs": 119,
+      "loadEventMs": 120,
+      "domNodes": 530,
+      "wordsLoaded": 8103,
+      "swControlled": true,
+      "pageErrors": [],
+      "wireTransferBytes": 893677,
+      "cdp": {
+        "layoutCount": 22,
+        "recalcStyleCount": 31,
+        "scriptDurationMs": 16,
+        "layoutDurationMs": 52,
+        "recalcStyleDurationMs": 23,
+        "nodesCreated": 1603,
+        "jsEventListeners": 173,
+        "jsHeapUsedMB": 6.71
+      }
+    },
+    "swInstall": {
+      "supported": true,
+      "active": true,
+      "controller": true
+    },
+    "warmReload": {
+      "firstPaintMs": 32,
+      "firstContentfulPaintMs": 32,
+      "domContentLoadedMs": 38,
+      "loadEventMs": 40,
+      "domNodes": 571,
+      "wordsLoaded": 8103,
+      "swControlled": true,
+      "pageErrors": [],
+      "wireTransferBytes": 0,
+      "cdp": {
+        "layoutCount": 20,
+        "recalcStyleCount": 28,
+        "scriptDurationMs": 6,
+        "layoutDurationMs": 11,
+        "recalcStyleDurationMs": 20,
+        "nodesCreated": 3488,
+        "jsEventListeners": 348,
+        "jsHeapUsedMB": 12.17
+      }
+    },
+    "offlineBoot": {
+      "firstPaintMs": 24,
+      "firstContentfulPaintMs": 24,
+      "domContentLoadedMs": 38,
+      "loadEventMs": 39,
+      "domNodes": 570,
+      "wordsLoaded": 8103,
+      "swControlled": true,
+      "pageErrors": [],
+      "wireTransferBytes": 0,
+      "cdp": {
+        "layoutCount": 20,
+        "recalcStyleCount": 29,
+        "scriptDurationMs": 6,
+        "layoutDurationMs": 7,
+        "recalcStyleDurationMs": 20,
+        "nodesCreated": 5328,
+        "jsEventListeners": 521,
+        "jsHeapUsedMB": 18.18
+      }
+    },
+    "uiInteractions": {
+      "switchLearn": {
+        "wallMs": 4.9,
+        "domNodes": 2475
+      },
+      "searchAlleviate": {
+        "wallWithDebounceMs": 261.2,
+        "matchedCards": 2,
+        "domNodes": 721
+      },
+      "switchFlash": {
+        "wallMs": 1.4,
+        "domNodes": 2535
+      },
+      "switchPractice": {
+        "wallMs": 152.7,
+        "domNodes": 2599
+      },
+      "switchStats": {
+        "wallMs": 4.1,
+        "domNodes": 2807
+      },
+      "switchSettings": {
+        "wallMs": 2.6,
+        "domNodes": 3122
+      },
+      "switchHome": {
+        "wallMs": 2.7,
+        "domNodes": 3122
+      }
+    },
+    "coldSlow4gSynthetic": {
+      "firstPaintMs": 200,
+      "firstContentfulPaintMs": 200,
+      "domContentLoadedMs": 4574,
+      "loadEventMs": 4576,
+      "domNodes": 530,
+      "wordsLoaded": 8103,
+      "swControlled": false,
+      "pageErrors": [],
+      "wireTransferBytes": 892998,
+      "cdp": {
+        "layoutCount": 22,
+        "recalcStyleCount": 27,
+        "scriptDurationMs": 17,
+        "layoutDurationMs": 53,
+        "recalcStyleDurationMs": 21,
+        "nodesCreated": 1574,
+        "jsEventListeners": 173,
+        "jsHeapUsedMB": 6.73
+      }
+    }
+  },
+  "storageMatrix": [
+    {
+      "learnedWords": 100,
+      "hydratedStats": 100,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 86470,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 135065,
+        "totalUTF16MB": 0.258,
+        "keys": {
+          "ielts-syn-trainer-v1": 86470,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537
+        }
+      },
+      "afterLS": {
+        "totalChars": 228132,
+        "totalUTF16MB": 0.435,
+        "keys": {
+          "ielts-syn-trainer-v1": 89734,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537,
+          "ielts-syn-trainer-v1:journal:tab-1a7cafb7-b041-4e8b-b386-add88f35c4a8": 89734
+        }
+      },
+      "trials": 10,
+      "okCount": 10,
+      "failCount": 0,
+      "progressDirtyPending": false,
+      "pageErrors": [],
+      "p50Ms": 12.2,
+      "p95Ms": 14.4,
+      "maxMs": 14.4,
+      "rawSamplesMs": [
+        12.3,
+        14.4,
+        13.3,
+        11.9,
+        12.6,
+        12.2,
+        11.7,
+        12.2,
+        12,
+        12
+      ]
+    },
+    {
+      "learnedWords": 1500,
+      "hydratedStats": 1500,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 941004,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 989599,
+        "totalUTF16MB": 1.888,
+        "keys": {
+          "ielts-syn-trainer-v1": 941004,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537
+        }
+      },
+      "afterLS": {
+        "totalChars": 1937200,
+        "totalUTF16MB": 3.695,
+        "keys": {
+          "ielts-syn-trainer-v1": 944268,
+          "ielts-syn-trainer-v1:journal:tab-3cdeebb2-b173-463c-8a32-af082fb847cd": 944268,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537
+        }
+      },
+      "trials": 10,
+      "okCount": 10,
+      "failCount": 0,
+      "progressDirtyPending": false,
+      "pageErrors": [],
+      "p50Ms": 157.5,
+      "p95Ms": 162.5,
+      "maxMs": 162.5,
+      "rawSamplesMs": [
+        122.8,
+        162.5,
+        156.6,
+        157.1,
+        155,
+        157.5,
+        159.6,
+        161.4,
+        156.4,
+        159
+      ]
+    },
+    {
+      "learnedWords": 3000,
+      "hydratedStats": 3000,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 1848306,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 1896901,
+        "totalUTF16MB": 3.618,
+        "keys": {
+          "ielts-syn-trainer-v1": 1848306,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537
+        }
+      },
+      "afterLS": {
+        "totalChars": 3751804,
+        "totalUTF16MB": 7.156,
+        "keys": {
+          "ielts-syn-trainer-v1": 1851570,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537,
+          "ielts-syn-trainer-v1:journal:tab-1527ecb3-9bb6-4c67-a154-1e047a5d6719": 1851570
+        }
+      },
+      "trials": 10,
+      "okCount": 10,
+      "failCount": 0,
+      "progressDirtyPending": false,
+      "pageErrors": [],
+      "p50Ms": 343.3,
+      "p95Ms": 354.6,
+      "maxMs": 354.6,
+      "rawSamplesMs": [
+        298,
+        348.7,
+        344.5,
+        343.3,
+        354.6,
+        352.1,
+        300.2,
+        300.3,
+        289.7,
+        284
+      ]
+    },
+    {
+      "learnedWords": 5000,
+      "hydratedStats": 5000,
+      "hydratedWordsTotal": 8303,
+      "seededStateChars": 3047942,
+      "customBooksChars": 48537,
+      "beforeLS": {
+        "totalChars": 3096537,
+        "totalUTF16MB": 5.906,
+        "keys": {
+          "ielts-syn-trainer-v1": 3047942,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537
+        }
+      },
+      "afterLS": {
+        "totalChars": 3096537,
+        "totalUTF16MB": 5.906,
+        "keys": {
+          "ielts-syn-trainer-v1": 3047942,
+          "ielts-onboard-v1": 1,
+          "ielts-custom-books-v1": 48537
+        }
+      },
+      "trials": 10,
+      "okCount": 0,
+      "failCount": 10,
+      "progressDirtyPending": true,
+      "pageErrors": [],
+      "p50Ms": 352.2,
+      "p95Ms": 411.4,
+      "maxMs": 411.4,
+      "rawSamplesMs": [
+        411.4,
+        375.3,
+        353.1,
+        352.2,
+        356,
+        337,
+        337.6,
+        334.4,
+        340.9,
+        330.4
+      ]
+    }
+  ],
+  "concurrentTab": {
+    "passed": true,
+    "thesisSeen": 10,
+    "delveSeen": 1,
+    "regentWrong": 1,
+    "dailyCount": 12,
+    "pageErrors": []
+  }
+}

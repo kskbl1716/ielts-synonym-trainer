@@ -1,16 +1,35 @@
 'use strict';
-/* 一键 QA：语法校验 + 词数断言 + 构建幂等 + e2e 核心回归
-   用法：node work/qa-all.js
-   前置：e2e 需先起 python -m http.server 8000 + Edge --remote-debugging-port=9223 打开 http://localhost:8000/
-   无 e2e 环境时自动跳过 e2e（只跑语法/词数/构建），并提示如何起环境。 */
+/* 一键 QA：语法校验 + 词数断言 + 构建幂等 + 根目录产物一致性 + e2e 核心回归
+   用法：
+     node work/qa-all.js               # 默认：若已启动 9223 调试浏览器则跑 e2e，否则提示并退出 1
+     node work/qa-all.js --node-only   # 只跑无浏览器依赖的静态/构建/单测门禁（CI 用）
+     node work/qa-all.js --auto-browser # 自动拉起独立无头 Chrome 跑 CDP E2E（若装有 playwright 则一并运行） */
 const { execSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const http = require('http');
 
+const RAW_ARGS = process.argv.slice(2);
+const KNOWN_FLAGS = new Set(['--node-only', '--auto-browser']);
+for (const a of RAW_ARGS) {
+  if (!KNOWN_FLAGS.has(a)) {
+    console.error('Unknown flag:', a, '(supported: --node-only, --auto-browser)');
+    process.exit(2);
+  }
+}
+const ARGS = new Set(RAW_ARGS);
+const NODE_ONLY = ARGS.has('--node-only') || process.env.QA_NODE_ONLY === '1';
+const AUTO_BROWSER = ARGS.has('--auto-browser') || process.env.QA_AUTO_BROWSER === '1';
+if (NODE_ONLY && AUTO_BROWSER) {
+  console.error('Conflicting modes: cannot combine --node-only and --auto-browser');
+  process.exit(2);
+}
+
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'outputs', 'index.html');
-const WORDS_JS = path.join(ROOT, 'outputs', 'words.js');
+const ASSETS_DIR = path.join(ROOT, 'outputs', 'assets');
+const { loadLexiconMeta, reconstructWordsFromShards } = require('./qa-lexicon-loader.js');
 const results = [];
 const T = (name, ok, detail) => results.push([!!ok, name + (detail ? ' — ' + detail : '')]);
 
@@ -25,64 +44,126 @@ function checkSyntax(){
   catch (e) { T('主脚本语法', false, e.message); }
 }
 
-/* 2. 词数断言（词库已外置到 outputs/words.js，不再内联于 index.html） */
+/* 2. 分片词库、内容哈希与首屏按需边界断言 */
 function checkWords(){
-  if (!fs.existsSync(WORDS_JS)) { T('词库计数 >= 7869', false, 'outputs/words.js 不存在'); return; }
-  const src = fs.readFileSync(WORDS_JS, 'utf8');
-  const ws = src.match(/const WORDS_RAW=\[([\s\S]*?)\n\];/);
-  const count = ws ? (ws[1].match(/\n\[/g) || []).length : 0;
-  T('词库计数 >= 7869', count >= 7869, 'count=' + count);
-  try { new Function(src); T('words.js 语法', true, Math.round(src.length / 1024) + ' KB'); }
-  catch (e) { T('words.js 语法', false, e.message); }
-  /* 外链引用必须在 index.html 里存在，否则页面拿不到词库 */
-  const html = fs.readFileSync(OUT, 'utf8');
-  T('index.html 引用 words.js', html.includes('<script src="words.js"></script>'), '外链标签存在');
-  /* 拆 script 后严格模式必须显式补回（原巨型 script 顶部有 use strict） */
-  T('拆分后恢复严格模式', /<script src="words\.js"><\/script>\s*<script>\s*'use strict';/.test(html), 'use strict 已补回');
+  let meta = null, html = '';
+  try {
+    const loaded = loadLexiconMeta(ROOT);
+    html = loaded.html;
+    meta = loaded.meta;
+  } catch (e) {
+    T('词库清单与分片', false, e.message);
+    return;
+  }
+  const recon = reconstructWordsFromShards(ROOT);
+  const count = recon.words.length;
+  T('词库分片完整重建 >= 7869', count >= 7869 && count === meta.total, 'count=' + count + ', shards=' + Object.keys(meta.assets.books).length);
+  const noSyncWords = !html.includes('<script src="words.js">') && !fs.existsSync(path.join(ROOT, 'outputs', 'words.js'));
+  const noEagerSupa = !html.includes('<script defer src="supabase.js">') && !fs.existsSync(path.join(ROOT, 'outputs', 'supabase.js'));
+  T('首屏去阻塞脚本', noSyncWords && noEagerSupa, '无同步 words.js / 无首屏 supabase.js');
+  const idxPath = path.join(ROOT, 'outputs', meta.assets.indexUrl.replace(/^\.\//, ''));
+  const dictPath = path.join(ROOT, 'outputs', meta.assets.dictUrl.replace(/^\.\//, ''));
+  const supaPath = path.join(ROOT, 'outputs', meta.assets.supabaseUrl.replace(/^\.\//, ''));
+  let assetsOk = fs.existsSync(idxPath) && fs.existsSync(dictPath) && fs.existsSync(supaPath);
+  if (assetsOk) {
+    const idxData = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
+    assetsOk = Array.isArray(idxData.rows) && idxData.rows.length === count;
+    try { new Function(fs.readFileSync(supaPath, 'utf8')); } catch { assetsOk = false; }
+  }
+  T('按需资源与索引有效', assetsOk, meta.assets.indexUrl + ' + ' + meta.assets.supabaseUrl);
+  T('构建模板严格模式保留', /<script>\s*'use strict';/.test(html), 'use strict 已保留');
 }
 
-/* 2.1 发布脚本必须把构建三件套全部复制到 Pages 根目录 */
+/* 2.1 发布脚本与根目录产物一致性（含 outputs/assets ⇄ assets/） */
 function checkReleaseArtifacts(){
   const src = fs.readFileSync(path.join(ROOT, 'work', 'release.js'), 'utf8');
   const pages = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8');
-  const files = ['index.html', 'words.js', 'supabase.js', 'sw.js'];
-  const missing = files.filter((name) => !src.includes("fs.copyFileSync('outputs/" + name + "', '" + name + "')"));
-  const missingPages = files.filter((name) => !pages.includes(name));
-  T('发布复制四件套', missing.length === 0 && missingPages.length === 0, (missing.length || missingPages.length) ? ('缺少=' + missing.concat(missingPages).join(',')) : files.join(' + '));
+  const buildSrc = fs.readFileSync(path.join(ROOT, 'work', 'build.js'), 'utf8');
+  const noFallback = !buildSrc.includes("fs.existsSync('work/template.html') ? 'work/template.html' : OUT");
+  T('移除 build 产物回退', noFallback, noFallback ? '仅从 work/template.html 构建' : '仍存在回退分支');
+  const files = ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'daily.json'];
+  const missing = files.filter((name) => !src.includes("'" + name + "'"))
+    .concat(!src.includes("fs.cpSync('outputs/assets', 'assets'") ? ['assets'] : []);
+  const missingPages = ['index.html', 'sw.js', 'assets'].filter((name) => !pages.includes(name));
+  T('发布白名单与同步配置', missing.length === 0 && missingPages.length === 0, (missing.length || missingPages.length) ? ('缺少=' + missing.concat(missingPages).join(',')) : 'index.html + sw.js + assets/');
   const swPath = path.join(ROOT, 'outputs', 'sw.js');
   try {
     const swSrc = fs.readFileSync(swPath, 'utf8');
     new Function(swSrc);
-    T('Service Worker 语法与版本哈希', !swSrc.includes('__CACHE_HASH__'), 'sw.js 就绪');
+    T('Service Worker 语法与版本哈希', !swSrc.includes('__CACHE_HASH__') && !swSrc.includes('__CORE_ASSETS__') && !swSrc.includes('__ASSET_URLS__'), 'sw.js 就绪');
   } catch (e) {
     T('Service Worker 语法与版本哈希', false, e.message);
   }
+  const syncedFiles = ['index.html', 'sw.js', 'daily.json', 'icon.svg', 'manifest.webmanifest'];
+  const drifted = syncedFiles.filter((name) => {
+    const a = path.join(ROOT, name);
+    const b = path.join(ROOT, 'outputs', name);
+    return !fs.existsSync(a) || !fs.existsSync(b) || !fs.readFileSync(a).equals(fs.readFileSync(b));
+  });
+  const rootAssetsDir = path.join(ROOT, 'assets');
+  const outAssetList = fs.existsSync(ASSETS_DIR) ? fs.readdirSync(ASSETS_DIR).sort() : [];
+  const rootAssetList = fs.existsSync(rootAssetsDir) ? fs.readdirSync(rootAssetsDir).sort() : [];
+  if (JSON.stringify(outAssetList) !== JSON.stringify(rootAssetList)) {
+    drifted.push('assets/*(file-list)');
+  } else {
+    for (const f of outAssetList) {
+      if (!fs.readFileSync(path.join(ASSETS_DIR, f)).equals(fs.readFileSync(path.join(rootAssetsDir, f)))) {
+        drifted.push('assets/' + f);
+      }
+    }
+  }
+  const staleRoot = ['words.js', 'supabase.js'].filter(f => fs.existsSync(path.join(ROOT, f)));
+  T('根目录与 outputs 产物一致性', drifted.length === 0 && staleRoot.length === 0,
+    drifted.length || staleRoot.length ? ('差异=' + drifted.concat(staleRoot).join(',')) : (syncedFiles.length + ' 文件 + ' + outAssetList.length + ' 分片一致'));
 }
 
-/* 3. 构建幂等（连续两次 build 字节一致 = 不双注入）
-   注意：stdio:'inherit'（不用 'pipe'）——DSH 沙箱禁止子进程 stdio 管道捕获（EPERM），
-   且 build/e2e 的成败本就靠 exit code 判定，不需要捕获 stdout。 */
+/* 3. 构建幂等（连续两次 build 字节一致 = 不双注入） */
+function snapDir(dir) {
+  if (!fs.existsSync(dir)) return null;
+  const out = {};
+  for (const name of fs.readdirSync(dir).sort()) {
+    out[name] = fs.readFileSync(path.join(dir, name));
+  }
+  return out;
+}
+function eqDirs(a, b) {
+  if (!a || !b) return false;
+  const ka = Object.keys(a).sort(), kb = Object.keys(b).sort();
+  if (JSON.stringify(ka) !== JSON.stringify(kb)) return false;
+  return ka.every(k => a[k].equals(b[k]));
+}
 function checkBuildIdempotent(){
-  const SW_JS = path.join(ROOT, 'outputs', 'sw.js');
-  const before = fs.readFileSync(OUT);
-  const beforeW = fs.existsSync(WORDS_JS) ? fs.readFileSync(WORDS_JS) : null;
-  const beforeS = fs.existsSync(SW_JS) ? fs.readFileSync(SW_JS) : null;
+  const managed = ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'daily.json', '_headers'];
+  const snapshots = managed.map((name) => {
+    const p = path.join(ROOT, 'outputs', name);
+    return { name, path: p, buf: fs.existsSync(p) ? fs.readFileSync(p) : null };
+  });
+  const beforeAssets = snapDir(ASSETS_DIR);
+  const before = snapshots[0].buf;
+  const beforeS = snapshots[1].buf;
   try {
     execSync('node work/build.js', { cwd: ROOT, stdio: 'inherit' });
     const once = fs.readFileSync(OUT);
-    const onceW = fs.readFileSync(WORDS_JS);
-    const onceS = fs.readFileSync(SW_JS);
+    const onceS = fs.readFileSync(snapshots[1].path);
+    const onceAssets = snapDir(ASSETS_DIR);
     execSync('node work/build.js', { cwd: ROOT, stdio: 'inherit' });
     const twice = fs.readFileSync(OUT);
-    const twiceW = fs.readFileSync(WORDS_JS);
-    const twiceS = fs.readFileSync(SW_JS);
-    T('构建幂等', once.equals(twice) && onceW.equals(twiceW) && onceS.equals(twiceS), '两次 build 字节一致（index + words + sw）');
-    T('产物最新', once.equals(before) && (beforeW ? onceW.equals(beforeW) : true) && (beforeS ? onceS.equals(beforeS) : true), 'build 后与源一致');
-    fs.writeFileSync(OUT, before);   // 恢复（幂等时本就一样）
-    if (beforeW) fs.writeFileSync(WORDS_JS, beforeW);
-    if (beforeS) fs.writeFileSync(SW_JS, beforeS);
+    const twiceS = fs.readFileSync(snapshots[1].path);
+    const twiceAssets = snapDir(ASSETS_DIR);
+    T('构建幂等', once.equals(twice) && onceS.equals(twiceS) && eqDirs(onceAssets, twiceAssets), '两次 build 字节一致（index + sw + ' + Object.keys(onceAssets).length + ' assets）');
+    T('产物最新', once.equals(before) && (beforeS ? onceS.equals(beforeS) : true) && eqDirs(onceAssets, beforeAssets), 'build 后与源一致');
   } catch (e) {
     T('构建', false, e.message);
+  } finally {
+    for (const snap of snapshots) {
+      if (snap.buf !== null) fs.writeFileSync(snap.path, snap.buf);
+      else if (fs.existsSync(snap.path)) fs.unlinkSync(snap.path);
+    }
+    fs.rmSync(ASSETS_DIR, { recursive: true, force: true });
+    if (beforeAssets) {
+      fs.mkdirSync(ASSETS_DIR, { recursive: true });
+      for (const [k, v] of Object.entries(beforeAssets)) fs.writeFileSync(path.join(ASSETS_DIR, k), v);
+    }
   }
 }
 
@@ -110,6 +191,43 @@ function runE2E(){
   if (fail === 0) T('e2e 汇总', true, pass + ' 套全绿');
 }
 
+function canResolvePlaywright() {
+  try { require.resolve('playwright'); return true; } catch { return false; }
+}
+function runPlaywrightSuites() {
+  const suites = [
+    'qa-cloud-browser.cjs',
+    'e2e-progress-reliability.js',
+    'e2e-learning-reliability.js',
+    'e2e-match-reliability.js',
+    'e2e-new-oriental.js',
+    'e2e-content-fix.js',
+  ];
+  const qaOut = fs.mkdtempSync(path.join(os.tmpdir(), 'ielts-pw-out-'));
+  let pass = 0, fail = 0;
+  try {
+    for (const s of suites) {
+      try {
+        execSync('node work/' + s, {
+          cwd: ROOT,
+          stdio: 'inherit',
+          timeout: 120000,
+          env: { ...process.env, QA_OUTPUT: qaOut },
+        });
+        pass++;
+        T('pw:' + s, true, '通过');
+      } catch (e) {
+        fail++;
+        const why = e.status === null ? 'killed/timeout' : 'exit ' + e.status;
+        T('pw:' + s, false, why);
+      }
+    }
+  } finally {
+    try { fs.rmSync(qaOut, { recursive: true, force: true }); } catch {}
+  }
+  if (fail === 0) T('pw 汇总', true, pass + ' 套全绿');
+}
+
 (async () => {
   checkSyntax();
   checkWords();
@@ -123,14 +241,31 @@ function runE2E(){
   catch(e) { T('云同步与CAS回归',false,e.message); }
   try { execSync('node work/qa-progress-state.js', {cwd:ROOT,stdio:'inherit'}); T('进度状态CRDT内核',true); }
   catch(e) { T('进度状态CRDT内核',false,e.message); }
+  try { execSync('node work/qa-idb-migration.js', {cwd:ROOT,stdio:'inherit'}); T('增量CRDT与分区 roundtrip',true); }
+  catch(e) { T('增量CRDT与分区 roundtrip',false,e.message); }
   try { execSync('node work/qa-audit-fixes.js', {cwd:ROOT,stdio:'inherit'}); T('对抗式审查回归测试',true); }
   catch(e) { T('对抗式审查回归测试',false,e.message); }
   checkReleaseArtifacts();
   checkBuildIdempotent();
-  if (await e2eReady()){
+  if (NODE_ONLY) {
+    T('e2e 环境', true, '--node-only 模式已跳过浏览器 E2E');
+  } else if (await e2eReady()) {
     runE2E();
+    if (canResolvePlaywright()) runPlaywrightSuites();
+  } else if (AUTO_BROWSER) {
+    try {
+      execSync('node work/run-cdp-e2e.js', { cwd: ROOT, stdio: 'inherit', timeout: 600000 });
+      T('cdp-e2e 汇总', true, '独立无头 Chrome 6 套全绿');
+    } catch (e) {
+      T('cdp-e2e 汇总', false, e.status === null ? 'killed/timeout' : 'exit ' + e.status);
+    }
+    if (canResolvePlaywright()) {
+      runPlaywrightSuites();
+    } else {
+      T('pw 环境', true, '本机未安装 playwright，已跳过 6 套 Playwright 用例（CI 会完整运行）');
+    }
   } else {
-    T('e2e 环境', false, '未检测到 Edge CDP 9223，跳过 e2e（先起 http.server 8000 + Edge 9223 打开 localhost:8000）');
+    T('e2e 环境', false, '未检测到 CDP 9223，跳过 e2e（可改跑 node work/qa-all.js --auto-browser 或 --node-only）');
   }
   /* 汇总 */
   let fail = 0;

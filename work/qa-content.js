@@ -1,9 +1,11 @@
 'use strict';
 // 全词库出题约束回归。不会打开浏览器、登录、修改学习进度或写回词库。
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict');
+const {reconstructWordsFromShards}=require('./qa-lexicon-loader.js');
 const root=path.join(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'outputs/index.html'),'utf8');
-const data=fs.readFileSync(path.join(root,'outputs/words.js'),'utf8');
+const {words}=reconstructWordsFromShards(root);
+const data='const WORDS='+JSON.stringify(words)+';';
 const features=fs.readFileSync(path.join(__dirname,'features.js'),'utf8');
 const helpers=features.slice(features.indexOf('function practiceKey('),features.indexOf('function renderSyn('));
 assert(helpers.includes('function makeSynQuestion('),'missing question factory');

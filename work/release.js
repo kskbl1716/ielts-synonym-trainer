@@ -25,17 +25,19 @@ if (!process.env.GH_TOKEN){ console.error('GH_TOKEN 未设置，无法推送'); 
 const run = (cmd, opts) => { console.log('\n▶', cmd); execSync(cmd, Object.assign({ stdio: 'inherit' }, opts || {})); };
 const up = (url) => { try { const o = execSync('curl -s -o /dev/null -w %{http_code} ' + url, { encoding: 'utf8' }); return String(o).trim() === '200'; } catch(e){ return false; } };
 
-/* 1. 构建 + 复制根文件（词库已外置 words.js，同样复制到根） */
+/* 1. 构建 + 复制根文件（索引/分片/SDK 全在 outputs/assets/） */
 run('node work/build.js');
-fs.copyFileSync('outputs/index.html', 'index.html');
-console.log('▶ copy outputs/index.html → index.html');
-fs.copyFileSync('outputs/words.js', 'words.js');
-console.log('▶ copy outputs/words.js → words.js');
-fs.copyFileSync('outputs/supabase.js', 'supabase.js');
-console.log('▶ copy outputs/supabase.js → supabase.js');
-if (fs.existsSync('outputs/sw.js')) {
-  fs.copyFileSync('outputs/sw.js', 'sw.js');
-  console.log('▶ copy outputs/sw.js → sw.js');
+for (const name of ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'daily.json']) {
+  if (fs.existsSync('outputs/' + name)) {
+    fs.copyFileSync('outputs/' + name, name);
+    console.log('▶ copy outputs/' + name + ' → ' + name);
+  }
+}
+fs.rmSync('assets', { recursive: true, force: true });
+fs.cpSync('outputs/assets', 'assets', { recursive: true });
+console.log('▶ sync outputs/assets → assets/');
+for (const stale of ['words.js', 'supabase.js']) {
+  if (fs.existsSync(stale)) fs.unlinkSync(stale);
 }
 
 /* 2. 可选 e2e（需 server+browser 在跑） */
@@ -49,7 +51,7 @@ if (doE2E){
 
 /* 3. git commit（本地留痕） */
 run('git add -u');
-run('git add outputs/words.js words.js outputs/sw.js sw.js');
+run('git add outputs/assets assets outputs/sw.js sw.js');
 if (extraFiles.length) run('git add ' + extraFiles.map(f => '"' + f.replace(/"/g, '\\"') + '"').join(' '));
 run('git commit -m "' + msg.replace(/"/g, '\\"') + '"');
 

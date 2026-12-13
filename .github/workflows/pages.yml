@@ -36,9 +36,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for f in index.html words.js supabase.js sw.js icon.svg manifest.webmanifest daily.json robots.txt sitemap.xml BingSiteAuth.xml .nojekyll; do
+          for f in index.html sw.js icon.svg manifest.webmanifest daily.json robots.txt sitemap.xml BingSiteAuth.xml .nojekyll; do
             if [ -f "$f" ]; then cp "$f" _site/; else echo "::warning::缺少 $f"; fi
           done
+          if [ -d assets ]; then cp -R assets _site/assets; else echo "::error::缺少 assets 目录"; exit 1; fi
           if [ ! -f _site/index.html ]; then
             echo "::error::_site/index.html 不存在，停止部署"
             exit 1

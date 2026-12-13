@@ -1,6 +1,8 @@
 'use strict';
 const CACHE_NAME = 'ielts-trainer-__CACHE_HASH__';
-const CORE_ASSETS = ['./', './index.html', './words.js', './supabase.js', './manifest.webmanifest', './icon.svg'];
+const ASSET_CACHE = 'ielts-assets-v1';
+const CORE_ASSETS = __CORE_ASSETS__;
+const ACTIVE_ASSET_URLS = __ASSET_URLS__;
 const NET_TIMEOUT_MS = 1200;
 
 self.addEventListener('install', (event) => {
@@ -12,11 +14,20 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const activeAssetPaths = new Set(
+    ACTIVE_ASSET_URLS.map((u) => new URL(u, self.registration.scope).pathname)
+  );
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
         keys.filter((k) => k.startsWith('ielts-trainer-') && k !== CACHE_NAME)
             .map((k) => caches.delete(k))
+      ))
+      .then(() => caches.open(ASSET_CACHE).then((cache) =>
+        cache.keys().then((reqs) => Promise.all(
+          reqs.filter((req) => !activeAssetPaths.has(new URL(req.url).pathname))
+              .map((req) => cache.delete(req))
+        ))
       ))
       .then(() => self.clients.claim())
   );
@@ -95,13 +106,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isAsset = url.pathname.startsWith(scopePath + 'assets/');
+  const targetCacheName = isAsset ? ASSET_CACHE : CACHE_NAME;
   let bgPut = Promise.resolve();
   const resp = caches.match(req, { ignoreSearch: true }).then((cached) => {
     if (cached) return cached;
     return fetch(req).then((res) => {
       if (res && res.ok && res.type === 'basic') {
         const copy = res.clone();
-        bgPut = caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        bgPut = caches.open(targetCacheName).then((cache) => cache.put(req, copy)).catch(() => {});
       }
       return res;
     });

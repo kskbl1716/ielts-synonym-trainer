@@ -39,12 +39,24 @@ function rankMap() {
 function assignLv(all) {
   // 内容修复不应依赖一次新的词频下载而改变已有难度。缺少词频文件时严格复用已提交等级。
   if (!fs.existsSync(FREQ_PATH)) {
-    const previous = path.join(__dirname,'..','words.js');
-    const pairs = vm.runInNewContext(fs.readFileSync(previous,'utf8')+'\nWORDS.map(w=>[w.w,Number(w.lv)])', {}, {timeout:3000});
-    const levels = new Map(pairs);
+    let levels = null;
+    const savedPath = path.join(__dirname, 'lv-saved.json');
+    if (fs.existsSync(savedPath)) {
+      const obj = JSON.parse(fs.readFileSync(savedPath, 'utf8'));
+      levels = new Map(Object.entries(obj).map(([k, v]) => [k, Number(v)]));
+    } else {
+      const idxDir = ['outputs/assets', 'assets'].map(d => path.join(__dirname, '..', d)).find(d => fs.existsSync(d) && fs.readdirSync(d).some(n => /^lex-index\..*\.json$/.test(n)));
+      if (idxDir) {
+        const f = fs.readdirSync(idxDir).find(n => /^lex-index\..*\.json$/.test(n));
+        const d = JSON.parse(fs.readFileSync(path.join(idxDir, f), 'utf8'));
+        levels = new Map(d.rows.map(r => [r[0], Number(r[3])]));
+      } else {
+        throw new Error('Missing saved level baseline (work/lv-saved.json or work/lv/freq-en.txt)');
+      }
+    }
     for (const w of all) {
       const lv = levels.has(w.w) ? levels.get(w.w) : Number(w.lv);
-      if (![1,2,3].includes(lv)) throw new Error('Missing saved level for '+w.w+'; restore freq-en.txt to classify new words');
+      if (![1,2,3].includes(lv)) throw new Error('Missing saved level for '+w.w+'; restore freq-en.txt or lv-saved.json');
       w.lv = lv;
     }
     console.log('lv: preserved saved/imported levels for '+all.length+' existing entries (freq-en.txt unavailable)');

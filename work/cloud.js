@@ -25,8 +25,51 @@
   var lastPushErrAt = 0;
   var offlineShown = false;
   var cloudUp = null; /* 2026-09-30: null=未探测 / true=可达 / false=连不上（后端被暂停等） */
+  var sdkLoading = null;
+  var sdkLoadFailed = false;
 
   function cloudReady(){ return !!(CFG.url && CFG.anon && window.supabase && window.supabase.createClient); }
+  function hasStoredAuthSession(){
+    try{
+      if(localStorage.getItem('ielts-cloud-active-session') === '1') return true;
+      for(var i = 0; i < localStorage.length; i++){
+        var k = localStorage.key(i);
+        if(k && /^sb-.*-auth-token$/.test(k)){
+          var v = localStorage.getItem(k);
+          if(v && (v.indexOf('access_token') >= 0 || v.indexOf('refresh_token') >= 0)) return true;
+        }
+      }
+    }catch(e){}
+    return false;
+  }
+  function ensureSupabaseSdk(){
+    if(cloudReady()) return Promise.resolve(true);
+    if(!CFG.url || !CFG.anon) return Promise.resolve(false);
+    if(sdkLoading) return sdkLoading;
+    sdkLoadFailed = false;
+    var sdkUrl = (window.LEXICON_META && window.LEXICON_META.assets && window.LEXICON_META.assets.supabaseUrl) || './supabase.js';
+    sdkLoading = new Promise(function(resolve){
+      var settled = false;
+      function finish(ok){
+        if(settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sdkLoading = null;
+        if(!ok){ sdkLoadFailed = true; offlineShown = true; }
+        resolve(ok && cloudReady());
+      }
+      var timer = setTimeout(function(){ finish(false); }, 12000);
+      try{
+        var s = document.createElement('script');
+        s.src = sdkUrl;
+        s.async = true;
+        s.onload = function(){ finish(true); };
+        s.onerror = function(){ finish(false); };
+        (document.head || document.documentElement).appendChild(s);
+      }catch(e){ finish(false); }
+    });
+    return sdkLoading;
+  }
   function getClient(){
     if(!client && cloudReady()){
       try{ client = window.supabase.createClient(CFG.url, CFG.anon, { auth: { persistSession: true, autoRefreshToken: true } }); }
@@ -83,8 +126,10 @@
       if(lb){
         lb.style.display = '';
         if(ub) ub.classList.add('hidden');
-        lb.textContent = CFG.url ? (offlineShown ? '☁️ 离线' : '☁️ 连接中…') : '☁️ 未配置';
-        lb.dataset.off = CFG.url ? '' : '1';
+        if(!CFG.url){ lb.textContent = '☁️ 未配置'; lb.dataset.off = '1'; }
+        else if(sdkLoading){ lb.textContent = '☁️ 连接中…'; lb.dataset.off = ''; }
+        else if(sdkLoadFailed || offlineShown){ lb.textContent = '☁️ 离线'; lb.dataset.off = '1'; }
+        else { lb.textContent = '👤 登录 / 注册'; lb.dataset.off = ''; }
       }
       return;
     }
@@ -151,11 +196,30 @@
 
   /* ---------- 登录弹窗 ---------- */
   var authMode = 'login';
+  var authInited = false;
+  var pendingOpenModal = false;
   function openLoginModal(){
     if(!cloudReady()){
-      if(!CFG.url) toast('☁️ 云同步未配置：请先填入 Supabase 配置（见部署指南）');
-      else if(offlineShown) toast('☁️ 云同步服务不可用：当前网络无法加载服务，请联网后刷新');
-      else toast('☁️ 云同步服务加载中，请稍候…');
+      if(!CFG.url){ toast('☁️ 云同步未配置：请先填入 Supabase 配置（见部署指南）'); return; }
+      if(offlineShown && !navigator.onLine){ toast('☁️ 云同步服务不可用：当前网络无法加载服务，请联网后刷新'); return; }
+      var alreadyLoading = !!sdkLoading;
+      pendingOpenModal = true;
+      toast('☁️ 正在加载云同步组件…');
+      if(!alreadyLoading){
+        ensureSupabaseSdk().then(function(ok){
+          var shouldOpen = pendingOpenModal;
+          pendingOpenModal = false;
+          renderAuthUI(); renderCloudCard();
+          if(ok){
+            initAuth();
+            probeCloud(function(){ renderAuthUI(); renderCloudCard(); });
+            if(shouldOpen) openLoginModal();
+          } else {
+            toast('☁️ 云同步服务不可用：当前网络无法加载服务，请联网后刷新');
+          }
+        });
+      }
+      renderAuthUI();
       return;
     }
     var m = document.getElementById('login-modal');
@@ -306,6 +370,10 @@
     retrySync(token);
   }
   async function runSync(token){
+    if(window.__ieltsStorageReady){
+      await window.__ieltsStorageReady;
+      if(!active(token)) return;
+    }
     var c = getClient();
     // A limited CAS loop prevents two devices from overwriting an unseen revision.
     // No unconditional upsert fallback: permission/schema errors must retain local data.
@@ -425,6 +493,10 @@
       }
     }
     sessionUser = nextUser;
+    try{
+      if(sessionUser) localStorage.setItem('ielts-cloud-active-session', '1');
+      else localStorage.removeItem('ielts-cloud-active-session');
+    }catch(e){}
     window.__CURRENT_USER_EMAIL__ = sessionUser ? (sessionUser.email || '') : '';
     if(sessionUser){
       var token = syncToken();
@@ -440,9 +512,11 @@
     renderAuthUI(); renderCloudCard();
   }
   function initAuth(){
+    if(authInited) return;
     var c = getClient();
     if(!c) return;
     try{
+      authInited = true;
       c.auth.onAuthStateChange(function(event, session){
         if(event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED'){
           onAuth(event, session);
@@ -454,7 +528,7 @@
       c.auth.getSession().then(function(res){
         if(serial === authSerial && res && res.data && res.data.session) onAuth('INITIAL_SESSION', res.data.session);
       }).catch(function(e){ console.error('[cloud] getSession', e); });
-    }catch(e){ console.error('[cloud] initAuth', e); }
+    }catch(e){ authInited = false; console.error('[cloud] initAuth', e); }
   }
   function bindModalEvents(){
     var mc = document.getElementById('lm-close');
@@ -493,6 +567,13 @@
     if(dirty && sessionUser && cloudReady()) pushNow();
   });
   window.addEventListener('online', function(){
+    offlineShown = false;
+    sdkLoadFailed = false;
+    if(CFG.url && CFG.anon){
+      probeCloud(function(){ renderAuthUI(); renderCloudCard(); });
+    } else {
+      renderAuthUI(); renderCloudCard();
+    }
     if(!sessionUser) return;
     retryCount = 0;
     clearTimeout(retryTimer); retryTimer = null;
@@ -510,10 +591,18 @@
       if(cloudReady()){
         probeCloud(function(){ renderAuthUI(); renderCloudCard(); });
         initAuth();
-      } else if(CFG.url){
-        window.addEventListener('load', function(){
-          if(cloudReady()){ initAuth(); }
-          else { offlineShown = true; }
+      } else if(CFG.url && hasStoredAuthSession()){
+        ensureSupabaseSdk().then(function(ok){
+          var shouldOpen = pendingOpenModal;
+          pendingOpenModal = false;
+          if(ok){
+            probeCloud(function(){ renderAuthUI(); renderCloudCard(); });
+            initAuth();
+            if(shouldOpen) openLoginModal();
+          } else {
+            offlineShown = true;
+            if(shouldOpen) toast('☁️ 云同步服务不可用：当前网络无法加载服务，请联网后刷新');
+          }
           renderAuthUI(); renderCloudCard();
         });
       }
