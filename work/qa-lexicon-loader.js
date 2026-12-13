@@ -25,14 +25,17 @@ function reconstructWordsFromShards(root) {
     assert.equal(payload.id, bookId);
     for (const [idx, tuple] of payload.entries) {
       assert(Number.isInteger(idx) && idx >= 0 && idx < meta.total, 'Bad word idx: ' + idx);
+      const obj = {};
+      for (let i = 0; i < tuple.length; i++) obj[keys[i]] = tuple[i];
+      obj.rt = obj.rt || '';
+      obj.af = obj.af || '';
+      obj.mn = obj.mn || '';
+      obj.note = obj.note || '';
+      assert(Array.isArray(obj.b) && obj.b.includes(bookId), 'Shard ' + bookId + ' contains non-member word: ' + obj.w);
       if (!byIdx[idx]) {
-        const obj = {};
-        for (let i = 0; i < tuple.length; i++) obj[keys[i]] = tuple[i];
-        obj.rt = obj.rt || '';
-        obj.af = obj.af || '';
-        obj.mn = obj.mn || '';
-        obj.note = obj.note || '';
         byIdx[idx] = obj;
+      } else {
+        assert.deepEqual(obj, byIdx[idx], 'Cross-shard mismatch at idx=' + idx + ' (' + obj.w + ')');
       }
     }
   }

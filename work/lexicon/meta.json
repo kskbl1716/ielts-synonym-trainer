@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "topics": [
+    "core",
+    "edu",
+    "work",
+    "travel",
+    "health",
+    "env",
+    "living",
+    "academic",
+    "shopping",
+    "feelings"
+  ],
+  "reviewedSynonymsCount": 759,
+  "provenance": {
+    "extractedFrom": "work/lexicon-legacy-compile.js",
+    "wordNetLicense": "work/licenses/WordNet-3.0-LICENSE.txt",
+    "newOrientalCatalog": "work/new-oriental-ielts.json",
+    "newOrientalReviewed": "work/new-oriental-reviewed.json"
+  }
+}

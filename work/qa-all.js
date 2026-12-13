@@ -86,6 +86,8 @@ function checkReleaseArtifacts(){
     .concat(!src.includes("fs.cpSync('outputs/assets', 'assets'") ? ['assets'] : []);
   const missingPages = ['index.html', 'sw.js', 'assets'].filter((name) => !pages.includes(name));
   T('发布白名单与同步配置', missing.length === 0 && missingPages.length === 0, (missing.length || missingPages.length) ? ('缺少=' + missing.concat(missingPages).join(',')) : 'index.html + sw.js + assets/');
+  const headersMatch = fs.readFileSync(path.join(ROOT, 'work', '_headers')).equals(fs.readFileSync(path.join(ROOT, 'outputs', '_headers')));
+  T('Cloudflare _headers 与构建源一致', headersMatch, headersMatch ? 'work/_headers === outputs/_headers' : 'outputs/_headers 已漂移');
   const swPath = path.join(ROOT, 'outputs', 'sw.js');
   try {
     const swSrc = fs.readFileSync(swPath, 'utf8');
@@ -139,19 +141,18 @@ function checkBuildIdempotent(){
     return { name, path: p, buf: fs.existsSync(p) ? fs.readFileSync(p) : null };
   });
   const beforeAssets = snapDir(ASSETS_DIR);
-  const before = snapshots[0].buf;
-  const beforeS = snapshots[1].buf;
+  const beforeAll = snapshots.map(s => s.buf);
   try {
     execSync('node work/build.js', { cwd: ROOT, stdio: 'inherit' });
-    const once = fs.readFileSync(OUT);
-    const onceS = fs.readFileSync(snapshots[1].path);
+    const onceAll = snapshots.map(s => fs.existsSync(s.path) ? fs.readFileSync(s.path) : null);
     const onceAssets = snapDir(ASSETS_DIR);
     execSync('node work/build.js', { cwd: ROOT, stdio: 'inherit' });
-    const twice = fs.readFileSync(OUT);
-    const twiceS = fs.readFileSync(snapshots[1].path);
+    const twiceAll = snapshots.map(s => fs.existsSync(s.path) ? fs.readFileSync(s.path) : null);
     const twiceAssets = snapDir(ASSETS_DIR);
-    T('构建幂等', once.equals(twice) && onceS.equals(twiceS) && eqDirs(onceAssets, twiceAssets), '两次 build 字节一致（index + sw + ' + Object.keys(onceAssets).length + ' assets）');
-    T('产物最新', once.equals(before) && (beforeS ? onceS.equals(beforeS) : true) && eqDirs(onceAssets, beforeAssets), 'build 后与源一致');
+    const idempotentOk = onceAll.every((b, idx) => b !== null && twiceAll[idx] !== null && b.equals(twiceAll[idx])) && eqDirs(onceAssets, twiceAssets);
+    const upToDateOk = onceAll.every((b, idx) => beforeAll[idx] !== null && b !== null && b.equals(beforeAll[idx])) && eqDirs(onceAssets, beforeAssets);
+    T('构建幂等', idempotentOk, '两次 build 字节一致（' + managed.length + ' 文件 + ' + Object.keys(onceAssets).length + ' assets）');
+    T('产物最新', upToDateOk, 'build 后与源一致（' + managed.length + ' 文件 + assets）');
   } catch (e) {
     T('构建', false, e.message);
   } finally {
@@ -176,7 +177,7 @@ function e2eReady(){
   });
 }
 function runE2E(){
-  const suite = ['e2e-v11-srs', 'e2e-v10-m2', 'e2e-v10-m3', 'e2e-v10-m4', 'e2e-sentence-speech', 'e2e-audit-fixes'];
+  const suite = ['e2e-v11-srs', 'e2e-v10-m2', 'e2e-v10-m3', 'e2e-v10-m4', 'e2e-sentence-speech', 'e2e-audit-fixes', 'e2e-idb-migration', 'e2e-sharding-lazy'];
   let pass = 0, fail = 0;
   for (const s of suite){
     try {
@@ -231,6 +232,8 @@ function runPlaywrightSuites() {
 (async () => {
   checkSyntax();
   checkWords();
+  try { execSync('node work/qa-lexicon-parity.js', {cwd:ROOT,stdio:'inherit'}); T('规范化词库与旧产物对拍',true); }
+  catch(e) { T('规范化词库与旧产物对拍',false,e.message); }
   try { execSync('node work/qa-content.js', {cwd:ROOT,stdio:'inherit'}); T('全词库出题约束',true); }
   catch(e) { T('全词库出题约束',false,e.message); }
   try { execSync('node work/qa-new-oriental.js', {cwd:ROOT,stdio:'inherit'}); T('新东方词书与旧词兼容',true); }
@@ -255,7 +258,7 @@ function runPlaywrightSuites() {
   } else if (AUTO_BROWSER) {
     try {
       execSync('node work/run-cdp-e2e.js', { cwd: ROOT, stdio: 'inherit', timeout: 600000 });
-      T('cdp-e2e 汇总', true, '独立无头 Chrome 6 套全绿');
+      T('cdp-e2e 汇总', true, '独立无头 Chrome 8 套全绿');
     } catch (e) {
       T('cdp-e2e 汇总', false, e.status === null ? 'killed/timeout' : 'exit ' + e.status);
     }

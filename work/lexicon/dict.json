@@ -1,0 +1,867 @@
+{
+  "important": [
+    "ɪmˈpɔːtnt",
+    "adj.",
+    "having great value or influence"
+  ],
+  "improve": [
+    "ɪmˈpruːv",
+    "v.",
+    "to make something better"
+  ],
+  "problem": [
+    "ˈprɒbləm",
+    "n.",
+    "a difficulty that needs to be solved"
+  ],
+  "increase": [
+    "ˈɪnkriːs",
+    "n.",
+    "a rise in amount or number"
+  ],
+  "decrease": [
+    "ˈdiːkriːs",
+    "n.",
+    "a reduction in amount or number"
+  ],
+  "expensive": [
+    "ɪkˈspensɪv",
+    "adj.",
+    "costing a lot of money"
+  ],
+  "cheap": [
+    "tʃiːp",
+    "adj.",
+    "costing little money"
+  ],
+  "big": [
+    "bɪɡ",
+    "adj.",
+    "large in size or amount"
+  ],
+  "small": [
+    "smɔːl",
+    "adj.",
+    "little in size or amount"
+  ],
+  "need": [
+    "niːd",
+    "v.",
+    "to require something"
+  ],
+  "show": [
+    "ʃəʊ",
+    "v.",
+    "to make something clear or visible"
+  ],
+  "get": [
+    "ɡet",
+    "v.",
+    "to obtain or receive something"
+  ],
+  "buy": [
+    "baɪ",
+    "v.",
+    "to get something by paying money"
+  ],
+  "help": [
+    "help",
+    "v.",
+    "to make it easier for someone to do something"
+  ],
+  "start": [
+    "stɑːt",
+    "v.",
+    "to begin"
+  ],
+  "finish": [
+    "ˈfɪnɪʃ",
+    "v.",
+    "to complete something"
+  ],
+  "choose": [
+    "tʃuːz",
+    "v.",
+    "to pick one thing from a group"
+  ],
+  "change": [
+    "tʃeɪndʒ",
+    "v.",
+    "to make or become different"
+  ],
+  "enough": [
+    "ɪˈnʌf",
+    "adj.",
+    "as much as is needed"
+  ],
+  "many": [
+    "ˈmeni",
+    "adj.",
+    "a large number of"
+  ],
+  "most": [
+    "məʊst",
+    "adj.",
+    "the majority of"
+  ],
+  "also": [
+    "ˈɔːlsəʊ",
+    "adv.",
+    "in addition"
+  ],
+  "because": [
+    "bɪˈkɒz",
+    "conj.",
+    "for the reason that"
+  ],
+  "so": [
+    "səʊ",
+    "conj.",
+    "therefore"
+  ],
+  "but": [
+    "bʌt",
+    "conj.",
+    "however"
+  ],
+  "maybe": [
+    "ˈmeɪbi",
+    "adv.",
+    "perhaps"
+  ],
+  "about": [
+    "əˈbaʊt",
+    "adv.",
+    "approximately"
+  ],
+  "very": [
+    "ˈveri",
+    "adv.",
+    "to a high degree"
+  ],
+  "often": [
+    "ˈɒfn",
+    "adv.",
+    "frequently"
+  ],
+  "rarely": [
+    "ˈreəli",
+    "adv.",
+    "not often"
+  ],
+  "course": [
+    "kɔːs",
+    "n.",
+    "a series of lessons"
+  ],
+  "subject": [
+    "ˈsʌbdʒɪkt",
+    "n.",
+    "an area of study"
+  ],
+  "teacher": [
+    "ˈtiːtʃə",
+    "n.",
+    "a person who teaches"
+  ],
+  "student": [
+    "ˈstjuːdnt",
+    "n.",
+    "a person who studies"
+  ],
+  "homework": [
+    "ˈhəʊmwɜːk",
+    "n.",
+    "school work done at home"
+  ],
+  "exam": [
+    "ɪɡˈzæm",
+    "n.",
+    "a formal test"
+  ],
+  "score": [
+    "skɔː",
+    "n.",
+    "the number of points in a test"
+  ],
+  "degree": [
+    "dɪˈɡriː",
+    "n.",
+    "a qualification from a university"
+  ],
+  "university": [
+    "ˌjuːnɪˈvɜːsəti",
+    "n.",
+    "a place of higher education"
+  ],
+  "lesson": [
+    "ˈlesn",
+    "n.",
+    "a period of teaching"
+  ],
+  "learn": [
+    "lɜːn",
+    "v.",
+    "to gain knowledge or skill"
+  ],
+  "revise": [
+    "rɪˈvaɪz",
+    "v.",
+    "to review work for an exam"
+  ],
+  "difficult": [
+    "ˈdɪfɪkəlt",
+    "adj.",
+    "hard to do"
+  ],
+  "easy": [
+    "ˈiːzi",
+    "adj.",
+    "not difficult"
+  ],
+  "compulsory": [
+    "kəmˈpʌlsəri",
+    "adj.",
+    "required by rule"
+  ],
+  "knowledge": [
+    "ˈnɒlɪdʒ",
+    "n.",
+    "information and understanding"
+  ],
+  "job": [
+    "dʒɒb",
+    "n.",
+    "paid work"
+  ],
+  "salary": [
+    "ˈsæləri",
+    "n.",
+    "regular pay for work"
+  ],
+  "company": [
+    "ˈkʌmpəni",
+    "n.",
+    "a business organization"
+  ],
+  "employee": [
+    "ɪmˈplɔɪiː",
+    "n.",
+    "a person who works for a company"
+  ],
+  "manager": [
+    "ˈmænɪdʒə",
+    "n.",
+    "a person in charge of a team"
+  ],
+  "meeting": [
+    "ˈmiːtɪŋ",
+    "n.",
+    "a planned discussion"
+  ],
+  "retire": [
+    "rɪˈtaɪə",
+    "v.",
+    "to stop working, usually at an older age"
+  ],
+  "hire": [
+    "haɪə",
+    "v.",
+    "to give someone a job"
+  ],
+  "fire": [
+    "faɪə",
+    "v.",
+    "to dismiss someone from a job"
+  ],
+  "promotion": [
+    "prəˈməʊʃn",
+    "n.",
+    "movement to a higher position"
+  ],
+  "experience": [
+    "ɪkˈspɪəriəns",
+    "n.",
+    "knowledge gained from doing something"
+  ],
+  "skill": [
+    "skɪl",
+    "n.",
+    "an ability to do something well"
+  ],
+  "colleague": [
+    "ˈkɒliːɡ",
+    "n.",
+    "a person you work with"
+  ],
+  "office": [
+    "ˈɒfɪs",
+    "n.",
+    "a place where people work"
+  ],
+  "travel": [
+    "ˈtrævl",
+    "v.",
+    "to go from one place to another"
+  ],
+  "arrive": [
+    "əˈraɪv",
+    "v.",
+    "to reach a place"
+  ],
+  "leave": [
+    "liːv",
+    "v.",
+    "to go away from a place"
+  ],
+  "return": [
+    "rɪˈtɜːn",
+    "v.",
+    "to come or go back"
+  ],
+  "book": [
+    "bʊk",
+    "v.",
+    "to reserve in advance"
+  ],
+  "ticket": [
+    "ˈtɪkɪt",
+    "n.",
+    "a document that allows travel or entry"
+  ],
+  "near": [
+    "nɪə",
+    "adj.",
+    "close in distance"
+  ],
+  "far": [
+    "fɑː",
+    "adj.",
+    "a long distance away"
+  ],
+  "fast": [
+    "fɑːst",
+    "adj.",
+    "quick"
+  ],
+  "slow": [
+    "sləʊ",
+    "adj.",
+    "not quick"
+  ],
+  "busy": [
+    "ˈbɪzi",
+    "adj.",
+    "full of people or activity"
+  ],
+  "free": [
+    "friː",
+    "adj.",
+    "available or costing nothing"
+  ],
+  "luggage": [
+    "ˈlʌɡɪdʒ",
+    "n.",
+    "bags carried when travelling"
+  ],
+  "vehicle": [
+    "ˈviːəkl",
+    "n.",
+    "a machine used for transport"
+  ],
+  "route": [
+    "ruːt",
+    "n.",
+    "the way from one place to another"
+  ],
+  "postpone": [
+    "pəˈspəʊn",
+    "v.",
+    "to delay to a later time"
+  ],
+  "ill": [
+    "ɪl",
+    "adj.",
+    "not well"
+  ],
+  "tired": [
+    "ˈtaɪəd",
+    "adj.",
+    "needing rest"
+  ],
+  "healthy": [
+    "ˈhelθi",
+    "adj.",
+    "in good condition of body and mind"
+  ],
+  "exercise": [
+    "ˈeksəsaɪz",
+    "n.",
+    "physical activity for fitness"
+  ],
+  "diet": [
+    "ˈdaɪət",
+    "n.",
+    "the food a person eats"
+  ],
+  "medicine": [
+    "ˈmedsn",
+    "n.",
+    "a substance used to treat illness"
+  ],
+  "injury": [
+    "ˈɪndʒəri",
+    "n.",
+    "physical damage to the body"
+  ],
+  "recover": [
+    "rɪˈkʌvə",
+    "v.",
+    "to get better after illness"
+  ],
+  "pain": [
+    "peɪn",
+    "n.",
+    "a feeling of hurt"
+  ],
+  "stress": [
+    "stres",
+    "n.",
+    "pressure that causes worry"
+  ],
+  "relax": [
+    "rɪˈlæks",
+    "v.",
+    "to rest and become calm"
+  ],
+  "sleep": [
+    "sliːp",
+    "n.",
+    "rest with eyes closed"
+  ],
+  "strong": [
+    "strɒŋ",
+    "adj.",
+    "having great physical power"
+  ],
+  "weak": [
+    "wiːk",
+    "adj.",
+    "lacking strength"
+  ],
+  "cure": [
+    "kjʊə",
+    "v.",
+    "to make an illness go away"
+  ],
+  "prevent": [
+    "prɪˈvent",
+    "v.",
+    "to stop something from happening"
+  ],
+  "environment": [
+    "ɪnˈvaɪrənmənt",
+    "n.",
+    "the natural world around us"
+  ],
+  "pollution": [
+    "pəˈluːʃn",
+    "n.",
+    "dirt or waste that harms the environment"
+  ],
+  "waste": [
+    "weɪst",
+    "n.",
+    "unwanted materials or rubbish"
+  ],
+  "recycle": [
+    "ˌriːˈsaɪkl",
+    "v.",
+    "to treat used materials so they can be used again"
+  ],
+  "energy": [
+    "ˈenədʒi",
+    "n.",
+    "power from sources such as electricity or fuel"
+  ],
+  "climate": [
+    "ˈklaɪmət",
+    "n.",
+    "the usual weather of a place"
+  ],
+  "damage": [
+    "ˈdæmɪdʒ",
+    "n.",
+    "harm caused to something"
+  ],
+  "protect": [
+    "prəˈtekt",
+    "v.",
+    "to keep something safe"
+  ],
+  "reduce": [
+    "rɪˈdjuːs",
+    "v.",
+    "to make smaller or less"
+  ],
+  "plant": [
+    "plɑːnt",
+    "n.",
+    "a living thing that grows in the ground"
+  ],
+  "animal": [
+    "ˈænɪml",
+    "n.",
+    "a living creature that is not a plant"
+  ],
+  "resource": [
+    "rɪˈsɔːs",
+    "n.",
+    "a supply of something useful"
+  ],
+  "growth": [
+    "ɡrəʊθ",
+    "n.",
+    "an increase in size or amount"
+  ],
+  "shortage": [
+    "ˈʃɔːtɪdʒ",
+    "n.",
+    "a lack of something needed"
+  ],
+  "solve": [
+    "sɒlv",
+    "v.",
+    "to find an answer to a problem"
+  ],
+  "eco-friendly": [
+    "ˈiːkəʊ ˌfrendli",
+    "adj.",
+    "not harmful to the environment"
+  ],
+  "house": [
+    "haʊs",
+    "n.",
+    "a building for people to live in"
+  ],
+  "room": [
+    "ruːm",
+    "n.",
+    "a space inside a building"
+  ],
+  "rent": [
+    "rent",
+    "v.",
+    "to pay to use a property"
+  ],
+  "landlord": [
+    "ˈlændlɔːd",
+    "n.",
+    "a person who rents out property"
+  ],
+  "bill": [
+    "bɪl",
+    "n.",
+    "an amount of money owed"
+  ],
+  "pay": [
+    "peɪ",
+    "v.",
+    "to give money for something"
+  ],
+  "save": [
+    "seɪv",
+    "v.",
+    "to keep money or use less"
+  ],
+  "quiet": [
+    "ˈkwaɪət",
+    "adj.",
+    "making little noise"
+  ],
+  "noisy": [
+    "ˈnɔɪzi",
+    "adj.",
+    "making a lot of noise"
+  ],
+  "spacious": [
+    "ˈspeɪʃəs",
+    "adj.",
+    "large with plenty of space"
+  ],
+  "cramped": [
+    "kræmpt",
+    "adj.",
+    "too small and crowded"
+  ],
+  "comfortable": [
+    "ˈkʌmftəbl",
+    "adj.",
+    "pleasant and relaxing"
+  ],
+  "convenient": [
+    "kənˈviːniənt",
+    "adj.",
+    "easy and suitable"
+  ],
+  "remote": [
+    "rɪˈməʊt",
+    "adj.",
+    "far away from towns"
+  ],
+  "facilities": [
+    "fəˈsɪlətiz",
+    "n.",
+    "buildings and equipment for a purpose"
+  ],
+  "repair": [
+    "rɪˈpeə",
+    "v.",
+    "to fix something broken"
+  ],
+  "research": [
+    "rɪˈsɜːtʃ",
+    "n.",
+    "careful study to find new information"
+  ],
+  "data": [
+    "ˈdeɪtə",
+    "n.",
+    "facts and figures"
+  ],
+  "method": [
+    "ˈmeθəd",
+    "n.",
+    "a way of doing something"
+  ],
+  "experiment": [
+    "ɪkˈsperɪmənt",
+    "n.",
+    "a scientific test"
+  ],
+  "result": [
+    "rɪˈzʌlt",
+    "n.",
+    "what happens at the end"
+  ],
+  "cause": [
+    "kɔːz",
+    "v.",
+    "to make something happen"
+  ],
+  "effect": [
+    "ɪˈfekt",
+    "n.",
+    "a change caused by something"
+  ],
+  "example": [
+    "ɪɡˈzɑːmpl",
+    "n.",
+    "one item that shows a type"
+  ],
+  "reason": [
+    "ˈriːzn",
+    "n.",
+    "why something happens"
+  ],
+  "suggest": [
+    "səˈdʒest",
+    "v.",
+    "to show or imply"
+  ],
+  "prove": [
+    "pruːv",
+    "v.",
+    "to show that something is true"
+  ],
+  "examine": [
+    "ɪɡˈzæmɪn",
+    "v.",
+    "to look at something carefully"
+  ],
+  "measure": [
+    "ˈmeʒə",
+    "v.",
+    "to find the size or amount"
+  ],
+  "compare": [
+    "kəmˈpeə",
+    "v.",
+    "to look at how things are alike or different"
+  ],
+  "similar": [
+    "ˈsɪmələ",
+    "adj.",
+    "alike in some way"
+  ],
+  "conclusion": [
+    "kənˈkluːʒn",
+    "n.",
+    "a final decision or opinion"
+  ],
+  "price": [
+    "praɪs",
+    "n.",
+    "the amount of money needed to buy something"
+  ],
+  "discount": [
+    "ˈdɪskaʊnt",
+    "n.",
+    "a reduction in price"
+  ],
+  "refund": [
+    "ˈriːfʌnd",
+    "n.",
+    "money given back"
+  ],
+  "receipt": [
+    "rɪˈsiːt",
+    "n.",
+    "a document showing payment"
+  ],
+  "available": [
+    "əˈveɪləbl",
+    "adj.",
+    "able to be obtained"
+  ],
+  "unavailable": [
+    "ˌʌnəˈveɪləbl",
+    "adj.",
+    "not able to be obtained"
+  ],
+  "offer": [
+    "ˈɒfə",
+    "v.",
+    "to provide something"
+  ],
+  "customer": [
+    "ˈkʌstəmə",
+    "n.",
+    "a person who buys something"
+  ],
+  "queue": [
+    "kjuː",
+    "n.",
+    "a line of people waiting"
+  ],
+  "popular": [
+    "ˈpɒpjələ",
+    "adj.",
+    "liked by many people"
+  ],
+  "trendy": [
+    "ˈtrendi",
+    "adj.",
+    "fashionable and modern"
+  ],
+  "bargain": [
+    "ˈbɑːɡɪn",
+    "n.",
+    "something bought at a good price"
+  ],
+  "delivery": [
+    "dɪˈlɪvəri",
+    "n.",
+    "the bringing of goods"
+  ],
+  "quality": [
+    "ˈkwɒləti",
+    "n.",
+    "how good something is"
+  ],
+  "guarantee": [
+    "ˌɡærənˈtiː",
+    "n.",
+    "a promise to repair or replace"
+  ],
+  "afford": [
+    "əˈfɔːd",
+    "v.",
+    "to have enough money for"
+  ],
+  "happy": [
+    "ˈhæpi",
+    "adj.",
+    "feeling pleasure"
+  ],
+  "sad": [
+    "sæd",
+    "adj.",
+    "feeling unhappiness"
+  ],
+  "angry": [
+    "ˈæŋɡri",
+    "adj.",
+    "feeling strong displeasure"
+  ],
+  "worried": [
+    "ˈwʌrid",
+    "adj.",
+    "feeling anxious"
+  ],
+  "surprised": [
+    "səˈpraɪzd",
+    "adj.",
+    "feeling sudden wonder"
+  ],
+  "confused": [
+    "kənˈfjuːzd",
+    "adj.",
+    "unable to understand clearly"
+  ],
+  "interested": [
+    "ˈɪntrəstɪd",
+    "adj.",
+    "wanting to know or learn"
+  ],
+  "bored": [
+    "bɔːd",
+    "adj.",
+    "feeling uninterested"
+  ],
+  "excited": [
+    "ɪkˈsaɪtɪd",
+    "adj.",
+    "feeling very keen and happy"
+  ],
+  "afraid": [
+    "əˈfreɪd",
+    "adj.",
+    "feeling fear"
+  ],
+  "grateful": [
+    "ˈɡreɪtfl",
+    "adj.",
+    "feeling thanks"
+  ],
+  "confident": [
+    "ˈkɒnfɪdənt",
+    "adj.",
+    "feeling sure of oneself"
+  ],
+  "doubtful": [
+    "ˈdaʊtfl",
+    "adj.",
+    "not sure"
+  ],
+  "prefer": [
+    "prɪˈfɜː",
+    "v.",
+    "to like one thing more than another"
+  ],
+  "agree": [
+    "əˈɡriː",
+    "v.",
+    "to have the same opinion"
+  ],
+  "disagree": [
+    "ˌdɪsəˈɡriː",
+    "v.",
+    "to have a different opinion"
+  ],
+  "refuse": [
+    "rɪˈfjuːz",
+    "v.",
+    "to say no to something"
+  ]
+}

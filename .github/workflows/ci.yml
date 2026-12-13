@@ -30,7 +30,9 @@ jobs:
         run: node work/qa-all.js --node-only
 
       - name: Verify clean working tree after build check
-        run: git diff --exit-code
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
 
   qa-browser-e2e:
     name: Headless Browser E2E (CDP + Playwright)
