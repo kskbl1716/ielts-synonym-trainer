@@ -52,12 +52,29 @@ window.addEventListener("load", function() {
 </script>
 <style>
 :root{
+  /* 色彩与表面（Editorial Paper 浅色基线） */
   --bg:#FAF8F4; --card:#FFFFFF; --card-2:#F3EFE8; --sidebar:#F4F0E8; --ink:#171B21; --muted:#5B6370;
+  --surface-0:var(--bg);
   --primary:#1E3A68; --primary-d:#142848; --primary-l:#e9eef8; --primary-hi:#1E3A68;
   --amber:#A67527; --amber-l:#F7EFE0;
   --green:#1F6F54; --green-l:#E6F3EE; --red:#B4413C; --red-l:#FCEBEA;
-  --line:#E5DFD3; --line-2:#D5CCB9; --radius:16px;
+  --line:#E5DFD3; --line-2:#D5CCB9;
+  /* 4px/8px 间距标尺（Fluent 2 / Carbon / Atlassian / Ant） */
+  --space-0:0px; --space-05:2px; --space-1:4px; --space-15:6px; --space-2:8px;
+  --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px; --space-10:40px; --space-12:48px;
+  /* 4 级圆角 + 胶囊 */
+  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:20px; --r-pill:999px;
+  --radius:var(--r-lg);
+  /* 阴影与焦点环 */
   --shadow:0 2px 10px rgba(23,27,33,.04);
+  --shadow-lg:0 14px 30px rgba(23,27,33,.10);
+  --shadow-modal:0 24px 70px rgba(15,25,45,.36);
+  --focus-ring:0 0 0 3px rgba(30,58,104,.16);
+  /* 触控热区（Apple HIG >=44px）与动效曲线 */
+  --tap-min:44px;
+  --ease-out:cubic-bezier(.22,.8,.32,1);
+  --ease-spring:cubic-bezier(.34,1.32,.64,1);
+  --dur-fast:140ms; --dur-med:240ms; --dur-slow:380ms;
   --serif:Georgia,"New York","Noto Serif SC","Source Han Serif SC","Songti SC",serif;
   --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
 }
