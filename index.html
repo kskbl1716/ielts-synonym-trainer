@@ -9214,7 +9214,8 @@ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z
 background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),var(--spot-color),transparent 70%);
 opacity:0;transition:opacity var(--dur-med) var(--ease-out);
 }
-:is(.word-card,.book-card,.tool-card,.type-card) > *{position:relative;z-index:1}
+:is(.word-card,.book-card,.tool-card,.type-card) > :not(.bk-ring){position:relative;z-index:1}
+.book-card > .bk-ring{position:absolute;top:12px;right:12px;z-index:2}
 .word-card:hover::after,.book-card:hover::after,.tool-card:hover::after,.type-card:hover::after{opacity:1}
 .word-card:hover,.book-card:hover,.tool-card:hover,.type-card:hover{border-color:var(--spot-border)}
 }
@@ -9284,5 +9285,9 @@ border-color:Highlight!important;
 .seg-thumb,.continue-btn{transition:none!important}
 .continue-btn:hover{transform:none!important}
 }
+.book-card .bk-foot{gap:8px;flex-wrap:nowrap}
+.book-card .bk-foot > span:first-child{white-space:nowrap;flex-shrink:0}
+.book-card .bk-foot > span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.book-card .bk-foot .bk-flag{white-space:nowrap;flex-shrink:0}
 /*@CSS_END@*/</style></body>
 </html>
