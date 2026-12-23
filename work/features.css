@@ -857,7 +857,7 @@ html[data-theme="dark"]{
   --bg:#0B0D12; --card:#12161E; --card-2:#181D27; --sidebar:#0E1117;
   --ink:#F1F3F7; --muted:#919AA8;
   --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.15);
-  --primary:#6EA2FF; --primary-d:#132038; --primary-l:rgba(110,162,255,.14); --primary-hi:#9CC0FF;
+  --primary:#6EA2FF; --primary-d:#132038; --primary-l:#1F2A3E; --primary-hi:#9CC0FF;
   --surface-0:var(--bg);
   --card-sheen:inset 0 1px 0 rgba(255,255,255,.06);
   --spot-color:rgba(110,162,255,.11);
