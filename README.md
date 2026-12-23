@@ -4,7 +4,8 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 
 面向雅思学习者的浏览器离线学习工具。项目将词汇浏览、同义替换练习、听写、错题复习和学习统计整合在同一套学习流程中，由 [kskbl1716](https://github.com/kskbl1716) 维护。
 
-- [在线学习：GitHub Pages](https://kskbl1716.github.io/ielts-synonym-trainer/)
+- [在线学习：主域名（67917803.xyz）](https://67917803.xyz/)
+- [备用入口：GitHub Pages](https://kskbl1716.github.io/ielts-synonym-trainer/)
 - [备用入口：Vercel](https://ielts-trainer-liard.vercel.app/)
 - [更新记录](CHANGELOG.md)（`v12.0–v13.2` 增量变更见 [提交记录](https://github.com/kskbl1716/ielts-synonym-trainer/commits/main)）
 - [报告问题或提出建议](https://github.com/kskbl1716/ielts-synonym-trainer/issues)
