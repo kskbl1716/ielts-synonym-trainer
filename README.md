@@ -107,7 +107,7 @@ GitHub Actions 工作流 `CI QA & Baseline`（`.github/workflows/ci.yml`）会�
 
 ## 许可
 
-本项目维护者拥有权利的原创程序代码及其技术说明采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（SPDX：`LicenseRef-MITNC-1.0`）。在保留版权与许可声明的前提下，除 Anthropic, PBC 及其关联方、员工与相关爬虫/模型外，其他人可按类 MIT 条款使用、修改和商业使用。注意：MITNC-1.0 属于 source-available 自定义许可，不是 OSI 认证的标准开源协议。
+本项目维护者拥有权利的原创程序代码及其技术说明采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（SPDX：`LicenseRef-MITNC-1.0`）。在保留版权与许可声明的前提下，除 Anthropic, PBC 及其关联方、员工与相关爬虫/模型外，其他人可按类 MIT 条款使用、修改和商业使用。
 
 **词库、词书、释义、例句、词根说明等学习内容不纳入本次 MITNC-1.0 授权。** 这也包括嵌入 JavaScript、JSON 或 HTML 的学习内容。第三方软件依赖保留其原有许可。
 
