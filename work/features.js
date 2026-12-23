@@ -543,8 +543,14 @@ function applyAppearance(){
   const root = document.documentElement;
   const apply = ()=>{
     const s = sett();
-    root.classList.add('th-trans');
-    root.dataset.theme = (s.theme==='auto') ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : s.theme;
+    const prevTheme = root.dataset.theme;
+    const nextTheme = (s.theme==='auto') ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : s.theme;
+    try{ localStorage.setItem('ielts-theme-hint', s.theme || 'auto'); }catch(e){}
+    if(applyAppearance._booted && prevTheme && prevTheme !== nextTheme){
+      root.classList.add('th-trans');
+    }
+    applyAppearance._booted = true;
+    root.dataset.theme = nextTheme;
     /* v11.3 布局：≤640px 手机布局；手动 layout 可强制（auto/手机/桌面） */
     const mqLayout = window.matchMedia('(max-width:640px)');
     root.dataset.layout = (s.layout || 'auto') === 'auto' ? (mqLayout.matches ? 'mobile' : 'desktop') : s.layout;
