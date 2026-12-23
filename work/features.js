@@ -539,17 +539,20 @@ function scheduleReminder(){
     scheduleReminder();
   }, target - now);
 }
+function triggerThemeTransition(){
+  const root = document.documentElement;
+  root.classList.add('th-trans');
+  clearTimeout(applyAppearance._t);
+  applyAppearance._t = setTimeout(()=>root.classList.remove('th-trans'), 420);
+}
 function applyAppearance(){
   const root = document.documentElement;
   const apply = ()=>{
     const s = sett();
-    const prevTheme = root.dataset.theme;
     const nextTheme = (s.theme==='auto') ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : s.theme;
-    try{ localStorage.setItem('ielts-theme-hint', s.theme || 'auto'); }catch(e){}
-    if(applyAppearance._booted && prevTheme && prevTheme !== nextTheme){
-      root.classList.add('th-trans');
+    if(window.__ieltsStorageHydrated === true){
+      try{ localStorage.setItem('ielts-theme-hint', s.theme || 'auto'); }catch(e){}
     }
-    applyAppearance._booted = true;
     root.dataset.theme = nextTheme;
     /* v11.3 布局：≤640px 手机布局；手动 layout 可强制（auto/手机/桌面） */
     const mqLayout = window.matchMedia('(max-width:640px)');
@@ -560,8 +563,7 @@ function applyAppearance(){
     const rtb = $('#rail-theme-btn');
     if(rtb) rtb.textContent = root.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
     const mc = document.querySelector('meta[name="theme-color"]');
-    if(mc) mc.setAttribute('content', root.dataset.theme === 'dark' ? '#111317' : '#FAF8F4');
-    clearTimeout(applyAppearance._t); applyAppearance._t = setTimeout(()=>root.classList.remove('th-trans'), 450);
+    if(mc) mc.setAttribute('content', root.dataset.theme === 'dark' ? '#0B0D12' : '#F6F4EF');
   };
   apply();
   if(!applyAppearance._mq){ applyAppearance._mq = window.matchMedia('(prefers-color-scheme: dark)'); applyAppearance._mq.addEventListener('change', apply); }
@@ -622,7 +624,7 @@ function bindSettingsEvents(){
   on('#set-pcount', e=>{ const b=e.target.closest('[data-v]'); if(b){ saveSett({pCount:parseInt(b.dataset.v,10)}); applyPracticePrefs(); } });
   on('#set-pdir', e=>{ const b=e.target.closest('[data-v]'); if(b){ saveSett({pDir:b.dataset.v}); applyPracticePrefs(); } });
   on('#set-phint', e=>{ const b=e.target.closest('[data-v]'); if(b) saveSett({pHint:b.dataset.v}); });
-  on('#set-theme', e=>{ const b=e.target.closest('[data-v]'); if(b) saveSett({theme:b.dataset.v}); });
+  on('#set-theme', e=>{ const b=e.target.closest('[data-v]'); if(b){ triggerThemeTransition(); try{ localStorage.setItem('ielts-theme-hint', b.dataset.v); }catch(err){} saveSett({theme:b.dataset.v}); } });
   on('#set-font', e=>{ const b=e.target.closest('[data-v]'); if(b) saveSett({font:b.dataset.v}); });
   on('#set-layout', e=>{ const b=e.target.closest('[data-v]'); if(b) saveSett({layout:b.dataset.v}); });
   on('#set-remind', e=>{ const b=e.target.closest('[data-v]'); if(!b) return;
@@ -3222,7 +3224,10 @@ function syncFocusChrome(){
   if(rt){
     rt.addEventListener('click', ()=>{
       const isDark = document.documentElement.dataset.theme === 'dark';
-      saveSett({ theme: isDark ? 'light' : 'dark' });
+      const next = isDark ? 'light' : 'dark';
+      triggerThemeTransition();
+      try{ localStorage.setItem('ielts-theme-hint', next); }catch(err){}
+      saveSett({ theme: next });
     });
     rt.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
   }
