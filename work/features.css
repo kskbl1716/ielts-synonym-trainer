@@ -1057,3 +1057,20 @@ html[data-theme="dark"][data-layout="mobile"] .tabs{
 .book-card .bk-foot > span:first-child{white-space:nowrap;flex-shrink:0}
 .book-card .bk-foot > span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .book-card .bk-foot .bk-flag{white-space:nowrap;flex-shrink:0}
+
+/* v13.2.2: 首页继续学习卡充实中区 + 今日待复习行内对齐修正 */
+.cc-stats{margin-top:16px;display:flex;flex-direction:column;gap:12px}
+.cc-prog-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:rgba(226,232,240,.84)}
+.cc-prog-row b{color:#fff;font-variant-numeric:tabular-nums;font-size:13px}
+.cc-track{height:8px;border-radius:var(--r-pill);background:rgba(255,255,255,.12);overflow:hidden}
+.cc-fill{height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,#60A5FA,#93C5FD);box-shadow:0 0 12px rgba(96,165,250,.45);transition:width var(--dur-med) var(--ease-out)}
+.cc-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cc-m{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);
+  border-radius:var(--r-md);padding:12px 8px;text-align:center;
+  display:flex;flex-direction:column;gap:2px;
+}
+.cc-m b{font-size:19px;font-weight:800;color:#fff;line-height:1.2}
+.cc-m span{font-size:11px;color:rgba(226,232,240,.78)}
+.review-item .wm-say{margin-left:0;flex-shrink:0}
+.review-item .lv-mastery{margin-left:auto;flex-shrink:0}

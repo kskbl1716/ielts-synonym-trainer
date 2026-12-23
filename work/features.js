@@ -3140,7 +3140,19 @@ function renderRailBook(){
     '<div class="rb-sub">已掌握 '+done+' / '+total+' 词</div>';
   const hcTitle = $('#home-continue-title'), hcSub = $('#home-continue-sub');
   if(hcTitle) hcTitle.textContent = '📖 ' + b.name;
-  if(hcSub) hcSub.textContent = '已掌握 ' + done + ' / ' + total + ' 词（' + pct + '%），点击继续练习';
+  if(hcSub) hcSub.textContent = (b.desc ? b.desc : '当前学习词书') + (typeof isBookShardLoaded==='function' && isBookShardLoaded(b.id) ? ' · 已可离线' : '');
+  const hcStats = $('#home-continue-stats');
+  if(hcStats){
+    const rem = Math.max(0, total - done);
+    hcStats.innerHTML =
+      '<div class="cc-prog-row"><span>学习进度</span><b>'+pct+'%</b></div>'+
+      '<div class="cc-track"><div class="cc-fill" style="width:'+pct+'%"></div></div>'+
+      '<div class="cc-metrics">'+
+        '<div class="cc-m"><b class="num">'+done+'</b><span>已掌握</span></div>'+
+        '<div class="cc-m"><b class="num">'+rem+'</b><span>待掌握</span></div>'+
+        '<div class="cc-m"><b class="num">'+total+'</b><span>总词数</span></div>'+
+      '</div>';
+  }
 }
 function syncSettingsTabs(){
   const tabs = $('#settings-tabs');

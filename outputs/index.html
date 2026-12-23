@@ -123,6 +123,7 @@ window.addEventListener("load", function() {
           <div class="cc-eyebrow">CONTINUE BOOK</div>
           <div class="cc-title" id="home-continue-title">📖 继续学习</div>
           <div class="cc-sub" id="home-continue-sub">从上次进度接着学，保持节奏</div>
+          <div class="cc-stats" id="home-continue-stats"></div>
         </div>
         <div class="cc-actions">
           <button class="btn continue-btn" id="home-continue-btn">开始练习 →</button>
@@ -6961,7 +6962,19 @@ el.innerHTML =
 '<div class="rb-sub">已掌握 '+done+' / '+total+' 词</div>';
 const hcTitle = $('#home-continue-title'), hcSub = $('#home-continue-sub');
 if(hcTitle) hcTitle.textContent = '📖 ' + b.name;
-if(hcSub) hcSub.textContent = '已掌握 ' + done + ' / ' + total + ' 词（' + pct + '%），点击继续练习';
+if(hcSub) hcSub.textContent = (b.desc ? b.desc : '当前学习词书') + (typeof isBookShardLoaded==='function' && isBookShardLoaded(b.id) ? ' · 已可离线' : '');
+const hcStats = $('#home-continue-stats');
+if(hcStats){
+const rem = Math.max(0, total - done);
+hcStats.innerHTML =
+'<div class="cc-prog-row"><span>学习进度</span><b>'+pct+'%</b></div>'+
+'<div class="cc-track"><div class="cc-fill" style="width:'+pct+'%"></div></div>'+
+'<div class="cc-metrics">'+
+'<div class="cc-m"><b class="num">'+done+'</b><span>已掌握</span></div>'+
+'<div class="cc-m"><b class="num">'+rem+'</b><span>待掌握</span></div>'+
+'<div class="cc-m"><b class="num">'+total+'</b><span>总词数</span></div>'+
+'</div>';
+}
 }
 function syncSettingsTabs(){
 const tabs = $('#settings-tabs');
@@ -9289,5 +9302,20 @@ border-color:Highlight!important;
 .book-card .bk-foot > span:first-child{white-space:nowrap;flex-shrink:0}
 .book-card .bk-foot > span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .book-card .bk-foot .bk-flag{white-space:nowrap;flex-shrink:0}
+.cc-stats{margin-top:16px;display:flex;flex-direction:column;gap:12px}
+.cc-prog-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:rgba(226,232,240,.84)}
+.cc-prog-row b{color:#fff;font-variant-numeric:tabular-nums;font-size:13px}
+.cc-track{height:8px;border-radius:var(--r-pill);background:rgba(255,255,255,.12);overflow:hidden}
+.cc-fill{height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,#60A5FA,#93C5FD);box-shadow:0 0 12px rgba(96,165,250,.45);transition:width var(--dur-med) var(--ease-out)}
+.cc-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cc-m{
+background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);
+border-radius:var(--r-md);padding:12px 8px;text-align:center;
+display:flex;flex-direction:column;gap:2px;
+}
+.cc-m b{font-size:19px;font-weight:800;color:#fff;line-height:1.2}
+.cc-m span{font-size:11px;color:rgba(226,232,240,.78)}
+.review-item .wm-say{margin-left:0;flex-shrink:0}
+.review-item .lv-mastery{margin-left:auto;flex-shrink:0}
 /*@CSS_END@*/</style></body>
 </html>
