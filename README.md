@@ -9,6 +9,8 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 - [更新记录](CHANGELOG.md)（`v12.0–v13.2` 增量变更见 [提交记录](https://github.com/kskbl1716/ielts-synonym-trainer/commits/main)）
 - [报告问题或提出建议](https://github.com/kskbl1716/ielts-synonym-trainer/issues)
 
+![雅思同义替换训练营深色模式首页预览](docs/preview-home-dark.jpg)
+
 ## 适合怎样使用
 
 1. 在「词书词库 → 词书」中选择内置词书或导入本地自定义词书（JSON / CSV / TSV / TXT）。
