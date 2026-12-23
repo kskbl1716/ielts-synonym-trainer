@@ -51,7 +51,7 @@ jobs:
           command -v google-chrome
           google-chrome --version
 
-      - name: Run standalone zero-dependency CDP E2E suite (8 suites)
+      - name: Run standalone zero-dependency CDP E2E suite (9 suites)
         run: node work/run-cdp-e2e.js
 
       - name: Install Playwright (ephemeral runner, pinned version, system Chrome)

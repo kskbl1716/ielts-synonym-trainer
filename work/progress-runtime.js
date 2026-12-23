@@ -122,6 +122,138 @@ let acceptProgressState;
 let replaceProgressState;
 let switchProgressNamespace;
 
+const _outboxMem = Object.create(null);
+const _ackedOutboxIds = Object.create(null);
+const _cursorMem = Object.create(null);
+const _unflushedOpWal = Object.create(null);
+let _outboxOrder = 0;
+let _outboxSeq = 0;
+const OPWAL_MAX_CHARS = 262144;
+
+function isAuthNamespace(nsKey) {
+  return typeof nsKey === 'string' && nsKey.indexOf(':user:') >= 0;
+}
+function nextOutboxOrder() {
+  const floor = Date.now() * 100;
+  _outboxOrder = _outboxOrder >= floor ? (_outboxOrder + 1) : floor;
+  return _outboxOrder;
+}
+function makeSyncOp(nsKey, kind, payload) {
+  const seq = ++_outboxSeq;
+  const order = nextOutboxOrder();
+  const opId = PROGRESS_WRITER + '-' + seq;
+  return {
+    id: nsKey + '|' + opId,
+    ns: nsKey,
+    opId,
+    order,
+    kind,
+    payload: progressClone(payload),
+    createdAt: Date.now()
+  };
+}
+function markOpAckedInMem(nsKey, opId) {
+  if (!nsKey || !opId) return;
+  let set = _ackedOutboxIds[nsKey];
+  if (!set) { set = new Set(); _ackedOutboxIds[nsKey] = set; }
+  if (set.size >= 500) set.clear();
+  set.add(opId);
+}
+function isOpAcked(nsKey, opId) {
+  return !!(_ackedOutboxIds[nsKey] && _ackedOutboxIds[nsKey].has(opId));
+}
+function recordMemOutboxOp(nsKey, op, supersedePrior) {
+  if (!isAuthNamespace(nsKey) || !op) return;
+  let map = _outboxMem[nsKey];
+  if (!map || supersedePrior) {
+    map = new Map();
+    _outboxMem[nsKey] = map;
+  }
+  map.set(op.opId, op);
+}
+function opWalKeyFor(nsKey, writer) {
+  return nsKey + ':opwal:' + writer;
+}
+function writeOpWalSync(nsKey, op, supersedePrior) {
+  if (!isAuthNamespace(nsKey) || !op || typeof localStorage === 'undefined') return false;
+  try {
+    const key = opWalKeyFor(nsKey, PROGRESS_WRITER);
+    const prev = supersedePrior ? [] : (_unflushedOpWal[nsKey] || []).slice();
+    prev.push(op);
+    const raw = JSON.stringify(prev);
+    if (raw.length <= OPWAL_MAX_CHARS) {
+      localStorage.setItem(key, raw);
+      _unflushedOpWal[nsKey] = prev;
+      return true;
+    }
+    if (supersedePrior) {
+      _unflushedOpWal[nsKey] = [];
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+  } catch (e) {}
+  return false;
+}
+function removeOpWalIds(nsKey, idSet) {
+  if (!isAuthNamespace(nsKey) || !idSet || !idSet.size) return;
+  const list = _unflushedOpWal[nsKey];
+  if (!list || !list.length) return;
+  const remain = list.filter(o => o && !idSet.has(o.opId));
+  _unflushedOpWal[nsKey] = remain;
+  try {
+    const key = opWalKeyFor(nsKey, PROGRESS_WRITER);
+    if (remain.length) localStorage.setItem(key, JSON.stringify(remain));
+    else localStorage.removeItem(key);
+  } catch (e) {}
+}
+function readAllOpWal(nsKey) {
+  const out = [];
+  if (typeof localStorage === 'undefined') return out;
+  const prefix = nsKey + ':opwal:';
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(prefix)) continue;
+    try {
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        for (const op of arr) {
+          if (op && typeof op.opId === 'string' && op.opId && op.payload && typeof op.payload === 'object') {
+            if (!Number.isSafeInteger(op.order) || op.order < 0) op.order = nextOutboxOrder();
+            out.push({ key: k, raw, op });
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  out.sort((a, b) => (a.op.order - b.op.order) || (a.op.opId < b.op.opId ? -1 : a.op.opId > b.op.opId ? 1 : 0));
+  return out;
+}
+function legacyOutboxKey(nsKey) { return nsKey + ':sync-outbox'; }
+function legacyCursorKey(nsKey) { return nsKey + ':cloud-cursor'; }
+function legacySaveOutboxToLs(nsKey) {
+  if (!isAuthNamespace(nsKey) || typeof localStorage === 'undefined') return;
+  try {
+    const map = _outboxMem[nsKey];
+    const arr = map ? Array.from(map.values()) : [];
+    const k = legacyOutboxKey(nsKey);
+    if (!arr.length) localStorage.removeItem(k);
+    else localStorage.setItem(k, JSON.stringify(arr));
+  } catch (e) {}
+}
+function legacyLoadOutboxFromLs(nsKey) {
+  const out = [];
+  if (!isAuthNamespace(nsKey) || typeof localStorage === 'undefined') return out;
+  try {
+    const raw = localStorage.getItem(legacyOutboxKey(nsKey));
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr;
+    }
+  } catch (e) {}
+  return out;
+}
+
 function legacySyncSaveState() {
   let committed, merged = null, touchedStale = false;
   const journalKey = DB_KEY + ':journal:' + PROGRESS_WRITER;
@@ -152,6 +284,23 @@ function legacySyncSaveState() {
       if (!dbSaved) throw firstErr;
       compactProgressJournals(stale, journalKey);
       try { localStorage.setItem(journalKey, serialized); } catch (retryErr) {}
+    }
+    if (isAuthNamespace(DB_KEY) && committed && committed._progress) {
+      const prevProg = snap.state && snap.state._progress;
+      const frag = { version: 1, cells: {}, counters: {} };
+      const cCells = committed._progress.cells || {};
+      const cCounters = committed._progress.counters || {};
+      for (const k of Object.keys(cCells)) {
+        if (!prevProg || !prevProg.cells || !ProgressState.sameVal(prevProg.cells[k], cCells[k])) frag.cells[k] = cCells[k];
+      }
+      for (const k of Object.keys(cCounters)) {
+        if (!prevProg || !prevProg.counters || !ProgressState.sameVal(prevProg.counters[k], cCounters[k])) frag.counters[k] = cCounters[k];
+      }
+      if (Object.keys(frag.cells).length || Object.keys(frag.counters).length) {
+        const op = makeSyncOp(DB_KEY, 'delta', frag);
+        recordMemOutboxOp(DB_KEY, op, false);
+        legacySaveOutboxToLs(DB_KEY);
+      }
     }
     state = merged; progressSnapshot = progressClone(merged); progressDirtyPending = false;
     try {
@@ -189,6 +338,11 @@ function legacyReplaceProgressState(candidate) {
     const serialized = JSON.stringify(restored);
     localStorage.setItem(DB_KEY, serialized);
     if (localStorage.getItem(DB_KEY) === serialized) compactProgressJournals(snap.journals);
+    if (isAuthNamespace(DB_KEY) && restored && restored._progress) {
+      const op = makeSyncOp(DB_KEY, 'replace', restored._progress);
+      recordMemOutboxOp(DB_KEY, op, true);
+      legacySaveOutboxToLs(DB_KEY);
+    }
     state = restored; progressSnapshot = progressClone(restored); progressDirtyPending = false;
     return true;
   } catch (e) { toast('导入失败：' + e.message + '，原进度已保留'); return false; }
@@ -198,11 +352,55 @@ function legacySwitchProgressNamespace(userId) {
   if (progressDirtyPending && !saveState()) return false;
   const key = userId ? PROGRESS_GUEST_KEY + ':user:' + userId : PROGRESS_GUEST_KEY;
   try {
-    const next = progressNamespaceSnapshot(key).state;
+    let next = progressNamespaceSnapshot(key).state;
+    try {
+      const br = localStorage.getItem(key + ':boot');
+      if (br && !localStorage.getItem(key)) next = applyBootFieldsOntoFallback(next, JSON.parse(br));
+    } catch (e) {}
+    const wal = readWalEntriesFallback(key);
+    if (wal.length) next = applyWalEntriesToStateFallback(next, wal);
     if (DB_KEY !== key) progressNamespaceGeneration++;
     DB_KEY = key; state = next; progressSnapshot = progressClone(next); progressDirtyPending = false;
     return true;
   } catch (e) { toast('账号进度读取失败，当前进度已保留'); return false; }
+}
+function applyBootFieldsOntoFallback(target, bootRaw) {
+  if (!bootRaw || typeof bootRaw !== 'object') return target;
+  if (typeof bootRaw.goal === 'number') target.goal = bootRaw.goal;
+  if (typeof bootRaw.streak === 'number') target.streak = bootRaw.streak;
+  if (typeof bootRaw.lastDate === 'string') target.lastDate = bootRaw.lastDate;
+  if (bootRaw.daily && typeof bootRaw.daily === 'object' && (!target.daily || !target.daily.date)) target.daily = bootRaw.daily;
+  if (Array.isArray(bootRaw.checkins) && (!target.checkins || !target.checkins.length)) target.checkins = bootRaw.checkins.slice();
+  if (bootRaw.settings && typeof bootRaw.settings === 'object') target.settings = Object.assign(target.settings || ProgressState.defaults().settings, bootRaw.settings);
+  return target;
+}
+function readWalEntriesFallback(ns) {
+  const prefix = ns + ':wal:';
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(prefix)) continue;
+    try {
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) parsed.forEach(item => { if (item && typeof item === 'object') out.push({ key: k, raw, entry: item }); });
+    } catch (e) {}
+  }
+  out.sort((a, b) => (a.entry.ts || 0) - (b.entry.ts || 0) || (a.entry.seq || 0) - (b.entry.seq || 0));
+  return out;
+}
+function applyWalEntriesToStateFallback(baseState, walPairs) {
+  if (!walPairs || !walPairs.length) return baseState;
+  let cur = baseState._progress ? baseState : ProgressState.migrate(baseState);
+  let touched = false;
+  for (const pair of walPairs) {
+    const e = pair.entry;
+    if (!e || typeof e !== 'object') continue;
+    if (e.kind === 'replace' && e.state) { cur = ProgressState.merge(cur, ProgressState.migrate(e.state)); touched = false; }
+    else if (e.kind === 'delta' && e.fragment) { if (!cur._progress) cur = ProgressState.migrate(cur); ProgressState.mergeMetaInto(cur._progress, e.fragment); touched = true; }
+  }
+  return touched ? ProgressState.materialize(cur._progress) : cur;
 }
 
 if (!hasIDB) {
@@ -223,6 +421,63 @@ if (!hasIDB) {
   acceptProgressState = legacyAcceptProgressState;
   replaceProgressState = legacyReplaceProgressState;
   switchProgressNamespace = legacySwitchProgressNamespace;
+  globalThis.__ieltsSyncOutbox = {
+    list: async (nsKey) => {
+      const merged = new Map();
+      for (const op of legacyLoadOutboxFromLs(nsKey)) {
+        if (op && op.opId && !isOpAcked(nsKey, op.opId)) merged.set(op.opId, op);
+      }
+      for (const pair of readAllOpWal(nsKey)) {
+        if (pair.op && pair.op.opId && !isOpAcked(nsKey, pair.op.opId)) merged.set(pair.op.opId, pair.op);
+      }
+      if (_outboxMem[nsKey]) {
+        for (const [id, op] of _outboxMem[nsKey].entries()) {
+          if (!isOpAcked(nsKey, id)) merged.set(id, op);
+        }
+      }
+      return Array.from(merged.values()).sort((a, b) => (a.order - b.order) || (a.opId < b.opId ? -1 : a.opId > b.opId ? 1 : 0));
+    },
+    enqueue: async (nsKey, kind, payload) => {
+      if (!isAuthNamespace(nsKey)) return null;
+      const op = makeSyncOp(nsKey, kind, payload);
+      recordMemOutboxOp(nsKey, op, kind === 'replace');
+      legacySaveOutboxToLs(nsKey);
+      return op;
+    },
+    ack: async (nsKey, opIds) => {
+      if (!Array.isArray(opIds) || !opIds.length) return;
+      for (const id of opIds) {
+        markOpAckedInMem(nsKey, id);
+        if (_outboxMem[nsKey]) _outboxMem[nsKey].delete(id);
+      }
+      removeOpWalIds(nsKey, new Set(opIds));
+      legacySaveOutboxToLs(nsKey);
+    },
+    getCursor: async (nsKey) => {
+      if (_cursorMem[nsKey]) return { seq: _cursorMem[nsKey].seq || 0, bootstrapped: !!_cursorMem[nsKey].bootstrapped };
+      try {
+        const raw = localStorage.getItem(legacyCursorKey(nsKey));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Number.isSafeInteger(parsed.seq)) {
+            _cursorMem[nsKey] = { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+            return _cursorMem[nsKey];
+          }
+        }
+      } catch (e) {}
+      return { seq: 0, bootstrapped: false };
+    },
+    setCursor: async (nsKey, seq, bootstrapped) => {
+      const prevSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
+      const next = {
+        seq: Number.isSafeInteger(seq) && seq >= 0 ? Math.max(prevSeq, seq) : prevSeq,
+        bootstrapped: !!bootstrapped || !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped)
+      };
+      _cursorMem[nsKey] = next;
+      try { localStorage.setItem(legacyCursorKey(nsKey), JSON.stringify(next)); } catch (e) {}
+    }
+  };
+  if (typeof window !== 'undefined') window.__ieltsSyncOutbox = globalThis.__ieltsSyncOutbox;
   window.addEventListener('storage', function (event) {
     if (event.storageArea !== localStorage || !(event.key === DB_KEY || (event.key && event.key.startsWith(DB_KEY + ':journal:')))) return;
     try {
@@ -236,7 +491,6 @@ if (!hasIDB) {
   /* ---------------- Browser IndexedDB + O(1) WAL Engine ---------------- */
   let _pendingIdbWipe = false;
   function clearWipeFlag() {
-    _pendingIdbWipe = false;
     try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(WIPE_SESSION_FLAG); } catch (e) {}
   }
   try {
@@ -781,6 +1035,19 @@ if (!hasIDB) {
     });
   }
 
+  async function ensureActiveIdb() {
+    if (_idbUnavailable) return null;
+    if (_idb) return _idb;
+    try {
+      _idb = await openDatabase(5000);
+      return _idb;
+    } catch (e) {
+      _idbUnavailable = true;
+      _idb = null;
+      return null;
+    }
+  }
+
   function clearStoresInTx(tx) {
     for (const name of ['kv', 'words', 'days', 'recite', 'custom_books']) {
       if (tx.objectStoreNames.contains(name)) tx.objectStore(name).clear();
@@ -809,19 +1076,24 @@ if (!hasIDB) {
   }
 
   function deleteNamespaceFromStore(store, nsKey) {
-    return idbReq(store.delete(IDBKeyRange.bound([nsKey], [nsKey + '\u0000'], false, true)));
+    return idbReq(store.delete(IDBKeyRange.bound([nsKey], [nsKey, []], false, false)));
   }
 
-  function enqueueIdbDelta(nsKey, seq, frag, epochSnapshot, hasInlineWal) {
+  function syncOpRange(nsKey) {
+    return IDBKeyRange.bound(['sync_op', nsKey], ['sync_op', nsKey, []], false, false);
+  }
+
+  function enqueueIdbDelta(nsKey, seq, frag, epochSnapshot, hasInlineWal, syncOp) {
     _pendingIdbSaves++;
     _idbQueue = _idbQueue.then(async () => {
-      if (!_idb || _idbUnavailable) return;
+      const db = await ensureActiveIdb();
+      if (!db || _idbUnavailable) return;
       if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
         removeWalSeq(nsKey, seq);
         return;
       }
       const parts = ProgressState.partitionMeta(frag);
-      const tx = _idb.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
+      const tx = db.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
       const kvStore = tx.objectStore('kv');
       const wordStore = tx.objectStore('words');
       const dayStore = tx.objectStore('days');
@@ -853,12 +1125,17 @@ if (!hasIDB) {
         }));
       }
       tasks.push(idbReq(kvStore.put({ k: ['mig', nsKey], done: true, v: 1 })));
+      if (syncOp && isAuthNamespace(nsKey) && !isOpAcked(nsKey, syncOp.opId)) {
+        tasks.push(idbReq(kvStore.put({ k: ['sync_op', nsKey, syncOp.order, syncOp.opId], op: syncOp })));
+      }
       await Promise.all(tasks);
       await idbTxDone(tx);
 
       if ((_replaceEpochs[nsKey] || 0) === epochSnapshot) {
         removeWalSeq(nsKey, seq);
-        if (!hasInlineWal && (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length))) {
+        if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+        if (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length) &&
+            !(_unflushedOpWal[nsKey] && _unflushedOpWal[nsKey].length)) {
           progressDirtyPending = false;
         }
         try { localStorage.setItem(IDB_ACTIVE_KEY, '1'); } catch (e) {}
@@ -872,17 +1149,18 @@ if (!hasIDB) {
     });
   }
 
-  function enqueueIdbReplace(nsKey, seq, fullState, epochSnapshot, hasInlineWal) {
+  function enqueueIdbReplace(nsKey, seq, fullState, epochSnapshot, hasInlineWal, syncOp) {
     const copied = progressClone(fullState);
     _pendingIdbSaves++;
     _idbQueue = _idbQueue.then(async () => {
-      if (!_idb || _idbUnavailable) return;
+      const db = await ensureActiveIdb();
+      if (!db || _idbUnavailable) return;
       if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
         removeWalSeq(nsKey, seq);
         return;
       }
       const parts = ProgressState.partitionMeta(copied._progress);
-      const tx = _idb.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
+      const tx = db.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
       const kvStore = tx.objectStore('kv');
       const wordStore = tx.objectStore('words');
       const dayStore = tx.objectStore('days');
@@ -891,11 +1169,15 @@ if (!hasIDB) {
       await Promise.all([
         deleteNamespaceFromStore(wordStore, nsKey),
         deleteNamespaceFromStore(dayStore, nsKey),
-        deleteNamespaceFromStore(recStore, nsKey)
+        deleteNamespaceFromStore(recStore, nsKey),
+        syncOp ? idbReq(kvStore.delete(syncOpRange(nsKey))) : Promise.resolve()
       ]);
 
       kvStore.put({ k: ['meta', nsKey], cells: parts.kv.cells, counters: parts.kv.counters });
       kvStore.put({ k: ['mig', nsKey], done: true, v: 1 });
+      if (syncOp && isAuthNamespace(nsKey) && !isOpAcked(nsKey, syncOp.opId)) {
+        kvStore.put({ k: ['sync_op', nsKey, syncOp.order, syncOp.opId], op: syncOp });
+      }
       for (const w of Object.keys(parts.words)) wordStore.put({ ns: nsKey, w, cells: parts.words[w].cells, counters: parts.words[w].counters });
       for (const d of Object.keys(parts.days)) dayStore.put({ ns: nsKey, d, cells: parts.days[d].cells, counters: parts.days[d].counters });
       for (const b of Object.keys(parts.recite)) recStore.put({ ns: nsKey, b, cells: parts.recite[b].cells, counters: parts.recite[b].counters });
@@ -903,7 +1185,9 @@ if (!hasIDB) {
 
       if ((_replaceEpochs[nsKey] || 0) === epochSnapshot) {
         removeWalSeq(nsKey, seq);
-        if (!hasInlineWal && (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length))) {
+        if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+        if (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length) &&
+            !(_unflushedOpWal[nsKey] && _unflushedOpWal[nsKey].length)) {
           progressDirtyPending = false;
         }
         try { localStorage.setItem(IDB_ACTIVE_KEY, '1'); } catch (e) {}
@@ -919,8 +1203,9 @@ if (!hasIDB) {
 
   function loadNamespaceFromIdb(nsKey) {
     return _idbQueue.then(async () => {
-      if (!_idb || _idbUnavailable) return null;
-      const rtx = _idb.transaction(['kv', 'words', 'days', 'recite'], 'readonly');
+      const db = await ensureActiveIdb();
+      if (!db || _idbUnavailable) return null;
+      const rtx = db.transaction(['kv', 'words', 'days', 'recite'], 'readonly');
       const kvReq = idbReq(rtx.objectStore('kv').get(['meta', nsKey]));
       const wReq = idbReq(rtx.objectStore('words').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
       const dReq = idbReq(rtx.objectStore('days').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
@@ -966,6 +1251,7 @@ if (!hasIDB) {
       await idbTxDone(rtx);
 
       const idbByNs = Object.create(null);
+      const idbReplaceOrderByNs = Object.create(null);
       const ensureNsBag = (ns) => {
         if (!idbByNs[ns]) idbByNs[ns] = { kv: null, words: [], days: [], recite: [], migDone: false, hasData: false };
         return idbByNs[ns];
@@ -974,6 +1260,22 @@ if (!hasIDB) {
         if (!rec || !Array.isArray(rec.k)) continue;
         const kind = rec.k[0], ns = rec.k[1];
         if (!ns) continue;
+        if (kind === 'sync_op') {
+          if (rec.op && rec.op.opId && !isOpAcked(ns, rec.op.opId)) {
+            const ord = Number.isSafeInteger(rec.op.order) ? rec.op.order : 0;
+            if (ord > _outboxOrder) _outboxOrder = ord;
+            if (rec.op.kind === 'replace') idbReplaceOrderByNs[ns] = Math.max(idbReplaceOrderByNs[ns] || 0, ord);
+            recordMemOutboxOp(ns, rec.op, rec.op.kind === 'replace');
+          }
+          continue;
+        }
+        if (kind === 'cloud_cursor') {
+          const prevSeq = _cursorMem[ns] ? (_cursorMem[ns].seq || 0) : 0;
+          const prevBoot = !!(_cursorMem[ns] && _cursorMem[ns].bootstrapped);
+          const dbSeq = Number.isSafeInteger(rec.seq) && rec.seq >= 0 ? rec.seq : 0;
+          _cursorMem[ns] = { seq: Math.max(prevSeq, dbSeq), bootstrapped: prevBoot || !!rec.bootstrapped };
+          continue;
+        }
         const bag = ensureNsBag(ns);
         if (kind === 'meta') { bag.kv = rec; bag.hasData = true; }
         else if (kind === 'mig' && rec.done) { bag.migDone = true; }
@@ -1050,9 +1352,26 @@ if (!hasIDB) {
         if (walPairs.length) {
           baseState = applyWalEntriesToState(baseState, walPairs);
         }
+        const opWalPairs = readAllOpWal(ns);
+        let latestReplaceOrder = idbReplaceOrderByNs[ns] || 0;
+        for (const pair of opWalPairs) {
+          if (pair.op && pair.op.kind === 'replace' && !isOpAcked(ns, pair.op.opId)) {
+            latestReplaceOrder = Math.max(latestReplaceOrder, pair.op.order || 0);
+          }
+        }
+        const opWalPersist = [];
+        for (const pair of opWalPairs) {
+          if (!pair.op || !pair.op.opId || isOpAcked(ns, pair.op.opId)) continue;
+          const ord = pair.op.order || 0;
+          if (latestReplaceOrder > 0 && ord < latestReplaceOrder) continue;
+          if (ord > _outboxOrder) _outboxOrder = ord;
+          recordMemOutboxOp(ns, pair.op, pair.op.kind === 'replace');
+          opWalPersist.push(pair.op);
+        }
 
         const memCtx = _nsCache[ns];
         const memWal = _unflushedWal[ns];
+        const memSeqAtStart = _walSeq;
         if (epochAtStart > 0 && memCtx && memCtx.state) {
           baseState = ProgressState.migrate(memCtx.state);
         } else if (Array.isArray(memWal) && memWal.length) {
@@ -1060,7 +1379,7 @@ if (!hasIDB) {
         }
 
         const needIdbWrite = lsLegacyFound || walPairs.length > 0 || (Array.isArray(memWal) && memWal.length > 0) || (bag && !bag.migDone) || (epochAtStart > 0);
-        mergedWriteBack.push({ ns, state: baseState, needIdbWrite, walPairs, epochAtStart });
+        mergedWriteBack.push({ ns, state: baseState, needIdbWrite, walPairs, opWalPairs, opWalPersist, hasReplaceOp: latestReplaceOrder > 0, epochAtStart, memSeqAtStart });
       }
 
       // 3. Migrate & merge custom books (preserving corrupt JSON untouched!)
@@ -1123,6 +1442,16 @@ if (!hasIDB) {
 
       for (const item of mergedWriteBack) {
         if ((_replaceEpochs[item.ns] || 0) !== item.epochAtStart) continue;
+        if (item.opWalPersist && item.opWalPersist.length) {
+          if (item.hasReplaceOp) {
+            await idbReq(kvStore.delete(syncOpRange(item.ns)));
+          }
+          for (const op of item.opWalPersist) {
+            if (!isOpAcked(item.ns, op.opId)) {
+              kvStore.put({ k: ['sync_op', item.ns, op.order, op.opId], op });
+            }
+          }
+        }
         if (!item.needIdbWrite) continue;
         const parts = ProgressState.partitionMeta(item.state._progress);
         await Promise.all([
@@ -1148,10 +1477,15 @@ if (!hasIDB) {
       // 5. Commit succeeded -> hydrate memory caches & safely prune ONLY verified-migrated keys
       for (const item of mergedWriteBack) {
         if ((_replaceEpochs[item.ns] || 0) !== item.epochAtStart) continue;
-        makeNamespaceContext(item.ns, item.state);
+        // If another saveState/delta ran in memory while IDB tx was committing, merge instead of overwriting
+        const curMem = _nsCache[item.ns];
+        const finalState = (_walSeq !== item.memSeqAtStart && curMem && curMem.state)
+          ? ProgressState.merge(item.state, curMem.state)
+          : item.state;
+        makeNamespaceContext(item.ns, finalState);
         try {
           if (item.ns === DB_KEY || item.needIdbWrite) {
-            localStorage.setItem(bootKeyFor(item.ns), compactBootPayload(item.state));
+            localStorage.setItem(bootKeyFor(item.ns), compactBootPayload(finalState));
           }
         } catch (e) {}
 
@@ -1163,6 +1497,17 @@ if (!hasIDB) {
         const myWalKey = walKeyFor(item.ns, PROGRESS_WRITER);
         const maxMySeq = Math.max(0, ...item.walPairs.filter(p => p.key === myWalKey && p.entry).map(p => p.entry.seq || 0));
         if (maxMySeq > 0) removeWalSeq(item.ns, maxMySeq);
+
+        if (item.opWalPairs && item.opWalPairs.length) {
+          const seenOpWal = new Set(item.opWalPairs.map(p => p.key));
+          for (const ok of seenOpWal) {
+            const snapRaw = item.opWalPairs.find(p => p.key === ok).raw;
+            try { if (localStorage.getItem(ok) === snapRaw) localStorage.removeItem(ok); } catch (e) {}
+          }
+          if (item.opWalPersist && item.opWalPersist.length) {
+            removeOpWalIds(item.ns, new Set(item.opWalPersist.map(o => o.opId)));
+          }
+        }
       }
 
       for (const [lk, seenVal] of legacyRemoveKeys) {
@@ -1269,7 +1614,7 @@ if (!hasIDB) {
       if (prevCtx && state && !state._progress) {
         try {
           const latest = prevCtx.state;
-          const committed = ProgressState.commit(latest, ProgressState.validate(state), PROGRESS_WRITER, Date.now());
+          const committed = ProgressState.commit(latest, ProgressState.validate(state), PROGRESS_WRITER, Date.now(), { replace: true });
           const seq = ++_walSeq;
           const serialized = JSON.stringify(committed);
           const bootStr = compactBootPayload(committed);
@@ -1290,12 +1635,18 @@ if (!hasIDB) {
           delete _pendingFragByNs[nsKey];
           const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
           const plainCommitted = progressClone(committed);
+          const syncOp = isAuthNamespace(nsKey) ? makeSyncOp(nsKey, 'replace', plainCommitted._progress) : null;
+          let hasInlineOpWal = true;
+          if (syncOp) {
+            recordMemOutboxOp(nsKey, syncOp, true);
+            hasInlineOpWal = writeOpWalSync(nsKey, syncOp, true);
+          }
           const nextCtx = makeNamespaceContext(nsKey, committed);
           state = nextCtx.state;
           progressSnapshot = plainCommitted;
-          progressDirtyPending = !hasInlineWal;
+          progressDirtyPending = !hasInlineWal || !hasInlineOpWal;
           if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', state: plainCommitted });
-          enqueueIdbReplace(nsKey, seq, plainCommitted, epoch, hasInlineWal);
+          enqueueIdbReplace(nsKey, seq, plainCommitted, epoch, hasInlineWal, syncOp);
           return true;
         } catch (e) {
           progressDirtyPending = true;
@@ -1402,20 +1753,27 @@ if (!hasIDB) {
         localStorage.setItem(bootKeyFor(nsKey), bootStr);
       }
       delete _pendingFragByNs[nsKey];
-      progressDirtyPending = !hasInlineWal;
-      progressSnapshot = ctx.state;
+      progressSnapshot = progressClone(ctx.state);
 
       if (hasFrag) {
+        const syncOp = isAuthNamespace(nsKey) ? makeSyncOp(nsKey, 'delta', commitFrag) : null;
+        let hasInlineOpWal = true;
+        if (syncOp) {
+          recordMemOutboxOp(nsKey, syncOp, false);
+          hasInlineOpWal = writeOpWalSync(nsKey, syncOp, false);
+        }
+        progressDirtyPending = !hasInlineWal || !hasInlineOpWal;
         if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'delta', fragment: commitFrag });
-        enqueueIdbDelta(nsKey, seq, commitFrag, _replaceEpochs[nsKey] || 0, hasInlineWal);
+        enqueueIdbDelta(nsKey, seq, commitFrag, _replaceEpochs[nsKey] || 0, hasInlineWal, syncOp);
       } else {
+        progressDirtyPending = !hasInlineWal;
         const mergedFrag = { version: 1, cells: {}, counters: {} };
         for (const item of (_unflushedWal[nsKey] || [])) {
           if (item.fragment) ProgressState.mergeMetaInto(mergedFrag, item.fragment);
         }
         if (Object.keys(mergedFrag.cells).length || Object.keys(mergedFrag.counters).length) {
           if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'delta', fragment: mergedFrag });
-          enqueueIdbDelta(nsKey, seq, mergedFrag, _replaceEpochs[nsKey] || 0, hasInlineWal);
+          enqueueIdbDelta(nsKey, seq, mergedFrag, _replaceEpochs[nsKey] || 0, hasInlineWal, null);
         }
       }
       return true;
@@ -1497,12 +1855,18 @@ if (!hasIDB) {
       delete _pendingFragByNs[nsKey];
       const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
       const plainRestored = progressClone(restored);
+      const syncOp = isAuthNamespace(nsKey) ? makeSyncOp(nsKey, 'replace', plainRestored._progress) : null;
+      let hasInlineOpWal = true;
+      if (syncOp) {
+        recordMemOutboxOp(nsKey, syncOp, true);
+        hasInlineOpWal = writeOpWalSync(nsKey, syncOp, true);
+      }
       const nextCtx = makeNamespaceContext(nsKey, restored);
       state = nextCtx.state;
       progressSnapshot = plainRestored;
-      progressDirtyPending = !hasInlineWal;
+      progressDirtyPending = !hasInlineWal || !hasInlineOpWal;
       if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', state: plainRestored });
-      enqueueIdbReplace(nsKey, seq, plainRestored, epoch, hasInlineWal);
+      enqueueIdbReplace(nsKey, seq, plainRestored, epoch, hasInlineWal, syncOp);
       return true;
     } catch (e) {
       toast('导入失败：' + e.message + '，原进度已保留');
@@ -1523,14 +1887,13 @@ if (!hasIDB) {
         const wal = readWalEntries(key);
         if (wal.length) loaded = applyWalEntriesToState(loaded, wal);
         ctx = makeNamespaceContext(key, loaded);
-        // Trigger async IDB lookup in case another tab populated this namespace after this tab booted
-        loadNamespaceFromIdb(key);
       }
       if (DB_KEY !== key) progressNamespaceGeneration++;
       DB_KEY = key;
       state = ctx.state;
       progressSnapshot = progressClone(ctx.state);
       progressDirtyPending = false;
+      loadNamespaceFromIdb(key);
       return true;
     } catch (e) {
       toast('账号进度读取失败，当前进度已保留');
@@ -1548,12 +1911,43 @@ if (!hasIDB) {
           if (typeof globalThis.syncCustomBooks === 'function') globalThis.syncCustomBooks(_customBooksCache);
           return;
         }
-        if (msg.dbKey !== DB_KEY) return;
+        if (msg.kind === 'outbox_ack' && msg.dbKey && Array.isArray(msg.opIds)) {
+          const ackSet = new Set(msg.opIds);
+          for (const id of ackSet) {
+            markOpAckedInMem(msg.dbKey, id);
+            if (_outboxMem[msg.dbKey]) _outboxMem[msg.dbKey].delete(id);
+          }
+          removeOpWalIds(msg.dbKey, ackSet);
+          return;
+        }
+        if (msg.kind === 'cursor_set' && msg.dbKey) {
+          const prevSeq = _cursorMem[msg.dbKey] ? (_cursorMem[msg.dbKey].seq || 0) : 0;
+          const prevBoot = !!(_cursorMem[msg.dbKey] && _cursorMem[msg.dbKey].bootstrapped);
+          const nextSeq = Number.isSafeInteger(msg.seq) && msg.seq >= 0 ? Math.max(prevSeq, msg.seq) : prevSeq;
+          _cursorMem[msg.dbKey] = { seq: nextSeq, bootstrapped: prevBoot || !!msg.bootstrapped };
+          return;
+        }
+        if (!msg.dbKey) return;
+        if (msg.dbKey !== DB_KEY) {
+          if (_nsCache[msg.dbKey]) {
+            if (msg.kind === 'replace' && msg.state) {
+              const mergedOther = ProgressState.merge(_nsCache[msg.dbKey].state, ProgressState.migrate(msg.state));
+              delete _pendingFragByNs[msg.dbKey];
+              _replaceEpochs[msg.dbKey] = (_replaceEpochs[msg.dbKey] || 0) + 1;
+              makeNamespaceContext(msg.dbKey, mergedOther);
+            } else if (msg.kind === 'delta' && msg.fragment) {
+              applyFragmentToCtx(_nsCache[msg.dbKey], msg.fragment);
+            }
+          }
+          return;
+        }
         let ctx = _nsCache[DB_KEY];
         if (!ctx) ctx = makeNamespaceContext(DB_KEY, state);
         if (msg.kind === 'replace' && msg.state) {
           const merged = ProgressState.merge(ctx.state, ProgressState.migrate(msg.state));
           const plain = progressClone(merged);
+          delete _pendingFragByNs[DB_KEY];
+          _replaceEpochs[DB_KEY] = (_replaceEpochs[DB_KEY] || 0) + 1;
           const nextCtx = makeNamespaceContext(DB_KEY, merged);
           state = nextCtx.state;
           progressSnapshot = plain;
@@ -1562,7 +1956,7 @@ if (!hasIDB) {
         } else if (msg.kind === 'delta' && msg.fragment) {
           applyFragmentToCtx(ctx, msg.fragment);
           state = ctx.state;
-          progressSnapshot = ctx.state;
+          progressSnapshot = progressClone(ctx.state);
           refreshProgressViews();
         }
       } catch (e) {}
@@ -1592,6 +1986,147 @@ if (!hasIDB) {
       }
     } catch (e) { toast('另一标签页的进度读取失败，当前进度已保留'); }
   });
+
+  /* ---------------- Sync Outbox & Cursor Bridge (IDB kv + opWAL) ---------------- */
+  globalThis.__ieltsSyncOutbox = {
+    list: async (nsKey) => {
+      await _idbQueue.catch(() => {});
+      const db = await ensureActiveIdb();
+      const merged = new Map();
+      if (db && !_idbUnavailable) {
+        try {
+          const rtx = db.transaction(['kv'], 'readonly');
+          const recs = await idbReq(rtx.objectStore('kv').getAll(syncOpRange(nsKey)));
+          await idbTxDone(rtx);
+          for (const rec of recs) {
+            if (rec && rec.op && rec.op.opId && !isOpAcked(nsKey, rec.op.opId)) {
+              merged.set(rec.op.opId, rec.op);
+            }
+          }
+        } catch (e) {}
+      } else {
+        for (const op of legacyLoadOutboxFromLs(nsKey)) {
+          if (op && op.opId && !isOpAcked(nsKey, op.opId)) merged.set(op.opId, op);
+        }
+      }
+      for (const pair of readAllOpWal(nsKey)) {
+        if (pair.op && pair.op.opId && !isOpAcked(nsKey, pair.op.opId)) merged.set(pair.op.opId, pair.op);
+      }
+      if (_outboxMem[nsKey]) {
+        for (const [id, op] of _outboxMem[nsKey].entries()) {
+          if (!isOpAcked(nsKey, id)) merged.set(id, op);
+        }
+      }
+      return Array.from(merged.values()).sort((a, b) => (a.order - b.order) || (a.opId < b.opId ? -1 : a.opId > b.opId ? 1 : 0));
+    },
+    enqueue: async (nsKey, kind, payload) => {
+      if (!isAuthNamespace(nsKey)) return null;
+      const op = makeSyncOp(nsKey, kind, payload);
+      const supersede = kind === 'replace';
+      recordMemOutboxOp(nsKey, op, supersede);
+      writeOpWalSync(nsKey, op, supersede);
+      _idbQueue = _idbQueue.then(async () => {
+        const db = await ensureActiveIdb();
+        if (!db || _idbUnavailable || isOpAcked(nsKey, op.opId)) return;
+        const tx = db.transaction(['kv'], 'readwrite');
+        const kvStore = tx.objectStore('kv');
+        if (supersede) {
+          await idbReq(kvStore.delete(syncOpRange(nsKey)));
+        }
+        kvStore.put({ k: ['sync_op', nsKey, op.order, op.opId], op });
+        await idbTxDone(tx);
+        removeOpWalIds(nsKey, new Set([op.opId]));
+      }).catch(() => {});
+      await _idbQueue.catch(() => {});
+      if (_idbUnavailable || !_idb) legacySaveOutboxToLs(nsKey);
+      return op;
+    },
+    ack: async (nsKey, opIds) => {
+      if (!Array.isArray(opIds) || !opIds.length) return;
+      const ackSet = new Set(opIds);
+      for (const id of ackSet) {
+        markOpAckedInMem(nsKey, id);
+        if (_outboxMem[nsKey]) _outboxMem[nsKey].delete(id);
+      }
+      removeOpWalIds(nsKey, ackSet);
+      if (_bc) {
+        try { _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'outbox_ack', dbKey: nsKey, opIds: Array.from(ackSet) }); } catch (e) {}
+      }
+      _idbQueue = _idbQueue.then(async () => {
+        const db = await ensureActiveIdb();
+        if (!db || _idbUnavailable) return;
+        const tx = db.transaction(['kv'], 'readwrite');
+        const kvStore = tx.objectStore('kv');
+        const recs = await idbReq(kvStore.getAll(syncOpRange(nsKey)));
+        for (const rec of recs) {
+          if (rec && rec.op && ackSet.has(rec.op.opId)) {
+            kvStore.delete(rec.k);
+          }
+        }
+        await idbTxDone(tx);
+      }).catch(() => {});
+      await _idbQueue.catch(() => {});
+      if (_idbUnavailable || !_idb) legacySaveOutboxToLs(nsKey);
+    },
+    getCursor: async (nsKey) => {
+      await _idbQueue.catch(() => {});
+      const db = await ensureActiveIdb();
+      if (db && !_idbUnavailable) {
+        try {
+          const rtx = db.transaction(['kv'], 'readonly');
+          const rec = await idbReq(rtx.objectStore('kv').get(['cloud_cursor', nsKey]));
+          await idbTxDone(rtx);
+          if (rec && Number.isSafeInteger(rec.seq)) {
+            const memSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
+            const memBoot = !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped);
+            _cursorMem[nsKey] = { seq: Math.max(memSeq, rec.seq), bootstrapped: memBoot || !!rec.bootstrapped };
+            return _cursorMem[nsKey];
+          }
+        } catch (e) {}
+      }
+      if (_cursorMem[nsKey]) return { seq: _cursorMem[nsKey].seq || 0, bootstrapped: !!_cursorMem[nsKey].bootstrapped };
+      try {
+        const raw = localStorage.getItem(legacyCursorKey(nsKey));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Number.isSafeInteger(parsed.seq)) {
+            _cursorMem[nsKey] = { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+            return { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+          }
+        }
+      } catch (e) {}
+      return { seq: 0, bootstrapped: false };
+    },
+    setCursor: async (nsKey, seq, bootstrapped) => {
+      const prevSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
+      const prevBoot = !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped);
+      const next = {
+        seq: Number.isSafeInteger(seq) && seq >= 0 ? Math.max(prevSeq, seq) : prevSeq,
+        bootstrapped: !!bootstrapped || prevBoot
+      };
+      _cursorMem[nsKey] = next;
+      if (_bc) {
+        try { _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'cursor_set', dbKey: nsKey, seq: next.seq, bootstrapped: next.bootstrapped }); } catch (e) {}
+      }
+      _idbQueue = _idbQueue.then(async () => {
+        const db = await ensureActiveIdb();
+        if (!db || _idbUnavailable) return;
+        const tx = db.transaction(['kv'], 'readwrite');
+        const kvStore = tx.objectStore('kv');
+        const cur = await idbReq(kvStore.get(['cloud_cursor', nsKey]));
+        const curSeq = (cur && Number.isSafeInteger(cur.seq)) ? cur.seq : 0;
+        const stored = { k: ['cloud_cursor', nsKey], seq: Math.max(curSeq, next.seq), bootstrapped: next.bootstrapped || !!(cur && cur.bootstrapped) };
+        _cursorMem[nsKey] = { seq: stored.seq, bootstrapped: stored.bootstrapped };
+        kvStore.put(stored);
+        await idbTxDone(tx);
+      }).catch(() => {});
+      await _idbQueue.catch(() => {});
+      if (_idbUnavailable || !_idb) {
+        try { localStorage.setItem(legacyCursorKey(nsKey), JSON.stringify(_cursorMem[nsKey] || next)); } catch (e) {}
+      }
+    }
+  };
+  if (typeof window !== 'undefined') window.__ieltsSyncOutbox = globalThis.__ieltsSyncOutbox;
 
   /* ---------------- Custom Books IDB Store Bridge ---------------- */
   globalThis.__ieltsCustomBooks = {
@@ -1643,8 +2178,9 @@ if (!hasIDB) {
       if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'custom_books', books: clean });
       _pendingIdbSaves++;
       _idbQueue = _idbQueue.then(async () => {
-        if (!_idb || _idbUnavailable || _customBooksEpoch !== epoch) return;
-        const tx = _idb.transaction(['custom_books', 'kv'], 'readwrite');
+        const db = await ensureActiveIdb();
+        if (!db || _idbUnavailable || _customBooksEpoch !== epoch) return;
+        const tx = db.transaction(['custom_books', 'kv'], 'readwrite');
         const cbStore = tx.objectStore('custom_books');
         cbStore.clear();
         for (const b of clean) cbStore.put(b);

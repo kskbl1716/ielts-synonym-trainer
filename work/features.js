@@ -519,7 +519,7 @@ function bindSettingsEvents(){
   on('#set-import-btn', ()=>{ const f=$('#set-import-file'); if(f) f.click(); });
   const imp = $('#set-import-file');
   if(imp) imp.addEventListener('change', e=>{ if(e.target.files && e.target.files[0] && typeof importProgress==='function') importProgress(e.target.files[0]); e.target.value=''; });
-  on('#set-reset', async ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; state = defaultState(); if(!saveState()) return; learnBook = flashBook = pBook = 'all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); } });
+  on('#set-reset', async ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(typeof replaceProgressState==='function'){ if(!replaceProgressState(defaultState())) return; if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported(); } else { state = defaultState(); if(!saveState()) return; } learnBook = flashBook = pBook = 'all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); } });
 }
 /* ---- 语音设置：口音 + 语速 ---- */
 speak = function(text, rate){

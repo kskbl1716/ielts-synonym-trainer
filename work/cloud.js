@@ -10,6 +10,12 @@
     ? window.__SUPA_CONFIG__
     : { url: SUPABASE_URL, anon: SUPABASE_ANON_KEY };
   var TABLE = 'user_data';
+  var OPS_TABLE = 'user_progress_ops';
+  var OPS_RPC = 'push_progress_ops';
+  var OPS_BATCH_PULL = 200;
+  var OPS_BATCH_PUSH = 200;
+  var incrementalMode = 'auto'; /* 'auto' | 'ops' | 'legacy' */
+  var hasUsedOps = false;
   var client = null;
   var sessionUser = null;
   var pushTimer = null;
@@ -17,6 +23,7 @@
   var generation = 0;
   var syncFlight = null;
   var dirty = false;
+  var dirtyInitialProbe = false;
   var saveRevision = 0;
   var retryTimer = null;
   var retryCount = 0;
@@ -177,7 +184,7 @@
         return '昨天';
       }catch(e){ return ''; }
     }
-    var syncInfo = '<div class="cc-row"><span>🔄 ' + (loadingCloud ? '正在同步' : dirty ? '有本机修改待同步' : '上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b>') + '</span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
+    var syncInfo = '<div class="cc-row"><span>🔄 ' + (loadingCloud ? '正在同步' : (dirty && !dirtyInitialProbe) ? '有本机修改待同步' : '上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b>') + '</span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
     var html = '';
     if(sessionUser){
       html = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">只同步当前账号的进度。未登录时的本机数据单独保留；退出后可查看和导出。清缓存前请确认同步成功或导出备份。</div>' + syncInfo;
@@ -330,19 +337,31 @@
     if(typeof renderBookWordList === 'function' && isViewActive('books')) renderBookWordList();
   }
   var origSaveState = (typeof saveState === 'function') ? saveState : function(){ return false; };
+  function recordFallbackSyncOp(kind){
+    if(window.__ieltsSyncOutbox || !sessionUser || typeof state === 'undefined' || !state) return;
+    var nsKey = 'ielts-syn-trainer-v1:user:' + sessionUser.id;
+    var snap = (state._progress || ProgressState.migrate(state)._progress);
+    getFallbackOutbox().enqueue(nsKey, kind, ProgressState.clone ? ProgressState.clone(snap) : JSON.parse(JSON.stringify(snap)));
+  }
   saveState = function(){
     var saved = origSaveState();
     if(saved === false) return false;
     saveRevision++;
     dirty = true;
+    dirtyInitialProbe = false;
     retryCount = 0;
+    recordFallbackSyncOp('delta');
+    renderCloudCard();
     schedulePush();
     return true;
   };
   window.__ieltsProgressImported = function(){
     saveRevision++;
     dirty = true;
+    dirtyInitialProbe = false;
     retryCount = 0;
+    recordFallbackSyncOp('replace');
+    renderCloudCard();
     schedulePush();
   };
   function schedulePush(){
@@ -369,11 +388,68 @@
     }
     retrySync(token);
   }
-  async function runSync(token){
-    if(window.__ieltsStorageReady){
-      await window.__ieltsStorageReady;
-      if(!active(token)) return;
+  function isIncrementalUnavailableError(err){
+    if(!err) return false;
+    var code = String(err.code || '');
+    var msg = String(err.message || err.details || err.hint || '');
+    if(code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || code === '42883') return true;
+    return /Could not find the (table|function)|relation .* does not exist|function .* does not exist|schema cache/i.test(msg);
+  }
+  function canIncrementalClient(c){
+    if(!c || typeof c.from !== 'function' || typeof c.rpc !== 'function') return false;
+    try{
+      var q = c.from(OPS_TABLE);
+      return !!(q && typeof q.select === 'function' && typeof q.eq === 'function' && typeof q.gt === 'function' && typeof q.order === 'function' && typeof q.limit === 'function');
+    }catch(e){ return false; }
+  }
+  function validateOpPayload(kind, payload){
+    if(!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('invalid_op_payload');
+    var keys = Object.keys(payload);
+    for(var i = 0; i < keys.length; i++){
+      var k = keys[i];
+      if(k !== 'version' && k !== 'cells' && k !== 'counters') throw new Error('invalid_op_payload_key');
     }
+    if(kind !== 'delta' && payload.version !== 1) throw new Error('invalid_op_version');
+    if(payload.version !== undefined && payload.version !== 1) throw new Error('invalid_op_version');
+    if(payload.cells === undefined || !payload.cells || typeof payload.cells !== 'object' || Array.isArray(payload.cells)) throw new Error('invalid_op_cells');
+    if(payload.counters === undefined || !payload.counters || typeof payload.counters !== 'object' || Array.isArray(payload.counters)) throw new Error('invalid_op_counters');
+    if(typeof ProgressState.validateMeta === 'function'){
+      ProgressState.validateMeta({ version: 1, cells: payload.cells, counters: payload.counters });
+    } else if(kind !== 'delta'){
+      ProgressState.materialize(payload);
+    } else {
+      ProgressState.materialize({ version: 1, cells: payload.cells, counters: payload.counters });
+    }
+    return payload;
+  }
+  function getFallbackOutbox(){
+    var memOps = Object.create(null);
+    var cursors = Object.create(null);
+    return {
+      list: async function(nsKey){ return (memOps[nsKey] || []).slice(); },
+      enqueue: async function(nsKey, kind, payload){
+        var op = { opId: 'vm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), kind: kind, payload: payload };
+        if(!memOps[nsKey]) memOps[nsKey] = [];
+        if(kind === 'replace') memOps[nsKey] = [op];
+        else memOps[nsKey].push(op);
+        return op;
+      },
+      ack: async function(nsKey, opIds){
+        if(!memOps[nsKey] || !Array.isArray(opIds)) return;
+        var set = new Set(opIds);
+        memOps[nsKey] = memOps[nsKey].filter(function(o){ return !set.has(o.opId); });
+      },
+      getCursor: async function(nsKey){ return cursors[nsKey] || { seq: 0, bootstrapped: false }; },
+      setCursor: async function(nsKey, seq, bootstrapped){ cursors[nsKey] = { seq: seq, bootstrapped: !!bootstrapped }; }
+    };
+  }
+  var fallbackOutbox = null;
+  function getOutboxApi(){
+    if(window.__ieltsSyncOutbox) return window.__ieltsSyncOutbox;
+    if(!fallbackOutbox) fallbackOutbox = getFallbackOutbox();
+    return fallbackOutbox;
+  }
+  async function runLegacyCasSync(token){
     var c = getClient();
     // A limited CAS loop prevents two devices from overwriting an unseen revision.
     // No unconditional upsert fallback: permission/schema errors must retain local data.
@@ -387,8 +463,9 @@
       if(typeof remote === 'string') remote = JSON.parse(remote);
       // A malformed remote record is an error, never an empty account to overwrite.
       if(row) ProgressState.validate(remote);
+      if(row && !row.updated_at) throw new Error('missing_cloud_revision');
       var merged = remote ? mergeState(remote, state) : ProgressState.migrate(state);
-      if(!acceptProgressState(merged)) throw new Error('local_persistence_failed');
+      if(!acceptProgressState(merged, { fromCloud: true })) throw new Error('local_persistence_failed');
       if(!active(token)) return;
       refreshProgressUI();
       var revision = saveRevision;
@@ -432,12 +509,233 @@
     }
     throw new Error('cloud_revision_conflict');
   }
+  async function runIncrementalSync(token){
+    var c = getClient();
+    var outbox = getOutboxApi();
+    var nsKey = 'ielts-syn-trainer-v1:user:' + token.userId;
+    var cursor = await outbox.getCursor(nsKey);
+    if(!active(token)) return;
+    var scanCursor = (cursor && Number.isSafeInteger(cursor.seq) && cursor.seq >= 0) ? cursor.seq : 0;
+    var bootstrapped = !!(cursor && cursor.bootstrapped);
+    var defaultsMigrated = ProgressState.migrate(ProgressState.defaults());
+
+    for(var round = 0; round < 32; round++){
+      if(!active(token)) return;
+      var latestCur = await outbox.getCursor(nsKey);
+      if(!active(token)) return;
+      if(latestCur && Number.isSafeInteger(latestCur.seq) && latestCur.seq > scanCursor){
+        scanCursor = latestCur.seq;
+      }
+      var pulledOps = [];
+      var pulledOpIds = [];
+      while(true){
+        var res = await c.from(OPS_TABLE)
+          .select('seq,op_id,kind,payload')
+          .eq('user_id', token.userId)
+          .gt('seq', scanCursor)
+          .order('seq', { ascending: true })
+          .limit(OPS_BATCH_PULL);
+        if(!active(token)) return;
+        if(res && res.error){
+          if(!hasUsedOps && incrementalMode === 'auto' && isIncrementalUnavailableError(res.error)){
+            incrementalMode = 'legacy';
+            return await runLegacyCasSync(token);
+          }
+          throw res.error;
+        }
+        var batch = (res && Array.isArray(res.data)) ? res.data : null;
+        if(!batch) throw new Error('invalid_ops_response');
+        incrementalMode = 'ops';
+        hasUsedOps = true;
+        for(var i = 0; i < batch.length; i++){
+          var row = batch[i];
+          if(!row || !Number.isSafeInteger(row.seq) || row.seq <= scanCursor || typeof row.op_id !== 'string' || !row.op_id){
+            throw new Error('invalid_op_row');
+          }
+          if(row.kind !== 'delta' && row.kind !== 'replace' && row.kind !== 'bootstrap'){
+            throw new Error('invalid_op_kind');
+          }
+          var opPayload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+          validateOpPayload(row.kind, opPayload);
+          pulledOps.push({ seq: row.seq, opId: row.op_id, kind: row.kind, payload: opPayload });
+          pulledOpIds.push(row.op_id);
+          scanCursor = row.seq;
+        }
+        if(batch.length < OPS_BATCH_PULL) break;
+      }
+
+      var hasBootstrapOrReplace = pulledOps.some(function(o){ return o.kind === 'bootstrap' || o.kind === 'replace'; });
+      var legacyMigrated = null;
+      if(!bootstrapped && !hasBootstrapOrReplace){
+        var legacyRead = await c.from(TABLE).select('data, updated_at').eq('user_id', token.userId).maybeSingle();
+        if(!active(token)) return;
+        if(legacyRead && legacyRead.error && !isIncrementalUnavailableError(legacyRead.error)){
+          throw legacyRead.error;
+        }
+        var lrow = legacyRead && legacyRead.data;
+        if(lrow && lrow.data != null){
+          try{
+            var lremote = typeof lrow.data === 'string' ? JSON.parse(lrow.data) : lrow.data;
+            ProgressState.validate(lremote);
+            legacyMigrated = ProgressState.migrate(lremote);
+          }catch(legErr){
+            if(pulledOps.length === 0) throw legErr;
+          }
+        }
+      }
+
+      var working = ProgressState.migrate(state);
+      var remoteOnly = legacyMigrated ? ProgressState.migrate(legacyMigrated) : ProgressState.migrate(ProgressState.defaults());
+      if(legacyMigrated){
+        working = ProgressState.merge(legacyMigrated, working);
+      }
+      for(var j = 0; j < pulledOps.length; j++){
+        var op = pulledOps[j];
+        if(op.kind === 'delta'){
+          if(!working._progress) working = ProgressState.migrate(working);
+          ProgressState.mergeMetaInto(working._progress, op.payload);
+          working = ProgressState.materialize(working._progress);
+          ProgressState.mergeMetaInto(remoteOnly._progress, op.payload);
+          remoteOnly = ProgressState.materialize(remoteOnly._progress);
+        } else {
+          var mat = ProgressState.materialize(op.payload);
+          working = ProgressState.merge(working, mat);
+          remoteOnly = ProgressState.merge(remoteOnly, mat);
+        }
+      }
+
+      if(pulledOps.length > 0 || legacyMigrated){
+        if(!acceptProgressState(working, { fromCloud: true })) throw new Error('local_persistence_failed');
+        if(!active(token)) return;
+        refreshProgressUI();
+      }
+      if(pulledOpIds.length > 0){
+        await outbox.ack(nsKey, pulledOpIds);
+        if(!active(token)) return;
+      }
+      if(!bootstrapped){
+        var curPending = await outbox.list(nsKey);
+        if(!active(token)) return;
+        var expectedFromCloudAndOutbox = ProgressState.migrate(remoteOnly);
+        var hasBootstrapPending = false;
+        for(var k = 0; k < curPending.length; k++){
+          var pOp = curPending[k];
+          if(pOp && (pOp.kind === 'replace' || pOp.kind === 'bootstrap')){
+            hasBootstrapPending = true;
+            expectedFromCloudAndOutbox = ProgressState.merge(expectedFromCloudAndOutbox, ProgressState.materialize(pOp.payload));
+          } else if(pOp && pOp.kind === 'delta' && pOp.payload){
+            ProgressState.mergeMetaInto(expectedFromCloudAndOutbox._progress, pOp.payload);
+            expectedFromCloudAndOutbox = ProgressState.materialize(expectedFromCloudAndOutbox._progress);
+          }
+        }
+        var hasUnsyncedPreUpgrade = !(ProgressState.sameVal
+          ? ProgressState.sameVal(expectedFromCloudAndOutbox, working)
+          : JSON.stringify(expectedFromCloudAndOutbox) === JSON.stringify(working));
+        var needLegacySeed = (pulledOps.length === 0 && legacyMigrated && !hasBootstrapPending &&
+          !(ProgressState.sameVal ? ProgressState.sameVal(working, defaultsMigrated) : false));
+        if((hasUnsyncedPreUpgrade || needLegacySeed) && working._progress){
+          await outbox.enqueue(nsKey, 'bootstrap', ProgressState.clone ? ProgressState.clone(working._progress) : working._progress);
+          if(!active(token)) return;
+        }
+        bootstrapped = true;
+      }
+      await outbox.setCursor(nsKey, scanCursor, bootstrapped);
+      if(!active(token)) return;
+
+      var pending = await outbox.list(nsKey);
+      if(!active(token)) return;
+      var revision = saveRevision;
+      if(!pending.length){
+        if(revision !== saveRevision){ dirty = true; continue; }
+        dirty = false;
+        retryCount = 0;
+        localStorage.setItem(syncStampKey(), new Date().toISOString());
+        return;
+      }
+
+      var needsPullBeforeFinish = false;
+      var pushRounds = 0;
+      while(pending.length && pushRounds < 32){
+        pushRounds++;
+        var chunk = pending.slice(0, OPS_BATCH_PUSH);
+        var rpcRes = await c.rpc(OPS_RPC, {
+          p_ops: chunk.map(function(o){
+            return { op_id: o.opId, kind: o.kind, payload: o.payload };
+          })
+        });
+        if(!active(token)) return;
+        if(rpcRes && rpcRes.error){
+          if(!hasUsedOps && incrementalMode === 'auto' && isIncrementalUnavailableError(rpcRes.error)){
+            incrementalMode = 'legacy';
+            return await runLegacyCasSync(token);
+          }
+          throw rpcRes.error;
+        }
+        var rdata = rpcRes && rpcRes.data;
+        if(!rdata || !Array.isArray(rdata.acked)) throw new Error('invalid_rpc_response');
+        incrementalMode = 'ops';
+        hasUsedOps = true;
+        var ackedSet = new Set(rdata.acked);
+        var allChunkAcked = chunk.every(function(o){ return ackedSet.has(o.opId); });
+        if(rdata.acked.length > 0){
+          await outbox.ack(nsKey, rdata.acked);
+          if(!active(token)) return;
+        }
+        if(!allChunkAcked){
+          throw new Error('incomplete_rpc_ack');
+        }
+        if(rdata.min_new_seq == null){
+          if(Number.isSafeInteger(rdata.head_seq) && rdata.head_seq > scanCursor){
+            needsPullBeforeFinish = true;
+            break;
+          }
+        } else if(Number.isSafeInteger(rdata.min_new_seq) && Number.isSafeInteger(rdata.max_new_seq) && rdata.min_new_seq === scanCursor + 1){
+          scanCursor = rdata.max_new_seq;
+          await outbox.setCursor(nsKey, scanCursor, bootstrapped);
+          if(!active(token)) return;
+        } else {
+          needsPullBeforeFinish = true;
+          break;
+        }
+        pending = await outbox.list(nsKey);
+        if(!active(token)) return;
+      }
+
+      if(needsPullBeforeFinish || revision !== saveRevision || pending.length > 0){
+        dirty = true;
+        continue;
+      }
+      var finalPending = await outbox.list(nsKey);
+      if(!active(token)) return;
+      if(finalPending.length > 0 || revision !== saveRevision){
+        dirty = true;
+        continue;
+      }
+      dirty = false;
+      retryCount = 0;
+      localStorage.setItem(syncStampKey(), new Date().toISOString());
+      return;
+    }
+    throw new Error('cloud_sync_round_limit');
+  }
+  async function runSync(token){
+    if(window.__ieltsStorageReady){
+      await window.__ieltsStorageReady;
+      if(!active(token)) return;
+    }
+    var c = getClient();
+    if(incrementalMode === 'legacy' || !canIncrementalClient(c)){
+      incrementalMode = 'legacy';
+      return await runLegacyCasSync(token);
+    }
+    return await runIncrementalSync(token);
+  }
   function synchronize(){
     var c = getClient();
     if(!c || !sessionUser) return Promise.resolve(false);
     if(syncFlight) return syncFlight.promise;
-    clearTimeout(pushTimer);
-    clearTimeout(retryTimer);
+    clearTimeout(pushTimer); pushTimer = null;
+    clearTimeout(retryTimer); retryTimer = null;
     var token = syncToken();
     var flight = { token: token, promise: null };
     syncFlight = flight;
@@ -472,18 +770,31 @@
       syncFlight = null; loadingCloud = false; retryCount = 0;
       if(typeof cancelLearningSession === 'function') cancelLearningSession();
       if(!switchProgressNamespace(nextId || null)){
-        sessionUser = null;
-        dirty = false;
-        window.__CURRENT_USER_EMAIL__ = '';
-        var cl = getClient();
-        if(cl && cl.auth && typeof cl.auth.signOut === 'function'){
-          try{ Promise.resolve(cl.auth.signOut()).catch(function(){}); }catch(e){}
+        if(!previousId){
+          sessionUser = null;
+          dirty = false;
+          window.__CURRENT_USER_EMAIL__ = '';
+          var cl = getClient();
+          if(cl && cl.auth && typeof cl.auth.signOut === 'function'){
+            try{ Promise.resolve(cl.auth.signOut()).catch(function(){}); }catch(e){}
+          }
         }
-        toast('无法读取当前账号的本机数据，请导出备份后重试；没有上传其他账号数据。');
+        toast('无法切换当前账号的本机数据，请先导出备份或重试存储保存。');
         renderAuthUI(); renderCloudCard();
         return;
       }
+      if(!nextId){ incrementalMode = 'auto'; hasUsedOps = false; }
       dirty = !!nextId;
+      dirtyInitialProbe = !!nextId;
+      if(nextId){
+        var nextNs = 'ielts-syn-trainer-v1:user:' + nextId;
+        getOutboxApi().list(nextNs).then(function(list){
+          if(sessionUser && sessionUser.id === nextId && list && list.length){
+            dirtyInitialProbe = false;
+            renderCloudCard();
+          }
+        }).catch(function(){});
+      }
       saveRevision++;
       if(typeof sett === 'function'){
         var bk = (sett() && sett().book) || 'all';

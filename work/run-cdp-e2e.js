@@ -28,6 +28,7 @@ const DEFAULT_SUITES = [
   'e2e-audit-fixes',
   'e2e-idb-migration',
   'e2e-sharding-lazy',
+  'e2e-incremental-sync',
 ];
 
 const MIME_TYPES = {

@@ -1,0 +1,627 @@
+'use strict';
+/* Incremental sync state-machine, outbox WAL & SQL contract tests. No real HTTP. */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('node:assert/strict');
+const P = require('./progress-state.js');
+
+const ROOT = path.resolve(__dirname, '..');
+const clone = x => JSON.parse(JSON.stringify(x));
+const runtimeSrc = fs.readFileSync(path.join(__dirname, 'progress-runtime.js'), 'utf8');
+const cloudSrcOriginal = fs.readFileSync(path.join(__dirname, 'cloud.js'), 'utf8');
+const cloudSrc = cloudSrcOriginal.replace(
+  '  init();\n})();',
+  '  window.cloudTest={onAuth,pushNow,loadFromCloud,initAuth,get:()=>({generation,dirty,loadingCloud,retryCount,user:sessionUser,mode:incrementalMode}),};\n})();'
+);
+assert.notEqual(cloudSrc, cloudSrcOriginal, 'cloudTest hook failed');
+
+const tick = () => new Promise(r => setImmediate(r));
+function deferred() { let resolve; const promise = new Promise(r => resolve = r); return { promise, resolve }; }
+
+function makeLocalStorage(seedObj) {
+  const map = new Map(Object.entries(seedObj || {}));
+  return {
+    get length() { return map.size; },
+    key(i) { return Array.from(map.keys())[i] ?? null; },
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); },
+    clear() { map.clear(); },
+    _raw: map
+  };
+}
+
+function createIncrementalServer(seed) {
+  const legacyRows = new Map(Object.entries((seed && seed.legacy) || {}).map(([id, data]) => [
+    id, { data: clone(data), updated_at: '2026-12-01T00:00:00.000Z' }
+  ]));
+  const opsByUser = new Map();
+  if (seed && seed.ops) {
+    for (const [uid, arr] of Object.entries(seed.ops)) {
+      opsByUser.set(uid, arr.map(o => clone(o)));
+    }
+  }
+  return {
+    legacyRows,
+    opsByUser,
+    requests: [],
+    gate: null,
+    fail: false,
+    denyOps: false,
+    schemaMissingOps: false,
+    malformedOpNext: false,
+    pushDropAfterCommit: false,
+    activeUser: null,
+    createClient(uidBox) {
+      const srv = this;
+      return {
+        auth: {
+          getSession: () => Promise.resolve({ data: { session: null } }),
+          onAuthStateChange: () => {}
+        },
+        rpc: async (fnName, params) => {
+          srv.requests.push({ kind: 'rpc', fnName, params: clone(params), userId: uidBox.current });
+          if (srv.gate) await srv.gate({ kind: 'rpc', fnName, userId: uidBox.current, params });
+          if (srv.fail) return { error: { code: 'NETWORK', message: 'Failed to fetch' } };
+          if (srv.schemaMissingOps) return { error: { code: 'PGRST202', message: 'Could not find the function public.' + fnName + ' in the schema cache' } };
+          if (srv.denyOps) return { error: { code: '42501', message: 'permission denied' } };
+          if (fnName !== 'push_progress_ops') return { error: { code: 'PGRST202', message: 'unknown rpc' } };
+          const uid = uidBox.current;
+          if (!uid) return { error: { code: '42501', message: 'not_authenticated' } };
+          const list = srv.opsByUser.get(uid) || [];
+          let headSeq = list.length ? list[list.length - 1].seq : 0;
+          let minNew = null, maxNew = null;
+          const acked = [];
+          const pOps = (params && params.p_ops) || [];
+          for (const item of pOps) {
+            const existing = list.find(x => x.op_id === item.op_id);
+            if (existing) {
+              acked.push(item.op_id);
+              continue;
+            }
+            headSeq++;
+            list.push({
+              seq: headSeq,
+              op_id: item.op_id,
+              kind: item.kind,
+              payload: clone(item.payload),
+              created_at: '2026-12-13T10:00:00.000Z'
+            });
+            if (minNew === null) minNew = headSeq;
+            maxNew = headSeq;
+            acked.push(item.op_id);
+          }
+          srv.opsByUser.set(uid, list);
+          if (srv.pushDropAfterCommit) {
+            srv.pushDropAfterCommit = false;
+            return { error: { code: 'NETWORK', message: 'network drop after commit' } };
+          }
+          return { data: { head_seq: headSeq, min_new_seq: minNew, max_new_seq: maxNew, acked }, error: null };
+        },
+        from: (table) => {
+          const req = { kind: 'read', table, filters: {}, _gt: null, _limit: 1000, _orderAsc: true };
+          const runQuery = async () => {
+            const uid = req.filters.user_id || uidBox.current;
+            srv.requests.push(clone({ ...req, userId: uid }));
+            if (srv.gate) await srv.gate({ ...req, userId: uid });
+            if (srv.fail) return { error: { code: 'NETWORK', message: 'Failed to fetch' } };
+            if (table === 'user_progress_ops') {
+              if (srv.schemaMissingOps) {
+                return { error: { code: 'PGRST205', message: "Could not find the table 'public.user_progress_ops' in the schema cache" } };
+              }
+              if (srv.denyOps) return { error: { code: '42501', message: 'permission denied' } };
+              if (srv.malformedOpNext) {
+                srv.malformedOpNext = false;
+                return { data: [{ seq: 1, op_id: 'bad-op', kind: 'delta', payload: { cells: { '["bad"]': { value: 1, clock: [1, 0, 'x'] } }, counters: {} } }], error: null };
+              }
+              const list = (srv.opsByUser.get(uid) || []).filter(r => req._gt === null ? true : r.seq > req._gt);
+              list.sort((a, b) => req._orderAsc ? (a.seq - b.seq) : (b.seq - a.seq));
+              return { data: clone(list.slice(0, req._limit)), error: null };
+            }
+            // legacy user_data
+            const row = srv.legacyRows.get(uid);
+            if (req.kind === 'read') return { data: row ? clone(row) : null, error: null };
+            if (srv.denyOps) return { error: { code: '42501' } };
+            if (req.kind === 'insert') {
+              if (row) return { error: { code: '23505' } };
+              srv.legacyRows.set(uid, clone(req.payload));
+              return { data: [{ updated_at: req.payload.updated_at }], error: null };
+            }
+            if (!row || row.updated_at !== req.filters.updated_at) return { data: [], error: null };
+            srv.legacyRows.set(uid, clone(req.payload));
+            return { data: [{ updated_at: req.payload.updated_at }], error: null };
+          };
+          const q = {
+            select() { return q; },
+            eq(k, v) { req.filters[k] = v; return q; },
+            gt(k, v) { if (k === 'seq') req._gt = v; return q; },
+            order(_k, o) { req._orderAsc = !(o && o.ascending === false); return q; },
+            limit(n) { req._limit = n; return q; },
+            maybeSingle() { return runQuery(); },
+            update(payload) { req.kind = 'update'; req.payload = clone(payload); return q; },
+            insert(payload) { req.kind = 'insert'; req.payload = clone(payload); return q; },
+            then(res, rej) { return runQuery().then(res, rej); }
+          };
+          return q;
+        }
+      };
+    }
+  };
+}
+
+function createHarness(srv, lsSeed) {
+  const ls = makeLocalStorage(lsSeed);
+  const uidBox = { current: null };
+  const listeners = new Map();
+  const timers = new Map();
+  let nextTimerId = 0;
+  const notices = [];
+  const client = srv.createClient(uidBox);
+
+  const win = {
+    __SUPA_CONFIG__: { url: 'https://synthetic.invalid', anon: 'mock' },
+    supabase: { createClient: () => client },
+    addEventListener(n, f) { listeners.set(n, f); },
+    ProgressState: P
+  };
+  const ctx = {
+    window: win,
+    globalThis: null,
+    document: { hidden: false, getElementById: () => null, querySelector: () => null, addEventListener(n, f) { listeners.set(n, f); } },
+    localStorage: ls,
+    ProgressState: P,
+    toast: (m) => notices.push(m),
+    console: { log() {}, warn() {}, error() {} },
+    setTimeout(f, delay) { const id = ++nextTimerId; timers.set(id, { f, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    fetch: () => { throw Error('HTTP forbidden'); },
+    cancelLearningSession() {},
+    Math, Date, JSON, Array, Object, Set, Map, String, Number, Boolean, Error, Promise, RegExp, parseInt, parseFloat, isNaN
+  };
+  ctx.globalThis = ctx;
+  ctx.window.window = ctx.window;
+
+  vm.createContext(ctx);
+  vm.runInContext(runtimeSrc, ctx);
+  // Expose runtime bindings to cloud IIFE inside ctx
+  vm.runInContext(`
+    if (typeof window.__ieltsSyncOutbox === 'undefined' && typeof globalThis.__ieltsSyncOutbox !== 'undefined') {
+      window.__ieltsSyncOutbox = globalThis.__ieltsSyncOutbox;
+    }
+    var __progressBindings = { callSaveState: () => saveState(), callReplaceProgressState: (c) => replaceProgressState(c), getState: () => state, setState: (v) => { state = v; } };
+  `, ctx);
+  vm.runInContext(cloudSrc, ctx);
+
+  return {
+    get state() { return ctx.__progressBindings.getState(); },
+    ctx,
+    ls,
+    win,
+    notices,
+    timers,
+    a: win.cloudTest,
+    auth(id) {
+      uidBox.current = id || null;
+      win.cloudTest.onAuth(id ? 'SIGNED_IN' : 'SIGNED_OUT', id ? { user: { id, email: id + '@example.invalid' } } : null);
+    },
+    sync() { return win.cloudTest.loadFromCloud(); },
+    edit(fn) {
+      fn(ctx.__progressBindings.getState());
+      return ctx.__progressBindings.callSaveState();
+    },
+    replace(candidate) {
+      const ok = ctx.__progressBindings.callReplaceProgressState(candidate);
+      if (ok && typeof ctx.window.__ieltsProgressImported === 'function') ctx.window.__ieltsProgressImported();
+      return ok;
+    },
+    async fireOnline() {
+      const fn = listeners.get('online');
+      if (fn) { fn(); await tick(); }
+    },
+    clearTimers() { timers.clear(); }
+  };
+}
+
+const checks = [];
+async function check(name, fn) { await fn(); checks.push(name); }
+
+async function main() {
+  // 1. SQL schema contract verification
+  await check('1-sql-migration-contract-complete', async () => {
+    const sql = fs.readFileSync(path.join(ROOT, 'work', 'supabase-incremental-sync.sql'), 'utf8');
+    assert(sql.includes('CREATE TABLE IF NOT EXISTS public.user_sync_state'));
+    assert(sql.includes('CREATE TABLE IF NOT EXISTS public.user_progress_ops'));
+    assert(sql.includes('CONSTRAINT user_progress_ops_uid_op_key UNIQUE (user_id, op_id)'));
+    assert(sql.includes('CONSTRAINT user_progress_ops_uid_seq_key UNIQUE (user_id, seq)'));
+    assert(sql.includes('CREATE OR REPLACE FUNCTION public.push_progress_ops(p_ops JSONB)'));
+    assert(sql.includes('SECURITY DEFINER'));
+    assert(sql.includes('REVOKE INSERT, UPDATE, DELETE ON TABLE public.user_progress_ops FROM PUBLIC, anon, authenticated'));
+    assert(sql.includes('REVOKE ALL ON FUNCTION public.push_progress_ops(JSONB) FROM PUBLIC, anon'));
+    assert(sql.includes('octet_length(v_payload::text) <= 4194304') || sql.includes('v_payload_bytes > 4194304'));
+    assert(sql.includes('pg_advisory_xact_lock'));
+    assert(sql.includes('auth.uid() = user_id'));
+  });
+
+  // 2. Concurrent offline increments on SAME word & payload stays compact delta
+  await check('2-dual-offline-same-word-and-small-delta-payload', async () => {
+    const seedStats = {};
+    for (let i = 0; i < 400; i++) seedStats['word_' + i] = { seen: 3, correct: 2, wrong: 1 };
+    seedStats.delve = { seen: 10, correct: 10, wrong: 0 };
+    const baseline = P.migrate({ ...P.defaults(), stats: seedStats });
+    const srv = createIncrementalServer({
+      ops: {
+        A: [{ seq: 1, op_id: 'seed-1', kind: 'bootstrap', payload: baseline._progress, created_at: '2026-12-01T00:00:00.000Z' }]
+      }
+    });
+    const devA = createHarness(srv);
+    const devB = createHarness(srv);
+    devA.auth('A'); devB.auth('A');
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+
+    devA.edit(s => { s.stats.delve.seen++; s.stats.delve.correct++; s.wordbook.push('alpha'); });
+    devB.edit(s => { s.stats.delve.seen++; s.stats.delve.correct++; s.wordbook.push('beta'); });
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+    assert.equal(await devA.sync(), true);
+
+    assert.equal(devA.state.stats.delve.seen, 12);
+    assert.equal(devA.state.stats.delve.correct, 12);
+    assert.equal(devB.state.stats.delve.seen, 12);
+    assert(devA.state.wordbook.includes('alpha') && devA.state.wordbook.includes('beta'));
+    assert(devB.state.wordbook.includes('alpha') && devB.state.wordbook.includes('beta'));
+
+    const rpcs = srv.requests.filter(r => r.kind === 'rpc');
+    assert.equal(rpcs.length, 2);
+    for (const r of rpcs) {
+      assert.equal(r.params.p_ops[0].kind, 'delta');
+      assert(JSON.stringify(r.params.p_ops[0]).length < 2500, 'delta op payload too large: ' + JSON.stringify(r.params.p_ops[0]).length);
+    }
+  });
+
+  // 3. Idempotent retry after post-commit network drop
+  await check('3-idempotent-op-retry-on-post-commit-drop', async () => {
+    const srv = createIncrementalServer();
+    const dev = createHarness(srv);
+    dev.auth('A');
+    assert.equal(await dev.sync(), true);
+
+    dev.edit(s => { s.stats.delve = { seen: 1, correct: 1, wrong: 0 }; });
+    srv.pushDropAfterCommit = true;
+    assert.equal(await dev.sync(), false);
+    assert.equal(dev.a.get().dirty, true);
+    assert.equal(srv.opsByUser.get('A').length, 1);
+    const pendingBeforeRetry = await dev.ctx.window.__ieltsSyncOutbox.list('ielts-syn-trainer-v1:user:A');
+    assert.equal(pendingBeforeRetry.length, 1);
+
+    // Retry succeeds via pull ack or idempotent push without incrementing seen twice
+    assert.equal(await dev.sync(), true);
+    assert.equal(dev.state.stats.delve.seen, 1);
+    assert.equal(srv.opsByUser.get('A').length, 1);
+    const pendingAfter = await dev.ctx.window.__ieltsSyncOutbox.list('ielts-syn-trainer-v1:user:A');
+    assert.equal(pendingAfter.length, 0);
+  });
+
+  // 4. Interleaved concurrent push detects min_new_seq gap and pulls skipped op
+  await check('4-concurrent-push-interleaving-never-skips-seq', async () => {
+    const srv = createIncrementalServer();
+    const devA = createHarness(srv);
+    const devB = createHarness(srv);
+    devA.auth('A'); devB.auth('A');
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+
+    devA.edit(s => { s.wordbook.push('fromA'); });
+    devB.edit(s => { s.wordbook.push('fromB'); });
+
+    const gate = deferred();
+    let blockedOnce = false;
+    srv.gate = async (r) => {
+      if (r.kind === 'rpc' && !blockedOnce) { blockedOnce = true; await gate.promise; }
+    };
+    const pA = devA.sync();
+    await tick();
+    // Wait until A passes pull and blocks right at RPC, then B pushes ahead of A!
+    assert.equal(await devB.sync(), true);
+    gate.resolve();
+    assert.equal(await pA, true);
+
+    assert(devA.state.wordbook.includes('fromA') && devA.state.wordbook.includes('fromB'));
+    const curA = await devA.ctx.window.__ieltsSyncOutbox.getCursor('ielts-syn-trainer-v1:user:A');
+    assert.equal(curA.seq, 2);
+  });
+
+  // 5. Same-timestamp >200 ops pagination boundary pulls all pages without drop
+  await check('5-pagination-over-200-same-timestamp-ops', async () => {
+    const ops = [];
+    let prev = P.migrate(P.defaults());
+    for (let i = 1; i <= 250; i++) {
+      const next = P.clone(prev);
+      next.wordbook.push('pw_' + i);
+      const out = P.commitDelta(next, P.flat(prev), { words: ['pw_' + i] }, 'seed-dev', 1700000000000 + i);
+      ops.push({ seq: i, op_id: 'bulk-' + i, kind: 'delta', payload: out.fragment, created_at: '2026-12-13T00:00:00.000Z' });
+      prev = out.state;
+    }
+    const srv = createIncrementalServer({ ops: { A: ops } });
+    const dev = createHarness(srv);
+    dev.auth('A');
+    assert.equal(await dev.sync(), true);
+    assert.equal(dev.state.wordbook.length, 250);
+    assert(dev.state.wordbook.includes('pw_1') && dev.state.wordbook.includes('pw_200') && dev.state.wordbook.includes('pw_250'));
+    const cur = await dev.ctx.window.__ieltsSyncOutbox.getCursor('ielts-syn-trainer-v1:user:A');
+    assert.equal(cur.seq, 250);
+  });
+
+  // 6. Offline deletions, reset to default, and backup restore lowering counts
+  await check('6-offline-deletions-resets-and-backup-restore', async () => {
+    const init = P.migrate({
+      ...P.defaults(),
+      wordbook: ['keep', 'remove_me'],
+      goal: 60,
+      stats: { delve: { seen: 20, correct: 15, wrong: 5 } },
+      settings: { ...P.defaults().settings, theme: 'light' }
+    });
+    const srv = createIncrementalServer({
+      ops: { A: [{ seq: 1, op_id: 'init-1', kind: 'bootstrap', payload: init._progress, created_at: '2026-12-13T00:00:00.000Z' }] }
+    });
+    const devA = createHarness(srv);
+    const devB = createHarness(srv);
+    devA.auth('A'); devB.auth('A');
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+
+    // Offline delete + setting reset on A while B has stale pre-restore answer
+    srv.fail = true;
+    devA.edit(s => {
+      s.wordbook = s.wordbook.filter(w => w !== 'remove_me');
+      s.goal = 30;
+      s.settings.theme = 'dark';
+    });
+    assert.equal(await devA.sync(), false);
+    srv.fail = false;
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+    assert(!devB.state.wordbook.includes('remove_me'));
+    assert.equal(devB.state.goal, 30);
+    assert.equal(devB.state.settings.theme, 'dark');
+
+    // Now B is offline with an unpushed old answer; A restores a lower backup count (seen: 5)
+    srv.fail = true;
+    devB.edit(s => { s.stats.delve.seen++; s.stats.delve.correct++; });
+    srv.fail = false;
+    assert.equal(devA.replace({ stats: { delve: { seen: 5, correct: 5, wrong: 0 } }, daily: { date: '', count: 0 }, wordbook: ['keep'] }), true);
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+    assert.equal(await devA.sync(), true);
+    // B's stale pre-restore increment cannot resurrect 20 -> converges cleanly to 5
+    assert.equal(devB.state.stats.delve.seen, 5);
+    assert.equal(devA.state.stats.delve.seen, 5);
+
+    // Post-restore increment converges normally (5 + 1 = 6)
+    devB.edit(s => { s.stats.delve.seen++; s.stats.delve.correct++; });
+    assert.equal(await devB.sync(), true);
+    assert.equal(await devA.sync(), true);
+    assert.equal(devA.state.stats.delve.seen, 6);
+  });
+
+  // 7. Zero-loss bootstrap from legacy user_data & pre-upgrade offline user namespace
+  await check('7-legacy-user-data-and-preupgrade-bootstrap', async () => {
+    const legacyCloud = { ...P.defaults(), wordbook: ['from-legacy-cloud'], stats: { lucid: { seen: 4, correct: 4, wrong: 0 } } };
+    const preUpgradeLocal = P.migrate({ ...P.defaults(), wordbook: ['preupgrade-local'] });
+    const srv = createIncrementalServer({ legacy: { A: legacyCloud } });
+    const devA = createHarness(srv, { 'ielts-syn-trainer-v1:user:A': JSON.stringify(preUpgradeLocal) });
+    devA.auth('A');
+    assert.equal(await devA.sync(), true);
+    assert(devA.state.wordbook.includes('from-legacy-cloud'));
+    assert(devA.state.wordbook.includes('preupgrade-local'));
+    assert(srv.opsByUser.get('A').length >= 1);
+
+    const devB = createHarness(srv);
+    devB.auth('A');
+    assert.equal(await devB.sync(), true);
+    assert(devB.state.wordbook.includes('from-legacy-cloud'));
+    assert(devB.state.wordbook.includes('preupgrade-local'));
+  });
+
+  // 8. Missing user_progress_ops table falls back cleanly to legacy CAS; 42501 / malformed fail closed
+  await check('8-schema-missing-fallback-and-security-fail-closed', async () => {
+    const fallbackSrv = createIncrementalServer({ legacy: { A: { ...P.defaults(), wordbook: ['cas-seed'] } } });
+    fallbackSrv.schemaMissingOps = true;
+    const hFallback = createHarness(fallbackSrv);
+    hFallback.auth('A');
+    assert.equal(await hFallback.sync(), true);
+    assert.equal(hFallback.a.get().mode, 'legacy');
+    assert(hFallback.state.wordbook.includes('cas-seed'));
+    hFallback.edit(s => { s.wordbook.push('cas-edit'); });
+    assert.equal(await hFallback.sync(), true);
+    assert(fallbackSrv.legacyRows.get('A').data.wordbook.includes('cas-edit'));
+
+    // Permission denied must NEVER fallback to user_data and must retain outbox ops
+    const deniedSrv = createIncrementalServer();
+    deniedSrv.denyOps = true;
+    const hDenied = createHarness(deniedSrv);
+    hDenied.auth('A');
+    hDenied.edit(s => { s.wordbook.push('keep-pending'); });
+    assert.equal(await hDenied.sync(), false);
+    assert.notEqual(hDenied.a.get().mode, 'legacy');
+    const pendingDenied = await hDenied.ctx.window.__ieltsSyncOutbox.list('ielts-syn-trainer-v1:user:A');
+    assert.equal(pendingDenied.length, 1);
+
+    // Malformed op fails closed without advancing cursor
+    const badSrv = createIncrementalServer();
+    badSrv.malformedOpNext = true;
+    const hBad = createHarness(badSrv);
+    hBad.auth('A');
+    assert.equal(await hBad.sync(), false);
+    const curBad = await hBad.ctx.window.__ieltsSyncOutbox.getCursor('ielts-syn-trainer-v1:user:A');
+    assert.equal(curBad.seq, 0);
+  });
+
+  // 9. Account switch A -> guest -> B isolates outbox, cursor & late async response
+  await check('9-account-switch-isolates-outbox-and-late-response', async () => {
+    const srv = createIncrementalServer({
+      ops: {
+        A: [{ seq: 1, op_id: 'a-1', kind: 'bootstrap', payload: P.migrate({ ...P.defaults(), wordbook: ['only-A'] })._progress, created_at: '2026-12-13T00:00:00.000Z' }],
+        B: [{ seq: 1, op_id: 'b-1', kind: 'bootstrap', payload: P.migrate({ ...P.defaults(), wordbook: ['only-B'] })._progress, created_at: '2026-12-13T00:00:00.000Z' }]
+      }
+    });
+    const gate = deferred();
+    let held = false;
+    srv.gate = async (r) => {
+      if (r.table === 'user_progress_ops' && r.userId === 'A' && !held) { held = true; await gate.promise; }
+    };
+    const h = createHarness(srv, { 'ielts-syn-trainer-v1': JSON.stringify({ ...P.defaults(), wordbook: ['guest-keep'] }) });
+    h.auth('A');
+    const pendingA = h.sync();
+    await tick();
+    h.auth(null);
+    assert(h.state.wordbook.includes('guest-keep'));
+    h.auth('B');
+    assert.equal(await h.sync(), true);
+    gate.resolve();
+    await pendingA;
+    assert(h.state.wordbook.includes('only-B'));
+    assert(!h.state.wordbook.includes('only-A'));
+    assert(!h.state.wordbook.includes('guest-keep'));
+    assert.equal((srv.opsByUser.get('B') || []).some(o => JSON.stringify(o).includes('only-A')), false);
+  });
+
+  // 10. Reload recovery via persisted localStorage opWal & cursor before sync
+  await check('10-outbox-survives-simulated-reload-before-online', async () => {
+    const srv = createIncrementalServer();
+    srv.fail = true;
+    const dev1 = createHarness(srv);
+    dev1.auth('A');
+    dev1.edit(s => { s.wordbook.push('offline-unsynced'); s.stats.vital = { seen: 2, correct: 2, wrong: 0 }; });
+    assert.equal(await dev1.sync(), false);
+
+    // Boot fresh runtime instance inheriting localStorage state (like browser reload)
+    const snapshotLs = Object.fromEntries(dev1.ls._raw.entries());
+    srv.fail = false;
+    const dev2 = createHarness(srv, snapshotLs);
+    dev2.auth('A');
+    assert(dev2.state.wordbook.includes('offline-unsynced'));
+    assert.equal(await dev2.sync(), true);
+    assert(srv.opsByUser.get('A').length >= 1);
+
+    const dev3 = createHarness(srv);
+    dev3.auth('A');
+    assert.equal(await dev3.sync(), true);
+    assert(dev3.state.wordbook.includes('offline-unsynced'));
+    assert.equal(dev3.state.stats.vital.seen, 2);
+  });
+
+  // 11. Reset to defaultState via replaceProgressState blocks remote pre-reset resurrection
+  await check('11-reset-default-emits-replace-and-blocks-resurrection', async () => {
+    const srv = createIncrementalServer();
+    const devA = createHarness(srv);
+    const devB = createHarness(srv);
+    devA.auth('A'); devB.auth('A');
+    devA.edit(s => { s.goal = 50; s.stats.delve = { seen: 8, correct: 8, wrong: 0 }; s.wordbook.push('w1'); });
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+
+    // Offline B modifies goal to 80; A resets cleanly to defaults strictly later before coming back online
+    srv.fail = true;
+    devB.edit(s => { s.goal = 80; });
+    srv.fail = false;
+    const realDateNow = Date.now;
+    const laterNow = realDateNow() + 1000;
+    devA.ctx.Date = class extends Date {
+      constructor(...args) { super(...(args.length ? args : [laterNow])); }
+      static now() { return laterNow; }
+    };
+    assert.equal(devA.replace(P.defaults()), true);
+    assert.equal(await devA.sync(), true);
+    assert.equal(await devB.sync(), true);
+    assert.equal(devB.state.goal, 30);
+    assert.deepEqual(devB.state.wordbook, []);
+    assert.equal(devB.state.stats.delve, undefined);
+  });
+
+  // 12. Partial RPC ack stays dirty; malformed payload rejected; post-ops transient schema err does not downgrade; >200 pending pushes
+  await check('12-partial-ack-malformed-payload-no-downgrade-and-multichunk-push', async () => {
+    // Partial ack must fail closed and retain dirty + un-acked op
+    const srvPartial = createIncrementalServer();
+    const origCreate = srvPartial.createClient.bind(srvPartial);
+    srvPartial.createClient = (uidBox) => {
+      const c = origCreate(uidBox);
+      const origRpc = c.rpc;
+      c.rpc = async (fn, params) => {
+        const res = await origRpc(fn, params);
+        if (res && res.data && Array.isArray(res.data.acked)) res.data.acked = [];
+        return res;
+      };
+      return c;
+    };
+    const hPartial = createHarness(srvPartial);
+    hPartial.auth('A');
+    hPartial.edit(s => { s.wordbook.push('partial-keep'); });
+    assert.equal(await hPartial.sync(), false);
+    assert.equal(hPartial.a.get().dirty, true);
+
+    // Malformed op payloads (missing cells/counters, bad version, unexpected top key) fail closed
+    for (const badPayload of [
+      {},
+      { version: 2, cells: {}, counters: {} },
+      { cells: null, counters: {} },
+      { version: 1, cells: {}, counters: {}, evil: 1 }
+    ]) {
+      const badSrv = createIncrementalServer({
+        ops: { A: [{ seq: 1, op_id: 'bad', kind: 'delta', payload: badPayload, created_at: '2026-12-13T00:00:00.000Z' }] }
+      });
+      const hBad = createHarness(badSrv);
+      hBad.auth('A');
+      assert.equal(await hBad.sync(), false);
+    }
+
+    // Transient RPC schema error AFTER user_progress_ops succeeded must NOT fallback to legacy user_data
+    const splitSrv = createIncrementalServer({ legacy: { A: { ...P.defaults(), wordbook: ['legacy-only'] } } });
+    const hSplit = createHarness(splitSrv);
+    hSplit.auth('A');
+    assert.equal(await hSplit.sync(), true);
+    assert.equal(hSplit.a.get().mode, 'ops');
+    splitSrv.schemaMissingOps = true;
+    hSplit.edit(s => { s.wordbook.push('never-legacy'); });
+    assert.equal(await hSplit.sync(), false);
+    assert.equal(hSplit.a.get().mode, 'ops');
+    assert.equal(splitSrv.legacyRows.get('A').data.wordbook.includes('never-legacy'), false);
+
+    // 250 local pending ops drained cleanly in 2 chunks (200 + 50)
+    const bulkSrv = createIncrementalServer();
+    const hBulk = createHarness(bulkSrv);
+    hBulk.auth('A');
+    for (let i = 1; i <= 250; i++) {
+      hBulk.edit(s => { s.wordbook.push('bk_' + i); });
+    }
+    const outbox = hBulk.ctx.window.__ieltsSyncOutbox;
+    assert.equal((await outbox.list('ielts-syn-trainer-v1:user:A')).length, 250);
+    assert.equal(await hBulk.sync(), true);
+    assert.equal(bulkSrv.opsByUser.get('A').length, 250);
+    assert.equal((await outbox.list('ielts-syn-trainer-v1:user:A')).length, 0);
+  });
+
+  // 13. Fresh device ignores legacy user_data once ops already contains bootstrap/replace (no ghost resurrection)
+  await check('13-legacy-user-data-ignored-after-ops-replace', async () => {
+    const legacyState = P.migrate({ ...P.defaults(), wordbook: ['ghost-legacy'] });
+    const resetState = P.commit(legacyState, P.defaults(), 'dev-1', 2000000005000, { replace: true });
+    const srv = createIncrementalServer({
+      legacy: { A: legacyState },
+      ops: {
+        A: [
+          { seq: 1, op_id: 'boot-1', kind: 'bootstrap', payload: legacyState._progress, created_at: '2026-12-13T00:00:00.000Z' },
+          { seq: 2, op_id: 'rep-2', kind: 'replace', payload: resetState._progress, created_at: '2026-12-13T00:01:00.000Z' }
+        ]
+      }
+    });
+    const freshDev = createHarness(srv);
+    freshDev.auth('A');
+    assert.equal(await freshDev.sync(), true);
+    assert.deepEqual(freshDev.state.wordbook, []);
+  });
+
+  console.log('PASS qa-cloud-incremental ' + JSON.stringify({ passed: checks.length, checks }));
+}
+
+main().catch(e => { console.error(e); process.exitCode = 1; });

@@ -746,24 +746,28 @@ frag.cells[k]=clone(m.cells[k]);
 return {state:stateObj,fragment:frag,flat:prevFlat,fullRebuild:false,maxClock:mc};
 }
 function mergeMetaInto(targetMeta,fragMeta){
+obj(targetMeta,'_progress.target');
 const outCells={};
 const outCounters={};
-const fc=(fragMeta&&fragMeta.cells)||{};
-const fcnt=(fragMeta&&fragMeta.counters)||{};
+if(!fragMeta)return {cells:outCells,counters:outCounters};
+obj(fragMeta,'_progress.frag');
+const fc=fragMeta.cells===undefined?{}:obj(fragMeta.cells,'_progress.cells');
+const fcnt=fragMeta.counters===undefined?{}:obj(fragMeta.counters,'_progress.counters');
 for(const k of Object.keys(fc)){
-const p=JSON.parse(k);
+let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段路径格式不正确');}
 if(!pathOK(p)||!isCell(p))continue;
-need(clock(fc[k].clock),'_progress.clock');
-cellValue(p,fc[k]);
-targetMeta.cells[k]=choose(targetMeta.cells[k],fc[k],p);
+const cell=obj(fc[k],'_progress.cell');
+need(clock(cell.clock),'_progress.clock');
+cellValue(p,cell);
+targetMeta.cells[k]=choose(targetMeta.cells[k],cell,p);
 outCells[k]=clone(targetMeta.cells[k]);
 }
 for(const k of Object.keys(fcnt)){
-const p=JSON.parse(k);
+let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段路径格式不正确');}
 if(!pathOK(p)||!isCounter(p))continue;
-const r=fcnt[k];
+const r=obj(fcnt[k],'_progress.counter');
 obj(r.base,'_progress.base');num(r.base.value,'_progress.base.value');need(clock(r.base.clock),'_progress.base.clock');need(r.base.deleted===undefined||typeof r.base.deleted==='boolean','_progress.base.deleted');
-obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>num(r.writers[w],'_progress.writer'));
+obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>{need(safeKey(w),'_progress.writerKey');num(r.writers[w],'_progress.writer');});
 targetMeta.counters[k]=mergeCounter(targetMeta.counters[k],r);
 outCounters[k]=clone(targetMeta.counters[k]);
 }
@@ -812,10 +816,11 @@ ingest(kv);
 return materialize(meta);
 }
 function materialize(meta){
+obj(meta,'_progress');need(meta.version===1,'_progress.version');obj(meta.cells,'_progress.cells');obj(meta.counters,'_progress.counters');
 const s=defaults();s.starred=[];s.review={};s.notebook={};s.activity={};s.dayStats={};s.recite={books:{}};
 let latest='';let dailyCount=0;
-Object.keys(meta.cells).sort().forEach(k=>{const r=meta.cells[k],p=JSON.parse(k);if(r.deleted)return;if(p[0]==='list'){if(r.value===true&&Array.isArray(s[p[1]]))s[p[1]].push(p[2]);}else setPath(s,p,r.value);});
-Object.keys(meta.counters).sort().forEach(k=>{const r=meta.counters[k],p=JSON.parse(k);if(r.base.deleted)return;if(p[0]==='dailyCounts'){if(p[1]>=latest){latest=p[1];dailyCount=total(r);}}else setPath(s,p,total(r));});
+Object.keys(meta.cells).sort().forEach(k=>{const r=meta.cells[k];let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段格式不正确');}if(!pathOK(p)||!isCell(p))return;if(r.deleted)return;if(p[0]==='list'){if(r.value===true&&Array.isArray(s[p[1]]))s[p[1]].push(p[2]);}else setPath(s,p,r.value);});
+Object.keys(meta.counters).sort().forEach(k=>{const r=meta.counters[k];let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段格式不正确');}if(!pathOK(p)||!isCounter(p))return;if(r.base.deleted)return;if(p[0]==='dailyCounts'){if(p[1]>=latest){latest=p[1];dailyCount=total(r);}}else setPath(s,p,total(r));});
 Object.keys(s.stats).forEach(w=>{const r=s.stats[w];if(plain(r)){r.seen=r.seen??0;r.correct=r.correct??0;r.wrong=r.wrong??0;}});
 Object.keys(s.dayStats).forEach(d=>{const r=s.dayStats[d];if(plain(r)){r.n=r.n??0;r.c=r.c??0;r.w=r.w??0;}});
 Object.keys(s.notebook).forEach(w=>{const r=s.notebook[w];if(plain(r)){r.count=r.count??0;r.last=r.last??'';}});
@@ -849,7 +854,9 @@ return materialize(m);
 }
 function commit(previous,candidate,writer,now,options){
 const old=migrate(previous),next=validate(candidate),m=clone(old._progress),a=flat(old),b=flat(next);let ms=Number.isSafeInteger(now)?now:Date.now(),seq=0;
-for(const r of Object.values(m.cells).concat(Object.values(m.counters).map(c=>c.base))){if(r.clock[0]>ms){ms=r.clock[0];seq=r.clock[1]+1;}else if(r.clock[0]===ms)seq=Math.max(seq,r.clock[1]+1);}
+const bumpClocks=prog=>{if(!prog)return;for(const r of Object.values(prog.cells||{}).concat(Object.values(prog.counters||{}).map(c=>c&&c.base))){if(r&&clock(r.clock)){if(r.clock[0]>ms){ms=r.clock[0];seq=r.clock[1]+1;}else if(r.clock[0]===ms)seq=Math.max(seq,r.clock[1]+1);}}};
+bumpClocks(m);
+if(next._progress)bumpClocks(next._progress);
 const stamp=[ms,seq,writer];const replace=!!(options&&options.replace);
 for(const k of new Set(Object.keys(a).concat(Object.keys(b),replace?Object.keys(m.cells):[],replace?Object.keys(m.counters):[]))){
 const has=own(b,k),was=own(a,k);if(!replace&&has===was&&sameVal(a[k],b[k]))continue;
@@ -862,7 +869,7 @@ else if(diff>0||!was){if(!r||r.base.deleted)r={base:{value:0,clock:r?r.base.cloc
 }
 return materialize(m);
 }
-const api={defaults,validate,migrate,merge,commit,clone,sameVal,flat,materialize,commitDelta,mergeMetaInto,partitionMeta,assembleMeta,maxClockOf};
+const api={defaults,validate,validateMeta,migrate,merge,commit,clone,sameVal,flat,materialize,commitDelta,mergeMetaInto,partitionMeta,assembleMeta,maxClockOf};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.ProgressState=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
@@ -977,6 +984,136 @@ let saveState;
 let acceptProgressState;
 let replaceProgressState;
 let switchProgressNamespace;
+const _outboxMem = Object.create(null);
+const _ackedOutboxIds = Object.create(null);
+const _cursorMem = Object.create(null);
+const _unflushedOpWal = Object.create(null);
+let _outboxOrder = 0;
+let _outboxSeq = 0;
+const OPWAL_MAX_CHARS = 262144;
+function isAuthNamespace(nsKey) {
+return typeof nsKey === 'string' && nsKey.indexOf(':user:') >= 0;
+}
+function nextOutboxOrder() {
+const floor = Date.now() * 100;
+_outboxOrder = _outboxOrder >= floor ? (_outboxOrder + 1) : floor;
+return _outboxOrder;
+}
+function makeSyncOp(nsKey, kind, payload) {
+const seq = ++_outboxSeq;
+const order = nextOutboxOrder();
+const opId = PROGRESS_WRITER + '-' + seq;
+return {
+id: nsKey + '|' + opId,
+ns: nsKey,
+opId,
+order,
+kind,
+payload: progressClone(payload),
+createdAt: Date.now()
+};
+}
+function markOpAckedInMem(nsKey, opId) {
+if (!nsKey || !opId) return;
+let set = _ackedOutboxIds[nsKey];
+if (!set) { set = new Set(); _ackedOutboxIds[nsKey] = set; }
+if (set.size >= 500) set.clear();
+set.add(opId);
+}
+function isOpAcked(nsKey, opId) {
+return !!(_ackedOutboxIds[nsKey] && _ackedOutboxIds[nsKey].has(opId));
+}
+function recordMemOutboxOp(nsKey, op, supersedePrior) {
+if (!isAuthNamespace(nsKey) || !op) return;
+let map = _outboxMem[nsKey];
+if (!map || supersedePrior) {
+map = new Map();
+_outboxMem[nsKey] = map;
+}
+map.set(op.opId, op);
+}
+function opWalKeyFor(nsKey, writer) {
+return nsKey + ':opwal:' + writer;
+}
+function writeOpWalSync(nsKey, op, supersedePrior) {
+if (!isAuthNamespace(nsKey) || !op || typeof localStorage === 'undefined') return false;
+try {
+const key = opWalKeyFor(nsKey, PROGRESS_WRITER);
+const prev = supersedePrior ? [] : (_unflushedOpWal[nsKey] || []).slice();
+prev.push(op);
+const raw = JSON.stringify(prev);
+if (raw.length <= OPWAL_MAX_CHARS) {
+localStorage.setItem(key, raw);
+_unflushedOpWal[nsKey] = prev;
+return true;
+}
+if (supersedePrior) {
+_unflushedOpWal[nsKey] = [];
+try { localStorage.removeItem(key); } catch (e) {}
+}
+} catch (e) {}
+return false;
+}
+function removeOpWalIds(nsKey, idSet) {
+if (!isAuthNamespace(nsKey) || !idSet || !idSet.size) return;
+const list = _unflushedOpWal[nsKey];
+if (!list || !list.length) return;
+const remain = list.filter(o => o && !idSet.has(o.opId));
+_unflushedOpWal[nsKey] = remain;
+try {
+const key = opWalKeyFor(nsKey, PROGRESS_WRITER);
+if (remain.length) localStorage.setItem(key, JSON.stringify(remain));
+else localStorage.removeItem(key);
+} catch (e) {}
+}
+function readAllOpWal(nsKey) {
+const out = [];
+if (typeof localStorage === 'undefined') return out;
+const prefix = nsKey + ':opwal:';
+for (let i = 0; i < localStorage.length; i++) {
+const k = localStorage.key(i);
+if (!k || !k.startsWith(prefix)) continue;
+try {
+const raw = localStorage.getItem(k);
+if (!raw) continue;
+const arr = JSON.parse(raw);
+if (Array.isArray(arr)) {
+for (const op of arr) {
+if (op && typeof op.opId === 'string' && op.opId && op.payload && typeof op.payload === 'object') {
+if (!Number.isSafeInteger(op.order) || op.order < 0) op.order = nextOutboxOrder();
+out.push({ key: k, raw, op });
+}
+}
+}
+} catch (e) {}
+}
+out.sort((a, b) => (a.op.order - b.op.order) || (a.op.opId < b.op.opId ? -1 : a.op.opId > b.op.opId ? 1 : 0));
+return out;
+}
+function legacyOutboxKey(nsKey) { return nsKey + ':sync-outbox'; }
+function legacyCursorKey(nsKey) { return nsKey + ':cloud-cursor'; }
+function legacySaveOutboxToLs(nsKey) {
+if (!isAuthNamespace(nsKey) || typeof localStorage === 'undefined') return;
+try {
+const map = _outboxMem[nsKey];
+const arr = map ? Array.from(map.values()) : [];
+const k = legacyOutboxKey(nsKey);
+if (!arr.length) localStorage.removeItem(k);
+else localStorage.setItem(k, JSON.stringify(arr));
+} catch (e) {}
+}
+function legacyLoadOutboxFromLs(nsKey) {
+const out = [];
+if (!isAuthNamespace(nsKey) || typeof localStorage === 'undefined') return out;
+try {
+const raw = localStorage.getItem(legacyOutboxKey(nsKey));
+if (raw) {
+const arr = JSON.parse(raw);
+if (Array.isArray(arr)) return arr;
+}
+} catch (e) {}
+return out;
+}
 function legacySyncSaveState() {
 let committed, merged = null, touchedStale = false;
 const journalKey = DB_KEY + ':journal:' + PROGRESS_WRITER;
@@ -1007,6 +1144,23 @@ dbSaved = localStorage.getItem(DB_KEY) === serialized;
 if (!dbSaved) throw firstErr;
 compactProgressJournals(stale, journalKey);
 try { localStorage.setItem(journalKey, serialized); } catch (retryErr) {}
+}
+if (isAuthNamespace(DB_KEY) && committed && committed._progress) {
+const prevProg = snap.state && snap.state._progress;
+const frag = { version: 1, cells: {}, counters: {} };
+const cCells = committed._progress.cells || {};
+const cCounters = committed._progress.counters || {};
+for (const k of Object.keys(cCells)) {
+if (!prevProg || !prevProg.cells || !ProgressState.sameVal(prevProg.cells[k], cCells[k])) frag.cells[k] = cCells[k];
+}
+for (const k of Object.keys(cCounters)) {
+if (!prevProg || !prevProg.counters || !ProgressState.sameVal(prevProg.counters[k], cCounters[k])) frag.counters[k] = cCounters[k];
+}
+if (Object.keys(frag.cells).length || Object.keys(frag.counters).length) {
+const op = makeSyncOp(DB_KEY, 'delta', frag);
+recordMemOutboxOp(DB_KEY, op, false);
+legacySaveOutboxToLs(DB_KEY);
+}
 }
 state = merged; progressSnapshot = progressClone(merged); progressDirtyPending = false;
 try {
@@ -1042,6 +1196,11 @@ const restored = ProgressState.commit(latest, ProgressState.validate(candidate),
 const serialized = JSON.stringify(restored);
 localStorage.setItem(DB_KEY, serialized);
 if (localStorage.getItem(DB_KEY) === serialized) compactProgressJournals(snap.journals);
+if (isAuthNamespace(DB_KEY) && restored && restored._progress) {
+const op = makeSyncOp(DB_KEY, 'replace', restored._progress);
+recordMemOutboxOp(DB_KEY, op, true);
+legacySaveOutboxToLs(DB_KEY);
+}
 state = restored; progressSnapshot = progressClone(restored); progressDirtyPending = false;
 return true;
 } catch (e) { toast('导入失败：' + e.message + '，原进度已保留'); return false; }
@@ -1050,11 +1209,55 @@ function legacySwitchProgressNamespace(userId) {
 if (progressDirtyPending && !saveState()) return false;
 const key = userId ? PROGRESS_GUEST_KEY + ':user:' + userId : PROGRESS_GUEST_KEY;
 try {
-const next = progressNamespaceSnapshot(key).state;
+let next = progressNamespaceSnapshot(key).state;
+try {
+const br = localStorage.getItem(key + ':boot');
+if (br && !localStorage.getItem(key)) next = applyBootFieldsOntoFallback(next, JSON.parse(br));
+} catch (e) {}
+const wal = readWalEntriesFallback(key);
+if (wal.length) next = applyWalEntriesToStateFallback(next, wal);
 if (DB_KEY !== key) progressNamespaceGeneration++;
 DB_KEY = key; state = next; progressSnapshot = progressClone(next); progressDirtyPending = false;
 return true;
 } catch (e) { toast('账号进度读取失败，当前进度已保留'); return false; }
+}
+function applyBootFieldsOntoFallback(target, bootRaw) {
+if (!bootRaw || typeof bootRaw !== 'object') return target;
+if (typeof bootRaw.goal === 'number') target.goal = bootRaw.goal;
+if (typeof bootRaw.streak === 'number') target.streak = bootRaw.streak;
+if (typeof bootRaw.lastDate === 'string') target.lastDate = bootRaw.lastDate;
+if (bootRaw.daily && typeof bootRaw.daily === 'object' && (!target.daily || !target.daily.date)) target.daily = bootRaw.daily;
+if (Array.isArray(bootRaw.checkins) && (!target.checkins || !target.checkins.length)) target.checkins = bootRaw.checkins.slice();
+if (bootRaw.settings && typeof bootRaw.settings === 'object') target.settings = Object.assign(target.settings || ProgressState.defaults().settings, bootRaw.settings);
+return target;
+}
+function readWalEntriesFallback(ns) {
+const prefix = ns + ':wal:';
+const out = [];
+for (let i = 0; i < localStorage.length; i++) {
+const k = localStorage.key(i);
+if (!k || !k.startsWith(prefix)) continue;
+try {
+const raw = localStorage.getItem(k);
+if (!raw) continue;
+const parsed = JSON.parse(raw);
+if (Array.isArray(parsed)) parsed.forEach(item => { if (item && typeof item === 'object') out.push({ key: k, raw, entry: item }); });
+} catch (e) {}
+}
+out.sort((a, b) => (a.entry.ts || 0) - (b.entry.ts || 0) || (a.entry.seq || 0) - (b.entry.seq || 0));
+return out;
+}
+function applyWalEntriesToStateFallback(baseState, walPairs) {
+if (!walPairs || !walPairs.length) return baseState;
+let cur = baseState._progress ? baseState : ProgressState.migrate(baseState);
+let touched = false;
+for (const pair of walPairs) {
+const e = pair.entry;
+if (!e || typeof e !== 'object') continue;
+if (e.kind === 'replace' && e.state) { cur = ProgressState.merge(cur, ProgressState.migrate(e.state)); touched = false; }
+else if (e.kind === 'delta' && e.fragment) { if (!cur._progress) cur = ProgressState.migrate(cur); ProgressState.mergeMetaInto(cur._progress, e.fragment); touched = true; }
+}
+return touched ? ProgressState.materialize(cur._progress) : cur;
 }
 if (!hasIDB) {
 loadState = function () {
@@ -1073,6 +1276,63 @@ saveState = legacySyncSaveState;
 acceptProgressState = legacyAcceptProgressState;
 replaceProgressState = legacyReplaceProgressState;
 switchProgressNamespace = legacySwitchProgressNamespace;
+globalThis.__ieltsSyncOutbox = {
+list: async (nsKey) => {
+const merged = new Map();
+for (const op of legacyLoadOutboxFromLs(nsKey)) {
+if (op && op.opId && !isOpAcked(nsKey, op.opId)) merged.set(op.opId, op);
+}
+for (const pair of readAllOpWal(nsKey)) {
+if (pair.op && pair.op.opId && !isOpAcked(nsKey, pair.op.opId)) merged.set(pair.op.opId, pair.op);
+}
+if (_outboxMem[nsKey]) {
+for (const [id, op] of _outboxMem[nsKey].entries()) {
+if (!isOpAcked(nsKey, id)) merged.set(id, op);
+}
+}
+return Array.from(merged.values()).sort((a, b) => (a.order - b.order) || (a.opId < b.opId ? -1 : a.opId > b.opId ? 1 : 0));
+},
+enqueue: async (nsKey, kind, payload) => {
+if (!isAuthNamespace(nsKey)) return null;
+const op = makeSyncOp(nsKey, kind, payload);
+recordMemOutboxOp(nsKey, op, kind === 'replace');
+legacySaveOutboxToLs(nsKey);
+return op;
+},
+ack: async (nsKey, opIds) => {
+if (!Array.isArray(opIds) || !opIds.length) return;
+for (const id of opIds) {
+markOpAckedInMem(nsKey, id);
+if (_outboxMem[nsKey]) _outboxMem[nsKey].delete(id);
+}
+removeOpWalIds(nsKey, new Set(opIds));
+legacySaveOutboxToLs(nsKey);
+},
+getCursor: async (nsKey) => {
+if (_cursorMem[nsKey]) return { seq: _cursorMem[nsKey].seq || 0, bootstrapped: !!_cursorMem[nsKey].bootstrapped };
+try {
+const raw = localStorage.getItem(legacyCursorKey(nsKey));
+if (raw) {
+const parsed = JSON.parse(raw);
+if (parsed && Number.isSafeInteger(parsed.seq)) {
+_cursorMem[nsKey] = { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+return _cursorMem[nsKey];
+}
+}
+} catch (e) {}
+return { seq: 0, bootstrapped: false };
+},
+setCursor: async (nsKey, seq, bootstrapped) => {
+const prevSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
+const next = {
+seq: Number.isSafeInteger(seq) && seq >= 0 ? Math.max(prevSeq, seq) : prevSeq,
+bootstrapped: !!bootstrapped || !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped)
+};
+_cursorMem[nsKey] = next;
+try { localStorage.setItem(legacyCursorKey(nsKey), JSON.stringify(next)); } catch (e) {}
+}
+};
+if (typeof window !== 'undefined') window.__ieltsSyncOutbox = globalThis.__ieltsSyncOutbox;
 window.addEventListener('storage', function (event) {
 if (event.storageArea !== localStorage || !(event.key === DB_KEY || (event.key && event.key.startsWith(DB_KEY + ':journal:')))) return;
 try {
@@ -1085,7 +1345,6 @@ refreshProgressViews();
 } else {
 let _pendingIdbWipe = false;
 function clearWipeFlag() {
-_pendingIdbWipe = false;
 try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(WIPE_SESSION_FLAG); } catch (e) {}
 }
 try {
@@ -1594,6 +1853,18 @@ tx.onabort = () => reject(tx.error || new Error('idb tx aborted'));
 tx.onerror = () => reject(tx.error || new Error('idb tx error'));
 });
 }
+async function ensureActiveIdb() {
+if (_idbUnavailable) return null;
+if (_idb) return _idb;
+try {
+_idb = await openDatabase(5000);
+return _idb;
+} catch (e) {
+_idbUnavailable = true;
+_idb = null;
+return null;
+}
+}
 function clearStoresInTx(tx) {
 for (const name of ['kv', 'words', 'days', 'recite', 'custom_books']) {
 if (tx.objectStoreNames.contains(name)) tx.objectStore(name).clear();
@@ -1619,18 +1890,22 @@ else localStorage.removeItem(walKey);
 } catch (e) {}
 }
 function deleteNamespaceFromStore(store, nsKey) {
-return idbReq(store.delete(IDBKeyRange.bound([nsKey], [nsKey + '\u0000'], false, true)));
+return idbReq(store.delete(IDBKeyRange.bound([nsKey], [nsKey, []], false, false)));
 }
-function enqueueIdbDelta(nsKey, seq, frag, epochSnapshot, hasInlineWal) {
+function syncOpRange(nsKey) {
+return IDBKeyRange.bound(['sync_op', nsKey], ['sync_op', nsKey, []], false, false);
+}
+function enqueueIdbDelta(nsKey, seq, frag, epochSnapshot, hasInlineWal, syncOp) {
 _pendingIdbSaves++;
 _idbQueue = _idbQueue.then(async () => {
-if (!_idb || _idbUnavailable) return;
+const db = await ensureActiveIdb();
+if (!db || _idbUnavailable) return;
 if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
 removeWalSeq(nsKey, seq);
 return;
 }
 const parts = ProgressState.partitionMeta(frag);
-const tx = _idb.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
+const tx = db.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
 const kvStore = tx.objectStore('kv');
 const wordStore = tx.objectStore('words');
 const dayStore = tx.objectStore('days');
@@ -1661,11 +1936,16 @@ return idbReq(recStore.put({ ns: nsKey, b, cells: merged.cells, counters: merged
 }));
 }
 tasks.push(idbReq(kvStore.put({ k: ['mig', nsKey], done: true, v: 1 })));
+if (syncOp && isAuthNamespace(nsKey) && !isOpAcked(nsKey, syncOp.opId)) {
+tasks.push(idbReq(kvStore.put({ k: ['sync_op', nsKey, syncOp.order, syncOp.opId], op: syncOp })));
+}
 await Promise.all(tasks);
 await idbTxDone(tx);
 if ((_replaceEpochs[nsKey] || 0) === epochSnapshot) {
 removeWalSeq(nsKey, seq);
-if (!hasInlineWal && (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length))) {
+if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+if (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length) &&
+!(_unflushedOpWal[nsKey] && _unflushedOpWal[nsKey].length)) {
 progressDirtyPending = false;
 }
 try { localStorage.setItem(IDB_ACTIVE_KEY, '1'); } catch (e) {}
@@ -1678,17 +1958,18 @@ toast('本机存储写入异常：进度暂留本页，请勿关闭页面并导�
 _pendingIdbSaves = Math.max(0, _pendingIdbSaves - 1);
 });
 }
-function enqueueIdbReplace(nsKey, seq, fullState, epochSnapshot, hasInlineWal) {
+function enqueueIdbReplace(nsKey, seq, fullState, epochSnapshot, hasInlineWal, syncOp) {
 const copied = progressClone(fullState);
 _pendingIdbSaves++;
 _idbQueue = _idbQueue.then(async () => {
-if (!_idb || _idbUnavailable) return;
+const db = await ensureActiveIdb();
+if (!db || _idbUnavailable) return;
 if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
 removeWalSeq(nsKey, seq);
 return;
 }
 const parts = ProgressState.partitionMeta(copied._progress);
-const tx = _idb.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
+const tx = db.transaction(['kv', 'words', 'days', 'recite'], 'readwrite');
 const kvStore = tx.objectStore('kv');
 const wordStore = tx.objectStore('words');
 const dayStore = tx.objectStore('days');
@@ -1696,17 +1977,23 @@ const recStore = tx.objectStore('recite');
 await Promise.all([
 deleteNamespaceFromStore(wordStore, nsKey),
 deleteNamespaceFromStore(dayStore, nsKey),
-deleteNamespaceFromStore(recStore, nsKey)
+deleteNamespaceFromStore(recStore, nsKey),
+syncOp ? idbReq(kvStore.delete(syncOpRange(nsKey))) : Promise.resolve()
 ]);
 kvStore.put({ k: ['meta', nsKey], cells: parts.kv.cells, counters: parts.kv.counters });
 kvStore.put({ k: ['mig', nsKey], done: true, v: 1 });
+if (syncOp && isAuthNamespace(nsKey) && !isOpAcked(nsKey, syncOp.opId)) {
+kvStore.put({ k: ['sync_op', nsKey, syncOp.order, syncOp.opId], op: syncOp });
+}
 for (const w of Object.keys(parts.words)) wordStore.put({ ns: nsKey, w, cells: parts.words[w].cells, counters: parts.words[w].counters });
 for (const d of Object.keys(parts.days)) dayStore.put({ ns: nsKey, d, cells: parts.days[d].cells, counters: parts.days[d].counters });
 for (const b of Object.keys(parts.recite)) recStore.put({ ns: nsKey, b, cells: parts.recite[b].cells, counters: parts.recite[b].counters });
 await idbTxDone(tx);
 if ((_replaceEpochs[nsKey] || 0) === epochSnapshot) {
 removeWalSeq(nsKey, seq);
-if (!hasInlineWal && (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length))) {
+if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+if (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length) &&
+!(_unflushedOpWal[nsKey] && _unflushedOpWal[nsKey].length)) {
 progressDirtyPending = false;
 }
 try { localStorage.setItem(IDB_ACTIVE_KEY, '1'); } catch (e) {}
@@ -1721,8 +2008,9 @@ _pendingIdbSaves = Math.max(0, _pendingIdbSaves - 1);
 }
 function loadNamespaceFromIdb(nsKey) {
 return _idbQueue.then(async () => {
-if (!_idb || _idbUnavailable) return null;
-const rtx = _idb.transaction(['kv', 'words', 'days', 'recite'], 'readonly');
+const db = await ensureActiveIdb();
+if (!db || _idbUnavailable) return null;
+const rtx = db.transaction(['kv', 'words', 'days', 'recite'], 'readonly');
 const kvReq = idbReq(rtx.objectStore('kv').get(['meta', nsKey]));
 const wReq = idbReq(rtx.objectStore('words').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
 const dReq = idbReq(rtx.objectStore('days').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
@@ -1764,6 +2052,7 @@ idbReq(rtx.objectStore('custom_books').getAll())
 ]);
 await idbTxDone(rtx);
 const idbByNs = Object.create(null);
+const idbReplaceOrderByNs = Object.create(null);
 const ensureNsBag = (ns) => {
 if (!idbByNs[ns]) idbByNs[ns] = { kv: null, words: [], days: [], recite: [], migDone: false, hasData: false };
 return idbByNs[ns];
@@ -1772,6 +2061,22 @@ for (const rec of allKv) {
 if (!rec || !Array.isArray(rec.k)) continue;
 const kind = rec.k[0], ns = rec.k[1];
 if (!ns) continue;
+if (kind === 'sync_op') {
+if (rec.op && rec.op.opId && !isOpAcked(ns, rec.op.opId)) {
+const ord = Number.isSafeInteger(rec.op.order) ? rec.op.order : 0;
+if (ord > _outboxOrder) _outboxOrder = ord;
+if (rec.op.kind === 'replace') idbReplaceOrderByNs[ns] = Math.max(idbReplaceOrderByNs[ns] || 0, ord);
+recordMemOutboxOp(ns, rec.op, rec.op.kind === 'replace');
+}
+continue;
+}
+if (kind === 'cloud_cursor') {
+const prevSeq = _cursorMem[ns] ? (_cursorMem[ns].seq || 0) : 0;
+const prevBoot = !!(_cursorMem[ns] && _cursorMem[ns].bootstrapped);
+const dbSeq = Number.isSafeInteger(rec.seq) && rec.seq >= 0 ? rec.seq : 0;
+_cursorMem[ns] = { seq: Math.max(prevSeq, dbSeq), bootstrapped: prevBoot || !!rec.bootstrapped };
+continue;
+}
 const bag = ensureNsBag(ns);
 if (kind === 'meta') { bag.kv = rec; bag.hasData = true; }
 else if (kind === 'mig' && rec.done) { bag.migDone = true; }
@@ -1843,15 +2148,32 @@ const walPairs = readWalEntries(ns);
 if (walPairs.length) {
 baseState = applyWalEntriesToState(baseState, walPairs);
 }
+const opWalPairs = readAllOpWal(ns);
+let latestReplaceOrder = idbReplaceOrderByNs[ns] || 0;
+for (const pair of opWalPairs) {
+if (pair.op && pair.op.kind === 'replace' && !isOpAcked(ns, pair.op.opId)) {
+latestReplaceOrder = Math.max(latestReplaceOrder, pair.op.order || 0);
+}
+}
+const opWalPersist = [];
+for (const pair of opWalPairs) {
+if (!pair.op || !pair.op.opId || isOpAcked(ns, pair.op.opId)) continue;
+const ord = pair.op.order || 0;
+if (latestReplaceOrder > 0 && ord < latestReplaceOrder) continue;
+if (ord > _outboxOrder) _outboxOrder = ord;
+recordMemOutboxOp(ns, pair.op, pair.op.kind === 'replace');
+opWalPersist.push(pair.op);
+}
 const memCtx = _nsCache[ns];
 const memWal = _unflushedWal[ns];
+const memSeqAtStart = _walSeq;
 if (epochAtStart > 0 && memCtx && memCtx.state) {
 baseState = ProgressState.migrate(memCtx.state);
 } else if (Array.isArray(memWal) && memWal.length) {
 baseState = applyWalEntriesToState(baseState, memWal.map(entry => ({ key: '', raw: '', entry })));
 }
 const needIdbWrite = lsLegacyFound || walPairs.length > 0 || (Array.isArray(memWal) && memWal.length > 0) || (bag && !bag.migDone) || (epochAtStart > 0);
-mergedWriteBack.push({ ns, state: baseState, needIdbWrite, walPairs, epochAtStart });
+mergedWriteBack.push({ ns, state: baseState, needIdbWrite, walPairs, opWalPairs, opWalPersist, hasReplaceOp: latestReplaceOrder > 0, epochAtStart, memSeqAtStart });
 }
 // 3. Migrate & merge custom books (preserving corrupt JSON untouched!)
 let lsCustomRaw = null;
@@ -1911,6 +2233,16 @@ const recStore = wtx.objectStore('recite');
 const cbStore = wtx.objectStore('custom_books');
 for (const item of mergedWriteBack) {
 if ((_replaceEpochs[item.ns] || 0) !== item.epochAtStart) continue;
+if (item.opWalPersist && item.opWalPersist.length) {
+if (item.hasReplaceOp) {
+await idbReq(kvStore.delete(syncOpRange(item.ns)));
+}
+for (const op of item.opWalPersist) {
+if (!isOpAcked(item.ns, op.opId)) {
+kvStore.put({ k: ['sync_op', item.ns, op.order, op.opId], op });
+}
+}
+}
 if (!item.needIdbWrite) continue;
 const parts = ProgressState.partitionMeta(item.state._progress);
 await Promise.all([
@@ -1935,10 +2267,15 @@ await idbTxDone(wtx);
 // 5. Commit succeeded -> hydrate memory caches & safely prune ONLY verified-migrated keys
 for (const item of mergedWriteBack) {
 if ((_replaceEpochs[item.ns] || 0) !== item.epochAtStart) continue;
-makeNamespaceContext(item.ns, item.state);
+// If another saveState/delta ran in memory while IDB tx was committing, merge instead of overwriting
+const curMem = _nsCache[item.ns];
+const finalState = (_walSeq !== item.memSeqAtStart && curMem && curMem.state)
+? ProgressState.merge(item.state, curMem.state)
+: item.state;
+makeNamespaceContext(item.ns, finalState);
 try {
 if (item.ns === DB_KEY || item.needIdbWrite) {
-localStorage.setItem(bootKeyFor(item.ns), compactBootPayload(item.state));
+localStorage.setItem(bootKeyFor(item.ns), compactBootPayload(finalState));
 }
 } catch (e) {}
 const seenWalKeys = new Set(item.walPairs.map(p => p.key));
@@ -1949,6 +2286,16 @@ try { if (localStorage.getItem(wk) === snapRaw) localStorage.removeItem(wk); } c
 const myWalKey = walKeyFor(item.ns, PROGRESS_WRITER);
 const maxMySeq = Math.max(0, ...item.walPairs.filter(p => p.key === myWalKey && p.entry).map(p => p.entry.seq || 0));
 if (maxMySeq > 0) removeWalSeq(item.ns, maxMySeq);
+if (item.opWalPairs && item.opWalPairs.length) {
+const seenOpWal = new Set(item.opWalPairs.map(p => p.key));
+for (const ok of seenOpWal) {
+const snapRaw = item.opWalPairs.find(p => p.key === ok).raw;
+try { if (localStorage.getItem(ok) === snapRaw) localStorage.removeItem(ok); } catch (e) {}
+}
+if (item.opWalPersist && item.opWalPersist.length) {
+removeOpWalIds(item.ns, new Set(item.opWalPersist.map(o => o.opId)));
+}
+}
 }
 for (const [lk, seenVal] of legacyRemoveKeys) {
 try { if (localStorage.getItem(lk) === seenVal) localStorage.removeItem(lk); } catch (e) {}
@@ -2045,7 +2392,7 @@ const prevCtx = ctx;
 if (prevCtx && state && !state._progress) {
 try {
 const latest = prevCtx.state;
-const committed = ProgressState.commit(latest, ProgressState.validate(state), PROGRESS_WRITER, Date.now());
+const committed = ProgressState.commit(latest, ProgressState.validate(state), PROGRESS_WRITER, Date.now(), { replace: true });
 const seq = ++_walSeq;
 const serialized = JSON.stringify(committed);
 const bootStr = compactBootPayload(committed);
@@ -2066,12 +2413,18 @@ try { localStorage.removeItem(walKey); } catch (e) {}
 delete _pendingFragByNs[nsKey];
 const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
 const plainCommitted = progressClone(committed);
+const syncOp = isAuthNamespace(nsKey) ? makeSyncOp(nsKey, 'replace', plainCommitted._progress) : null;
+let hasInlineOpWal = true;
+if (syncOp) {
+recordMemOutboxOp(nsKey, syncOp, true);
+hasInlineOpWal = writeOpWalSync(nsKey, syncOp, true);
+}
 const nextCtx = makeNamespaceContext(nsKey, committed);
 state = nextCtx.state;
 progressSnapshot = plainCommitted;
-progressDirtyPending = !hasInlineWal;
+progressDirtyPending = !hasInlineWal || !hasInlineOpWal;
 if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', state: plainCommitted });
-enqueueIdbReplace(nsKey, seq, plainCommitted, epoch, hasInlineWal);
+enqueueIdbReplace(nsKey, seq, plainCommitted, epoch, hasInlineWal, syncOp);
 return true;
 } catch (e) {
 progressDirtyPending = true;
@@ -2175,19 +2528,26 @@ hasInlineWal = true;
 localStorage.setItem(bootKeyFor(nsKey), bootStr);
 }
 delete _pendingFragByNs[nsKey];
-progressDirtyPending = !hasInlineWal;
-progressSnapshot = ctx.state;
+progressSnapshot = progressClone(ctx.state);
 if (hasFrag) {
+const syncOp = isAuthNamespace(nsKey) ? makeSyncOp(nsKey, 'delta', commitFrag) : null;
+let hasInlineOpWal = true;
+if (syncOp) {
+recordMemOutboxOp(nsKey, syncOp, false);
+hasInlineOpWal = writeOpWalSync(nsKey, syncOp, false);
+}
+progressDirtyPending = !hasInlineWal || !hasInlineOpWal;
 if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'delta', fragment: commitFrag });
-enqueueIdbDelta(nsKey, seq, commitFrag, _replaceEpochs[nsKey] || 0, hasInlineWal);
+enqueueIdbDelta(nsKey, seq, commitFrag, _replaceEpochs[nsKey] || 0, hasInlineWal, syncOp);
 } else {
+progressDirtyPending = !hasInlineWal;
 const mergedFrag = { version: 1, cells: {}, counters: {} };
 for (const item of (_unflushedWal[nsKey] || [])) {
 if (item.fragment) ProgressState.mergeMetaInto(mergedFrag, item.fragment);
 }
 if (Object.keys(mergedFrag.cells).length || Object.keys(mergedFrag.counters).length) {
 if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'delta', fragment: mergedFrag });
-enqueueIdbDelta(nsKey, seq, mergedFrag, _replaceEpochs[nsKey] || 0, hasInlineWal);
+enqueueIdbDelta(nsKey, seq, mergedFrag, _replaceEpochs[nsKey] || 0, hasInlineWal, null);
 }
 }
 return true;
@@ -2267,12 +2627,18 @@ try { localStorage.removeItem(walKey); } catch (e) {}
 delete _pendingFragByNs[nsKey];
 const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
 const plainRestored = progressClone(restored);
+const syncOp = isAuthNamespace(nsKey) ? makeSyncOp(nsKey, 'replace', plainRestored._progress) : null;
+let hasInlineOpWal = true;
+if (syncOp) {
+recordMemOutboxOp(nsKey, syncOp, true);
+hasInlineOpWal = writeOpWalSync(nsKey, syncOp, true);
+}
 const nextCtx = makeNamespaceContext(nsKey, restored);
 state = nextCtx.state;
 progressSnapshot = plainRestored;
-progressDirtyPending = !hasInlineWal;
+progressDirtyPending = !hasInlineWal || !hasInlineOpWal;
 if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', state: plainRestored });
-enqueueIdbReplace(nsKey, seq, plainRestored, epoch, hasInlineWal);
+enqueueIdbReplace(nsKey, seq, plainRestored, epoch, hasInlineWal, syncOp);
 return true;
 } catch (e) {
 toast('导入失败：' + e.message + '，原进度已保留');
@@ -2292,14 +2658,13 @@ if (bootRaw && !localStorage.getItem(key)) loaded = applyBootFieldsOnto(loaded, 
 const wal = readWalEntries(key);
 if (wal.length) loaded = applyWalEntriesToState(loaded, wal);
 ctx = makeNamespaceContext(key, loaded);
-// Trigger async IDB lookup in case another tab populated this namespace after this tab booted
-loadNamespaceFromIdb(key);
 }
 if (DB_KEY !== key) progressNamespaceGeneration++;
 DB_KEY = key;
 state = ctx.state;
 progressSnapshot = progressClone(ctx.state);
 progressDirtyPending = false;
+loadNamespaceFromIdb(key);
 return true;
 } catch (e) {
 toast('账号进度读取失败，当前进度已保留');
@@ -2316,12 +2681,43 @@ _customBooksCache = progressClone(msg.books);
 if (typeof globalThis.syncCustomBooks === 'function') globalThis.syncCustomBooks(_customBooksCache);
 return;
 }
-if (msg.dbKey !== DB_KEY) return;
+if (msg.kind === 'outbox_ack' && msg.dbKey && Array.isArray(msg.opIds)) {
+const ackSet = new Set(msg.opIds);
+for (const id of ackSet) {
+markOpAckedInMem(msg.dbKey, id);
+if (_outboxMem[msg.dbKey]) _outboxMem[msg.dbKey].delete(id);
+}
+removeOpWalIds(msg.dbKey, ackSet);
+return;
+}
+if (msg.kind === 'cursor_set' && msg.dbKey) {
+const prevSeq = _cursorMem[msg.dbKey] ? (_cursorMem[msg.dbKey].seq || 0) : 0;
+const prevBoot = !!(_cursorMem[msg.dbKey] && _cursorMem[msg.dbKey].bootstrapped);
+const nextSeq = Number.isSafeInteger(msg.seq) && msg.seq >= 0 ? Math.max(prevSeq, msg.seq) : prevSeq;
+_cursorMem[msg.dbKey] = { seq: nextSeq, bootstrapped: prevBoot || !!msg.bootstrapped };
+return;
+}
+if (!msg.dbKey) return;
+if (msg.dbKey !== DB_KEY) {
+if (_nsCache[msg.dbKey]) {
+if (msg.kind === 'replace' && msg.state) {
+const mergedOther = ProgressState.merge(_nsCache[msg.dbKey].state, ProgressState.migrate(msg.state));
+delete _pendingFragByNs[msg.dbKey];
+_replaceEpochs[msg.dbKey] = (_replaceEpochs[msg.dbKey] || 0) + 1;
+makeNamespaceContext(msg.dbKey, mergedOther);
+} else if (msg.kind === 'delta' && msg.fragment) {
+applyFragmentToCtx(_nsCache[msg.dbKey], msg.fragment);
+}
+}
+return;
+}
 let ctx = _nsCache[DB_KEY];
 if (!ctx) ctx = makeNamespaceContext(DB_KEY, state);
 if (msg.kind === 'replace' && msg.state) {
 const merged = ProgressState.merge(ctx.state, ProgressState.migrate(msg.state));
 const plain = progressClone(merged);
+delete _pendingFragByNs[DB_KEY];
+_replaceEpochs[DB_KEY] = (_replaceEpochs[DB_KEY] || 0) + 1;
 const nextCtx = makeNamespaceContext(DB_KEY, merged);
 state = nextCtx.state;
 progressSnapshot = plain;
@@ -2330,7 +2726,7 @@ refreshProgressViews();
 } else if (msg.kind === 'delta' && msg.fragment) {
 applyFragmentToCtx(ctx, msg.fragment);
 state = ctx.state;
-progressSnapshot = ctx.state;
+progressSnapshot = progressClone(ctx.state);
 refreshProgressViews();
 }
 } catch (e) {}
@@ -2359,6 +2755,145 @@ refreshProgressViews();
 }
 } catch (e) { toast('另一标签页的进度读取失败，当前进度已保留'); }
 });
+globalThis.__ieltsSyncOutbox = {
+list: async (nsKey) => {
+await _idbQueue.catch(() => {});
+const db = await ensureActiveIdb();
+const merged = new Map();
+if (db && !_idbUnavailable) {
+try {
+const rtx = db.transaction(['kv'], 'readonly');
+const recs = await idbReq(rtx.objectStore('kv').getAll(syncOpRange(nsKey)));
+await idbTxDone(rtx);
+for (const rec of recs) {
+if (rec && rec.op && rec.op.opId && !isOpAcked(nsKey, rec.op.opId)) {
+merged.set(rec.op.opId, rec.op);
+}
+}
+} catch (e) {}
+} else {
+for (const op of legacyLoadOutboxFromLs(nsKey)) {
+if (op && op.opId && !isOpAcked(nsKey, op.opId)) merged.set(op.opId, op);
+}
+}
+for (const pair of readAllOpWal(nsKey)) {
+if (pair.op && pair.op.opId && !isOpAcked(nsKey, pair.op.opId)) merged.set(pair.op.opId, pair.op);
+}
+if (_outboxMem[nsKey]) {
+for (const [id, op] of _outboxMem[nsKey].entries()) {
+if (!isOpAcked(nsKey, id)) merged.set(id, op);
+}
+}
+return Array.from(merged.values()).sort((a, b) => (a.order - b.order) || (a.opId < b.opId ? -1 : a.opId > b.opId ? 1 : 0));
+},
+enqueue: async (nsKey, kind, payload) => {
+if (!isAuthNamespace(nsKey)) return null;
+const op = makeSyncOp(nsKey, kind, payload);
+const supersede = kind === 'replace';
+recordMemOutboxOp(nsKey, op, supersede);
+writeOpWalSync(nsKey, op, supersede);
+_idbQueue = _idbQueue.then(async () => {
+const db = await ensureActiveIdb();
+if (!db || _idbUnavailable || isOpAcked(nsKey, op.opId)) return;
+const tx = db.transaction(['kv'], 'readwrite');
+const kvStore = tx.objectStore('kv');
+if (supersede) {
+await idbReq(kvStore.delete(syncOpRange(nsKey)));
+}
+kvStore.put({ k: ['sync_op', nsKey, op.order, op.opId], op });
+await idbTxDone(tx);
+removeOpWalIds(nsKey, new Set([op.opId]));
+}).catch(() => {});
+await _idbQueue.catch(() => {});
+if (_idbUnavailable || !_idb) legacySaveOutboxToLs(nsKey);
+return op;
+},
+ack: async (nsKey, opIds) => {
+if (!Array.isArray(opIds) || !opIds.length) return;
+const ackSet = new Set(opIds);
+for (const id of ackSet) {
+markOpAckedInMem(nsKey, id);
+if (_outboxMem[nsKey]) _outboxMem[nsKey].delete(id);
+}
+removeOpWalIds(nsKey, ackSet);
+if (_bc) {
+try { _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'outbox_ack', dbKey: nsKey, opIds: Array.from(ackSet) }); } catch (e) {}
+}
+_idbQueue = _idbQueue.then(async () => {
+const db = await ensureActiveIdb();
+if (!db || _idbUnavailable) return;
+const tx = db.transaction(['kv'], 'readwrite');
+const kvStore = tx.objectStore('kv');
+const recs = await idbReq(kvStore.getAll(syncOpRange(nsKey)));
+for (const rec of recs) {
+if (rec && rec.op && ackSet.has(rec.op.opId)) {
+kvStore.delete(rec.k);
+}
+}
+await idbTxDone(tx);
+}).catch(() => {});
+await _idbQueue.catch(() => {});
+if (_idbUnavailable || !_idb) legacySaveOutboxToLs(nsKey);
+},
+getCursor: async (nsKey) => {
+await _idbQueue.catch(() => {});
+const db = await ensureActiveIdb();
+if (db && !_idbUnavailable) {
+try {
+const rtx = db.transaction(['kv'], 'readonly');
+const rec = await idbReq(rtx.objectStore('kv').get(['cloud_cursor', nsKey]));
+await idbTxDone(rtx);
+if (rec && Number.isSafeInteger(rec.seq)) {
+const memSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
+const memBoot = !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped);
+_cursorMem[nsKey] = { seq: Math.max(memSeq, rec.seq), bootstrapped: memBoot || !!rec.bootstrapped };
+return _cursorMem[nsKey];
+}
+} catch (e) {}
+}
+if (_cursorMem[nsKey]) return { seq: _cursorMem[nsKey].seq || 0, bootstrapped: !!_cursorMem[nsKey].bootstrapped };
+try {
+const raw = localStorage.getItem(legacyCursorKey(nsKey));
+if (raw) {
+const parsed = JSON.parse(raw);
+if (parsed && Number.isSafeInteger(parsed.seq)) {
+_cursorMem[nsKey] = { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+return { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+}
+}
+} catch (e) {}
+return { seq: 0, bootstrapped: false };
+},
+setCursor: async (nsKey, seq, bootstrapped) => {
+const prevSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
+const prevBoot = !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped);
+const next = {
+seq: Number.isSafeInteger(seq) && seq >= 0 ? Math.max(prevSeq, seq) : prevSeq,
+bootstrapped: !!bootstrapped || prevBoot
+};
+_cursorMem[nsKey] = next;
+if (_bc) {
+try { _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'cursor_set', dbKey: nsKey, seq: next.seq, bootstrapped: next.bootstrapped }); } catch (e) {}
+}
+_idbQueue = _idbQueue.then(async () => {
+const db = await ensureActiveIdb();
+if (!db || _idbUnavailable) return;
+const tx = db.transaction(['kv'], 'readwrite');
+const kvStore = tx.objectStore('kv');
+const cur = await idbReq(kvStore.get(['cloud_cursor', nsKey]));
+const curSeq = (cur && Number.isSafeInteger(cur.seq)) ? cur.seq : 0;
+const stored = { k: ['cloud_cursor', nsKey], seq: Math.max(curSeq, next.seq), bootstrapped: next.bootstrapped || !!(cur && cur.bootstrapped) };
+_cursorMem[nsKey] = { seq: stored.seq, bootstrapped: stored.bootstrapped };
+kvStore.put(stored);
+await idbTxDone(tx);
+}).catch(() => {});
+await _idbQueue.catch(() => {});
+if (_idbUnavailable || !_idb) {
+try { localStorage.setItem(legacyCursorKey(nsKey), JSON.stringify(_cursorMem[nsKey] || next)); } catch (e) {}
+}
+}
+};
+if (typeof window !== 'undefined') window.__ieltsSyncOutbox = globalThis.__ieltsSyncOutbox;
 globalThis.__ieltsCustomBooks = {
 load: function () {
 if (Array.isArray(_customBooksCache)) return _customBooksCache;
@@ -2408,8 +2943,9 @@ if (!hasWal) _pendingCustomBooksIdb = true;
 if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'custom_books', books: clean });
 _pendingIdbSaves++;
 _idbQueue = _idbQueue.then(async () => {
-if (!_idb || _idbUnavailable || _customBooksEpoch !== epoch) return;
-const tx = _idb.transaction(['custom_books', 'kv'], 'readwrite');
+const db = await ensureActiveIdb();
+if (!db || _idbUnavailable || _customBooksEpoch !== epoch) return;
+const tx = db.transaction(['custom_books', 'kv'], 'readwrite');
 const cbStore = tx.objectStore('custom_books');
 cbStore.clear();
 for (const b of clean) cbStore.put(b);
@@ -3362,7 +3898,7 @@ $('#wordbook-list').addEventListener('click', e=>{
 $('#review-start').addEventListener('click', async ()=>{ if(!state.wordbook.length){ toast('生词本是空的'); return; } const _revGen = (window._reviewStartGen = (window._reviewStartGen || 0) + 1); if(typeof ensureWordsLoaded==='function'){ const lr=await ensureWordsLoaded(state.wordbook); if(_revGen !== window._reviewStartGen || !$('#view-stats') || !$('#view-stats').classList.contains('active')) return; if(lr && !lr.ok && !WORDS.some(w=>state.wordbook.includes(w.w))){ toast('当前离线且生词所在词书分片未缓存，请联网后再试'); return; } } const wbEntries = WORDS.filter(w=>state.wordbook.includes(w.w)); const mcqPool = wbEntries.filter(w=>practiceEntryUsable(w,'mcq')); const nextType = mcqPool.length >= 4 ? 'mcq' : (wbEntries.length >= 4 ? 'word2cn' : null); if(!nextType){ toast('生词本可练单词不足 4 个，请扩大范围'); return; } if(typeof cancelPracticeSpeech==='function') cancelPracticeSpeech(); quitPractice(); pType = nextType; $$('#p-types .type-card').forEach(c=>{const i=c.querySelector('input');i.checked=i.value===pType;c.classList.toggle('sel',i.checked);}); renderPracticeSetup(); switchView('practice'); startPractice(true); });
 $('#wordbook-clear').addEventListener('click', ()=>{ state.wordbook = []; saveState(); renderStats(); toast('生词本已清空'); });
 $('#reset-all').addEventListener('click', async ()=>{
-  if(confirm('确定要清空所有学习数据吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; state = defaultState(); if(!saveState()) return; if(typeof learnBook!=='undefined') learnBook='all'; if(typeof flashBook!=='undefined') flashBook='all'; if(typeof pBook!=='undefined') pBook='all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); if(typeof applyAppearance==='function') applyAppearance(); if(typeof renderSettings==='function') renderSettings(); if(typeof applyPracticePrefs==='function') applyPracticePrefs(); if(typeof renderHome==='function') renderHome(); if(typeof renderBooksShelf==='function') renderBooksShelf(); if(typeof renderLearn==='function') renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); }
+  if(confirm('确定要清空所有学习数据吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(typeof replaceProgressState==='function'){ if(!replaceProgressState(defaultState())) return; if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported(); } else { state = defaultState(); if(!saveState()) return; } if(typeof learnBook!=='undefined') learnBook='all'; if(typeof flashBook!=='undefined') flashBook='all'; if(typeof pBook!=='undefined') pBook='all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); if(typeof applyAppearance==='function') applyAppearance(); if(typeof renderSettings==='function') renderSettings(); if(typeof applyPracticePrefs==='function') applyPracticePrefs(); if(typeof renderHome==='function') renderHome(); if(typeof renderBooksShelf==='function') renderBooksShelf(); if(typeof renderLearn==='function') renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); }
 });
 
 /* ================= 初始化 ================= */
@@ -3878,7 +4414,7 @@ on('#set-export-pdf', ()=>{ if(typeof exportPDF==='function') exportPDF(); });
 on('#set-import-btn', ()=>{ const f=$('#set-import-file'); if(f) f.click(); });
 const imp = $('#set-import-file');
 if(imp) imp.addEventListener('change', e=>{ if(e.target.files && e.target.files[0] && typeof importProgress==='function') importProgress(e.target.files[0]); e.target.value=''; });
-on('#set-reset', async ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; state = defaultState(); if(!saveState()) return; learnBook = flashBook = pBook = 'all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); } });
+on('#set-reset', async ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(typeof replaceProgressState==='function'){ if(!replaceProgressState(defaultState())) return; if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported(); } else { state = defaultState(); if(!saveState()) return; } learnBook = flashBook = pBook = 'all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); } });
 }
 speak = function(text, rate){
 const s = sett();
@@ -6410,6 +6946,12 @@ var CFG = (window.__SUPA_CONFIG__ && window.__SUPA_CONFIG__.url && window.__SUPA
 ? window.__SUPA_CONFIG__
 : { url: SUPABASE_URL, anon: SUPABASE_ANON_KEY };
 var TABLE = 'user_data';
+var OPS_TABLE = 'user_progress_ops';
+var OPS_RPC = 'push_progress_ops';
+var OPS_BATCH_PULL = 200;
+var OPS_BATCH_PUSH = 200;
+var incrementalMode = 'auto';
+var hasUsedOps = false;
 var client = null;
 var sessionUser = null;
 var pushTimer = null;
@@ -6417,6 +6959,7 @@ var loadingCloud = false;
 var generation = 0;
 var syncFlight = null;
 var dirty = false;
+var dirtyInitialProbe = false;
 var saveRevision = 0;
 var retryTimer = null;
 var retryCount = 0;
@@ -6566,7 +7109,7 @@ if(s < 86400) return Math.round(s/3600) + ' 小时前';
 return '昨天';
 }catch(e){ return ''; }
 }
-var syncInfo = '<div class="cc-row"><span>🔄 ' + (loadingCloud ? '正在同步' : dirty ? '有本机修改待同步' : '上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b>') + '</span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
+var syncInfo = '<div class="cc-row"><span>🔄 ' + (loadingCloud ? '正在同步' : (dirty && !dirtyInitialProbe) ? '有本机修改待同步' : '上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b>') + '</span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
 var html = '';
 if(sessionUser){
 html = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">只同步当前账号的进度。未登录时的本机数据单独保留；退出后可查看和导出。清缓存前请确认同步成功或导出备份。</div>' + syncInfo;
@@ -6713,19 +7256,31 @@ if(typeof renderBooksShelf === 'function' && isViewActive('books')) renderBooksS
 if(typeof renderBookWordList === 'function' && isViewActive('books')) renderBookWordList();
 }
 var origSaveState = (typeof saveState === 'function') ? saveState : function(){ return false; };
+function recordFallbackSyncOp(kind){
+if(window.__ieltsSyncOutbox || !sessionUser || typeof state === 'undefined' || !state) return;
+var nsKey = 'ielts-syn-trainer-v1:user:' + sessionUser.id;
+var snap = (state._progress || ProgressState.migrate(state)._progress);
+getFallbackOutbox().enqueue(nsKey, kind, ProgressState.clone ? ProgressState.clone(snap) : JSON.parse(JSON.stringify(snap)));
+}
 saveState = function(){
 var saved = origSaveState();
 if(saved === false) return false;
 saveRevision++;
 dirty = true;
+dirtyInitialProbe = false;
 retryCount = 0;
+recordFallbackSyncOp('delta');
+renderCloudCard();
 schedulePush();
 return true;
 };
 window.__ieltsProgressImported = function(){
 saveRevision++;
 dirty = true;
+dirtyInitialProbe = false;
 retryCount = 0;
+recordFallbackSyncOp('replace');
+renderCloudCard();
 schedulePush();
 };
 function schedulePush(){
@@ -6752,11 +7307,68 @@ toast('☁️ 尚未同步成功，本机数据已保留。联网后会重试，
 }
 retrySync(token);
 }
-async function runSync(token){
-if(window.__ieltsStorageReady){
-await window.__ieltsStorageReady;
-if(!active(token)) return;
+function isIncrementalUnavailableError(err){
+if(!err) return false;
+var code = String(err.code || '');
+var msg = String(err.message || err.details || err.hint || '');
+if(code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || code === '42883') return true;
+return /Could not find the (table|function)|relation .* does not exist|function .* does not exist|schema cache/i.test(msg);
 }
+function canIncrementalClient(c){
+if(!c || typeof c.from !== 'function' || typeof c.rpc !== 'function') return false;
+try{
+var q = c.from(OPS_TABLE);
+return !!(q && typeof q.select === 'function' && typeof q.eq === 'function' && typeof q.gt === 'function' && typeof q.order === 'function' && typeof q.limit === 'function');
+}catch(e){ return false; }
+}
+function validateOpPayload(kind, payload){
+if(!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('invalid_op_payload');
+var keys = Object.keys(payload);
+for(var i = 0; i < keys.length; i++){
+var k = keys[i];
+if(k !== 'version' && k !== 'cells' && k !== 'counters') throw new Error('invalid_op_payload_key');
+}
+if(kind !== 'delta' && payload.version !== 1) throw new Error('invalid_op_version');
+if(payload.version !== undefined && payload.version !== 1) throw new Error('invalid_op_version');
+if(payload.cells === undefined || !payload.cells || typeof payload.cells !== 'object' || Array.isArray(payload.cells)) throw new Error('invalid_op_cells');
+if(payload.counters === undefined || !payload.counters || typeof payload.counters !== 'object' || Array.isArray(payload.counters)) throw new Error('invalid_op_counters');
+if(typeof ProgressState.validateMeta === 'function'){
+ProgressState.validateMeta({ version: 1, cells: payload.cells, counters: payload.counters });
+} else if(kind !== 'delta'){
+ProgressState.materialize(payload);
+} else {
+ProgressState.materialize({ version: 1, cells: payload.cells, counters: payload.counters });
+}
+return payload;
+}
+function getFallbackOutbox(){
+var memOps = Object.create(null);
+var cursors = Object.create(null);
+return {
+list: async function(nsKey){ return (memOps[nsKey] || []).slice(); },
+enqueue: async function(nsKey, kind, payload){
+var op = { opId: 'vm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), kind: kind, payload: payload };
+if(!memOps[nsKey]) memOps[nsKey] = [];
+if(kind === 'replace') memOps[nsKey] = [op];
+else memOps[nsKey].push(op);
+return op;
+},
+ack: async function(nsKey, opIds){
+if(!memOps[nsKey] || !Array.isArray(opIds)) return;
+var set = new Set(opIds);
+memOps[nsKey] = memOps[nsKey].filter(function(o){ return !set.has(o.opId); });
+},
+getCursor: async function(nsKey){ return cursors[nsKey] || { seq: 0, bootstrapped: false }; },
+setCursor: async function(nsKey, seq, bootstrapped){ cursors[nsKey] = { seq: seq, bootstrapped: !!bootstrapped }; }
+};
+}
+var fallbackOutbox = null;
+function getOutboxApi(){
+if(window.__ieltsSyncOutbox) return window.__ieltsSyncOutbox;
+if(!fallbackOutbox) fallbackOutbox = getFallbackOutbox();
+return fallbackOutbox;
+}
+async function runLegacyCasSync(token){
 var c = getClient();
 // A limited CAS loop prevents two devices from overwriting an unseen revision.
 // No unconditional upsert fallback: permission/schema errors must retain local data.
@@ -6770,8 +7382,9 @@ var remote = row && row.data;
 if(typeof remote === 'string') remote = JSON.parse(remote);
 // A malformed remote record is an error, never an empty account to overwrite.
 if(row) ProgressState.validate(remote);
+if(row && !row.updated_at) throw new Error('missing_cloud_revision');
 var merged = remote ? mergeState(remote, state) : ProgressState.migrate(state);
-if(!acceptProgressState(merged)) throw new Error('local_persistence_failed');
+if(!acceptProgressState(merged, { fromCloud: true })) throw new Error('local_persistence_failed');
 if(!active(token)) return;
 refreshProgressUI();
 var revision = saveRevision;
@@ -6815,12 +7428,226 @@ return;
 }
 throw new Error('cloud_revision_conflict');
 }
+async function runIncrementalSync(token){
+var c = getClient();
+var outbox = getOutboxApi();
+var nsKey = 'ielts-syn-trainer-v1:user:' + token.userId;
+var cursor = await outbox.getCursor(nsKey);
+if(!active(token)) return;
+var scanCursor = (cursor && Number.isSafeInteger(cursor.seq) && cursor.seq >= 0) ? cursor.seq : 0;
+var bootstrapped = !!(cursor && cursor.bootstrapped);
+var defaultsMigrated = ProgressState.migrate(ProgressState.defaults());
+for(var round = 0; round < 32; round++){
+if(!active(token)) return;
+var latestCur = await outbox.getCursor(nsKey);
+if(!active(token)) return;
+if(latestCur && Number.isSafeInteger(latestCur.seq) && latestCur.seq > scanCursor){
+scanCursor = latestCur.seq;
+}
+var pulledOps = [];
+var pulledOpIds = [];
+while(true){
+var res = await c.from(OPS_TABLE)
+.select('seq,op_id,kind,payload')
+.eq('user_id', token.userId)
+.gt('seq', scanCursor)
+.order('seq', { ascending: true })
+.limit(OPS_BATCH_PULL);
+if(!active(token)) return;
+if(res && res.error){
+if(!hasUsedOps && incrementalMode === 'auto' && isIncrementalUnavailableError(res.error)){
+incrementalMode = 'legacy';
+return await runLegacyCasSync(token);
+}
+throw res.error;
+}
+var batch = (res && Array.isArray(res.data)) ? res.data : null;
+if(!batch) throw new Error('invalid_ops_response');
+incrementalMode = 'ops';
+hasUsedOps = true;
+for(var i = 0; i < batch.length; i++){
+var row = batch[i];
+if(!row || !Number.isSafeInteger(row.seq) || row.seq <= scanCursor || typeof row.op_id !== 'string' || !row.op_id){
+throw new Error('invalid_op_row');
+}
+if(row.kind !== 'delta' && row.kind !== 'replace' && row.kind !== 'bootstrap'){
+throw new Error('invalid_op_kind');
+}
+var opPayload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+validateOpPayload(row.kind, opPayload);
+pulledOps.push({ seq: row.seq, opId: row.op_id, kind: row.kind, payload: opPayload });
+pulledOpIds.push(row.op_id);
+scanCursor = row.seq;
+}
+if(batch.length < OPS_BATCH_PULL) break;
+}
+var hasBootstrapOrReplace = pulledOps.some(function(o){ return o.kind === 'bootstrap' || o.kind === 'replace'; });
+var legacyMigrated = null;
+if(!bootstrapped && !hasBootstrapOrReplace){
+var legacyRead = await c.from(TABLE).select('data, updated_at').eq('user_id', token.userId).maybeSingle();
+if(!active(token)) return;
+if(legacyRead && legacyRead.error && !isIncrementalUnavailableError(legacyRead.error)){
+throw legacyRead.error;
+}
+var lrow = legacyRead && legacyRead.data;
+if(lrow && lrow.data != null){
+try{
+var lremote = typeof lrow.data === 'string' ? JSON.parse(lrow.data) : lrow.data;
+ProgressState.validate(lremote);
+legacyMigrated = ProgressState.migrate(lremote);
+}catch(legErr){
+if(pulledOps.length === 0) throw legErr;
+}
+}
+}
+var working = ProgressState.migrate(state);
+var remoteOnly = legacyMigrated ? ProgressState.migrate(legacyMigrated) : ProgressState.migrate(ProgressState.defaults());
+if(legacyMigrated){
+working = ProgressState.merge(legacyMigrated, working);
+}
+for(var j = 0; j < pulledOps.length; j++){
+var op = pulledOps[j];
+if(op.kind === 'delta'){
+if(!working._progress) working = ProgressState.migrate(working);
+ProgressState.mergeMetaInto(working._progress, op.payload);
+working = ProgressState.materialize(working._progress);
+ProgressState.mergeMetaInto(remoteOnly._progress, op.payload);
+remoteOnly = ProgressState.materialize(remoteOnly._progress);
+} else {
+var mat = ProgressState.materialize(op.payload);
+working = ProgressState.merge(working, mat);
+remoteOnly = ProgressState.merge(remoteOnly, mat);
+}
+}
+if(pulledOps.length > 0 || legacyMigrated){
+if(!acceptProgressState(working, { fromCloud: true })) throw new Error('local_persistence_failed');
+if(!active(token)) return;
+refreshProgressUI();
+}
+if(pulledOpIds.length > 0){
+await outbox.ack(nsKey, pulledOpIds);
+if(!active(token)) return;
+}
+if(!bootstrapped){
+var curPending = await outbox.list(nsKey);
+if(!active(token)) return;
+var expectedFromCloudAndOutbox = ProgressState.migrate(remoteOnly);
+var hasBootstrapPending = false;
+for(var k = 0; k < curPending.length; k++){
+var pOp = curPending[k];
+if(pOp && (pOp.kind === 'replace' || pOp.kind === 'bootstrap')){
+hasBootstrapPending = true;
+expectedFromCloudAndOutbox = ProgressState.merge(expectedFromCloudAndOutbox, ProgressState.materialize(pOp.payload));
+} else if(pOp && pOp.kind === 'delta' && pOp.payload){
+ProgressState.mergeMetaInto(expectedFromCloudAndOutbox._progress, pOp.payload);
+expectedFromCloudAndOutbox = ProgressState.materialize(expectedFromCloudAndOutbox._progress);
+}
+}
+var hasUnsyncedPreUpgrade = !(ProgressState.sameVal
+? ProgressState.sameVal(expectedFromCloudAndOutbox, working)
+: JSON.stringify(expectedFromCloudAndOutbox) === JSON.stringify(working));
+var needLegacySeed = (pulledOps.length === 0 && legacyMigrated && !hasBootstrapPending &&
+!(ProgressState.sameVal ? ProgressState.sameVal(working, defaultsMigrated) : false));
+if((hasUnsyncedPreUpgrade || needLegacySeed) && working._progress){
+await outbox.enqueue(nsKey, 'bootstrap', ProgressState.clone ? ProgressState.clone(working._progress) : working._progress);
+if(!active(token)) return;
+}
+bootstrapped = true;
+}
+await outbox.setCursor(nsKey, scanCursor, bootstrapped);
+if(!active(token)) return;
+var pending = await outbox.list(nsKey);
+if(!active(token)) return;
+var revision = saveRevision;
+if(!pending.length){
+if(revision !== saveRevision){ dirty = true; continue; }
+dirty = false;
+retryCount = 0;
+localStorage.setItem(syncStampKey(), new Date().toISOString());
+return;
+}
+var needsPullBeforeFinish = false;
+var pushRounds = 0;
+while(pending.length && pushRounds < 32){
+pushRounds++;
+var chunk = pending.slice(0, OPS_BATCH_PUSH);
+var rpcRes = await c.rpc(OPS_RPC, {
+p_ops: chunk.map(function(o){
+return { op_id: o.opId, kind: o.kind, payload: o.payload };
+})
+});
+if(!active(token)) return;
+if(rpcRes && rpcRes.error){
+if(!hasUsedOps && incrementalMode === 'auto' && isIncrementalUnavailableError(rpcRes.error)){
+incrementalMode = 'legacy';
+return await runLegacyCasSync(token);
+}
+throw rpcRes.error;
+}
+var rdata = rpcRes && rpcRes.data;
+if(!rdata || !Array.isArray(rdata.acked)) throw new Error('invalid_rpc_response');
+incrementalMode = 'ops';
+hasUsedOps = true;
+var ackedSet = new Set(rdata.acked);
+var allChunkAcked = chunk.every(function(o){ return ackedSet.has(o.opId); });
+if(rdata.acked.length > 0){
+await outbox.ack(nsKey, rdata.acked);
+if(!active(token)) return;
+}
+if(!allChunkAcked){
+throw new Error('incomplete_rpc_ack');
+}
+if(rdata.min_new_seq == null){
+if(Number.isSafeInteger(rdata.head_seq) && rdata.head_seq > scanCursor){
+needsPullBeforeFinish = true;
+break;
+}
+} else if(Number.isSafeInteger(rdata.min_new_seq) && Number.isSafeInteger(rdata.max_new_seq) && rdata.min_new_seq === scanCursor + 1){
+scanCursor = rdata.max_new_seq;
+await outbox.setCursor(nsKey, scanCursor, bootstrapped);
+if(!active(token)) return;
+} else {
+needsPullBeforeFinish = true;
+break;
+}
+pending = await outbox.list(nsKey);
+if(!active(token)) return;
+}
+if(needsPullBeforeFinish || revision !== saveRevision || pending.length > 0){
+dirty = true;
+continue;
+}
+var finalPending = await outbox.list(nsKey);
+if(!active(token)) return;
+if(finalPending.length > 0 || revision !== saveRevision){
+dirty = true;
+continue;
+}
+dirty = false;
+retryCount = 0;
+localStorage.setItem(syncStampKey(), new Date().toISOString());
+return;
+}
+throw new Error('cloud_sync_round_limit');
+}
+async function runSync(token){
+if(window.__ieltsStorageReady){
+await window.__ieltsStorageReady;
+if(!active(token)) return;
+}
+var c = getClient();
+if(incrementalMode === 'legacy' || !canIncrementalClient(c)){
+incrementalMode = 'legacy';
+return await runLegacyCasSync(token);
+}
+return await runIncrementalSync(token);
+}
 function synchronize(){
 var c = getClient();
 if(!c || !sessionUser) return Promise.resolve(false);
 if(syncFlight) return syncFlight.promise;
-clearTimeout(pushTimer);
-clearTimeout(retryTimer);
+clearTimeout(pushTimer); pushTimer = null;
+clearTimeout(retryTimer); retryTimer = null;
 var token = syncToken();
 var flight = { token: token, promise: null };
 syncFlight = flight;
@@ -6855,6 +7682,7 @@ clearTimeout(retryTimer); retryTimer = null;
 syncFlight = null; loadingCloud = false; retryCount = 0;
 if(typeof cancelLearningSession === 'function') cancelLearningSession();
 if(!switchProgressNamespace(nextId || null)){
+if(!previousId){
 sessionUser = null;
 dirty = false;
 window.__CURRENT_USER_EMAIL__ = '';
@@ -6862,11 +7690,23 @@ var cl = getClient();
 if(cl && cl.auth && typeof cl.auth.signOut === 'function'){
 try{ Promise.resolve(cl.auth.signOut()).catch(function(){}); }catch(e){}
 }
-toast('无法读取当前账号的本机数据，请导出备份后重试；没有上传其他账号数据。');
+}
+toast('无法切换当前账号的本机数据，请先导出备份或重试存储保存。');
 renderAuthUI(); renderCloudCard();
 return;
 }
+if(!nextId){ incrementalMode = 'auto'; hasUsedOps = false; }
 dirty = !!nextId;
+dirtyInitialProbe = !!nextId;
+if(nextId){
+var nextNs = 'ielts-syn-trainer-v1:user:' + nextId;
+getOutboxApi().list(nextNs).then(function(list){
+if(sessionUser && sessionUser.id === nextId && list && list.length){
+dirtyInitialProbe = false;
+renderCloudCard();
+}
+}).catch(function(){});
+}
 saveRevision++;
 if(typeof sett === 'function'){
 var bk = (sett() && sett().book) || 'all';

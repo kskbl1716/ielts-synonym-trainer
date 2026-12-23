@@ -247,24 +247,28 @@
     return {state:stateObj,fragment:frag,flat:prevFlat,fullRebuild:false,maxClock:mc};
   }
   function mergeMetaInto(targetMeta,fragMeta){
+    obj(targetMeta,'_progress.target');
     const outCells={};
     const outCounters={};
-    const fc=(fragMeta&&fragMeta.cells)||{};
-    const fcnt=(fragMeta&&fragMeta.counters)||{};
+    if(!fragMeta)return {cells:outCells,counters:outCounters};
+    obj(fragMeta,'_progress.frag');
+    const fc=fragMeta.cells===undefined?{}:obj(fragMeta.cells,'_progress.cells');
+    const fcnt=fragMeta.counters===undefined?{}:obj(fragMeta.counters,'_progress.counters');
     for(const k of Object.keys(fc)){
-      const p=JSON.parse(k);
+      let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段路径格式不正确');}
       if(!pathOK(p)||!isCell(p))continue;
-      need(clock(fc[k].clock),'_progress.clock');
-      cellValue(p,fc[k]);
-      targetMeta.cells[k]=choose(targetMeta.cells[k],fc[k],p);
+      const cell=obj(fc[k],'_progress.cell');
+      need(clock(cell.clock),'_progress.clock');
+      cellValue(p,cell);
+      targetMeta.cells[k]=choose(targetMeta.cells[k],cell,p);
       outCells[k]=clone(targetMeta.cells[k]);
     }
     for(const k of Object.keys(fcnt)){
-      const p=JSON.parse(k);
+      let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段路径格式不正确');}
       if(!pathOK(p)||!isCounter(p))continue;
-      const r=fcnt[k];
+      const r=obj(fcnt[k],'_progress.counter');
       obj(r.base,'_progress.base');num(r.base.value,'_progress.base.value');need(clock(r.base.clock),'_progress.base.clock');need(r.base.deleted===undefined||typeof r.base.deleted==='boolean','_progress.base.deleted');
-      obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>num(r.writers[w],'_progress.writer'));
+      obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>{need(safeKey(w),'_progress.writerKey');num(r.writers[w],'_progress.writer');});
       targetMeta.counters[k]=mergeCounter(targetMeta.counters[k],r);
       outCounters[k]=clone(targetMeta.counters[k]);
     }
@@ -313,10 +317,11 @@
     return materialize(meta);
   }
   function materialize(meta){
+    obj(meta,'_progress');need(meta.version===1,'_progress.version');obj(meta.cells,'_progress.cells');obj(meta.counters,'_progress.counters');
     const s=defaults();s.starred=[];s.review={};s.notebook={};s.activity={};s.dayStats={};s.recite={books:{}};
     let latest='';let dailyCount=0;
-    Object.keys(meta.cells).sort().forEach(k=>{const r=meta.cells[k],p=JSON.parse(k);if(r.deleted)return;if(p[0]==='list'){if(r.value===true&&Array.isArray(s[p[1]]))s[p[1]].push(p[2]);}else setPath(s,p,r.value);});
-    Object.keys(meta.counters).sort().forEach(k=>{const r=meta.counters[k],p=JSON.parse(k);if(r.base.deleted)return;if(p[0]==='dailyCounts'){if(p[1]>=latest){latest=p[1];dailyCount=total(r);}}else setPath(s,p,total(r));});
+    Object.keys(meta.cells).sort().forEach(k=>{const r=meta.cells[k];let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段格式不正确');}if(!pathOK(p)||!isCell(p))return;if(r.deleted)return;if(p[0]==='list'){if(r.value===true&&Array.isArray(s[p[1]]))s[p[1]].push(p[2]);}else setPath(s,p,r.value);});
+    Object.keys(meta.counters).sort().forEach(k=>{const r=meta.counters[k];let p;try{p=JSON.parse(k);}catch(e){throw new Error('同步字段格式不正确');}if(!pathOK(p)||!isCounter(p))return;if(r.base.deleted)return;if(p[0]==='dailyCounts'){if(p[1]>=latest){latest=p[1];dailyCount=total(r);}}else setPath(s,p,total(r));});
     Object.keys(s.stats).forEach(w=>{const r=s.stats[w];if(plain(r)){r.seen=r.seen??0;r.correct=r.correct??0;r.wrong=r.wrong??0;}});
     Object.keys(s.dayStats).forEach(d=>{const r=s.dayStats[d];if(plain(r)){r.n=r.n??0;r.c=r.c??0;r.w=r.w??0;}});
     Object.keys(s.notebook).forEach(w=>{const r=s.notebook[w];if(plain(r)){r.count=r.count??0;r.last=r.last??'';}});
@@ -350,7 +355,9 @@
   }
   function commit(previous,candidate,writer,now,options){
     const old=migrate(previous),next=validate(candidate),m=clone(old._progress),a=flat(old),b=flat(next);let ms=Number.isSafeInteger(now)?now:Date.now(),seq=0;
-    for(const r of Object.values(m.cells).concat(Object.values(m.counters).map(c=>c.base))){if(r.clock[0]>ms){ms=r.clock[0];seq=r.clock[1]+1;}else if(r.clock[0]===ms)seq=Math.max(seq,r.clock[1]+1);}
+    const bumpClocks=prog=>{if(!prog)return;for(const r of Object.values(prog.cells||{}).concat(Object.values(prog.counters||{}).map(c=>c&&c.base))){if(r&&clock(r.clock)){if(r.clock[0]>ms){ms=r.clock[0];seq=r.clock[1]+1;}else if(r.clock[0]===ms)seq=Math.max(seq,r.clock[1]+1);}}};
+    bumpClocks(m);
+    if(next._progress)bumpClocks(next._progress);
     const stamp=[ms,seq,writer];const replace=!!(options&&options.replace);
     for(const k of new Set(Object.keys(a).concat(Object.keys(b),replace?Object.keys(m.cells):[],replace?Object.keys(m.counters):[]))){
       const has=own(b,k),was=own(a,k);if(!replace&&has===was&&sameVal(a[k],b[k]))continue;
@@ -363,7 +370,7 @@
     }
     return materialize(m);
   }
-  const api={defaults,validate,migrate,merge,commit,clone,sameVal,flat,materialize,commitDelta,mergeMetaInto,partitionMeta,assembleMeta,maxClockOf};
+  const api={defaults,validate,validateMeta,migrate,merge,commit,clone,sameVal,flat,materialize,commitDelta,mergeMetaInto,partitionMeta,assembleMeta,maxClockOf};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.ProgressState=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

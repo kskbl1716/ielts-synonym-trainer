@@ -177,7 +177,7 @@ function e2eReady(){
   });
 }
 function runE2E(){
-  const suite = ['e2e-v11-srs', 'e2e-v10-m2', 'e2e-v10-m3', 'e2e-v10-m4', 'e2e-sentence-speech', 'e2e-audit-fixes', 'e2e-idb-migration', 'e2e-sharding-lazy'];
+  const suite = ['e2e-v11-srs', 'e2e-v10-m2', 'e2e-v10-m3', 'e2e-v10-m4', 'e2e-sentence-speech', 'e2e-audit-fixes', 'e2e-idb-migration', 'e2e-sharding-lazy', 'e2e-incremental-sync'];
   let pass = 0, fail = 0;
   for (const s of suite){
     try {
@@ -242,6 +242,8 @@ function runPlaywrightSuites() {
   catch(e) { T('答题事务与配额失败保护',false,e.message); }
   try { execSync('node work/qa-cloud.js', {cwd:ROOT,stdio:'inherit'}); T('云同步与CAS回归',true); }
   catch(e) { T('云同步与CAS回归',false,e.message); }
+  try { execSync('node work/qa-cloud-incremental.js', {cwd:ROOT,stdio:'inherit'}); T('增量云同步与Outbox回归',true); }
+  catch(e) { T('增量云同步与Outbox回归',false,e.message); }
   try { execSync('node work/qa-progress-state.js', {cwd:ROOT,stdio:'inherit'}); T('进度状态CRDT内核',true); }
   catch(e) { T('进度状态CRDT内核',false,e.message); }
   try { execSync('node work/qa-idb-migration.js', {cwd:ROOT,stdio:'inherit'}); T('增量CRDT与分区 roundtrip',true); }
@@ -258,7 +260,7 @@ function runPlaywrightSuites() {
   } else if (AUTO_BROWSER) {
     try {
       execSync('node work/run-cdp-e2e.js', { cwd: ROOT, stdio: 'inherit', timeout: 600000 });
-      T('cdp-e2e 汇总', true, '独立无头 Chrome 8 套全绿');
+      T('cdp-e2e 汇总', true, '独立无头 Chrome 9 套全绿');
     } catch (e) {
       T('cdp-e2e 汇总', false, e.status === null ? 'killed/timeout' : 'exit ' + e.status);
     }
