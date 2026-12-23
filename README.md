@@ -1,6 +1,6 @@
 # 雅思同义替换训练营
 
-IELTS Synonym Trainer is a browser-based study tool for vocabulary, synonym recognition, listening, spelling, and spaced review. Original application code is MIT-licensed. Vocabulary datasets and third-party components have separate terms; see [licensing and content sources](THIRD_PARTY_NOTICES.md).
+IELTS Synonym Trainer is a browser-based study tool for vocabulary, synonym recognition, listening, spelling, and spaced review. Original application code is licensed under MITNC-1.0 (MIT + NO CLAUDE). Vocabulary datasets and third-party components have separate terms; see [licensing and content sources](THIRD_PARTY_NOTICES.md).
 
 面向雅思学习者的浏览器学习工具。项目将词汇浏览、同义替换练习、听写、错题复习和学习统计放在同一套学习流程中，由 [kskbl1716](https://github.com/kskbl1716) 维护。
 
@@ -18,11 +18,11 @@ IELTS Synonym Trainer is a browser-based study tool for vocabulary, synonym reco
 
 ## 已实现的功能
 
-下表依据 v11.9.1 整理。词条和词书数量于 2026-10-25 核对，验证范围见更新记录。
+下表依据 v13.2 整理。词条和词书数量于 2026-12-23 按 `assets/lex-index.*.json` 核对。`CHANGELOG.md` 目前仅整理至 v11.9.1（2026-10-25），v12.0–v13.2 的增量变更可先查看 [提交记录](https://github.com/kskbl1716/ielts-synonym-trainer/commits/main)。
 
 | 功能 | 说明 |
 | --- | --- |
-| 词库与词书 | 7,869 个词条、14 本词书。支持听力/书写专区，以及主题、难度、词根和搜索筛选。词书之间可以包含同一词条。 |
+| 词库与词书 | 8,103 个词条、16 本词书（新增 `task2`、`reading` 等词书分片，支持本地自定义词书导入）。支持听力/书写专区，以及主题、难度、词根和搜索筛选。词书之间可以包含同一词条。 |
 | 学习模式 | 闪卡、背诵，以及选择、配对、听力、听写、看词选义和听音选义练习。 |
 | 同义替换挑战 | 语境填空与词义辨识题；例句不匹配时在答题后显示。支持正向、反向、混合和连续答对计数。 |
 | 复习调度 | 根据答题记录安排 1、3、7、15、30 天的复习间隔；答错的词进入错题本和当日复习队列。 |
@@ -51,10 +51,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 
 | 路径 | 职责 |
 | --- | --- |
-| `index.html`、`words.js`、`supabase.js` | 仓库根目录的站点发布副本。 |
-| `outputs/index.html` | 页面骨架、内联核心逻辑和功能注入结果；当前也作为构建输入。 |
-| `outputs/words.js` | 生成的词库数据。 |
-| `outputs/supabase.js` | 第三方 Supabase 浏览器 SDK 副本。 |
+| `index.html`、`assets/`、`sw.js` | 仓库根目录的站点发布副本。 |
+| `outputs/index.html`、`outputs/sw.js` | 构建生成的站点入口、内联核心逻辑与 Service Worker。 |
+| `outputs/assets/` | 哈希化词典分片（`dict.*.json`、`lex-index.*.json`）、16 本词书分片（`book-*.json`）、许可声明（`notices.*.txt`）与第三方 Supabase SDK（`supabase.*.js`）。 |
 | `work/features.js`、`work/features.css`、`work/modal.html` | 扩展功能、样式和弹窗。 |
 | `work/cloud.js` | 账号与云端同步逻辑。 |
 | `work/books.js`、词表与词根数据文件 | 词书元数据及构建期内容。 |
@@ -63,6 +62,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 | `work/app.js` | 旧版页面脚本快照。构建从中提取原始 173 个词条，不直接注入其整套页面逻辑。 |
 | `work/qa-all.js`、`work/e2e-*.js` | 现有静态、构建和浏览器检查脚本。 |
 | `.github/workflows/pages.yml` | 使用站点文件白名单部署 GitHub Pages。 |
+| `wrangler.jsonc` | Cloudflare Workers Static Assets 部署配置。 |
+| `robots.txt` | 站点爬虫规则（已屏蔽 Anthropic/Claude 相关爬虫 UA）。 |
 
 ## 新东方雅思乱序版词书
 
@@ -120,8 +121,8 @@ node work/qa-cloud-browser.cjs
 
 ## 许可
 
-本项目维护者拥有权利的原创程序代码及其技术说明采用 [MIT License](LICENSE)。它允许使用、修改和商业使用，并要求保留版权与许可声明。
+本项目维护者拥有权利的原创程序代码及其技术说明采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（SPDX：`LicenseRef-MITNC-1.0`）。在保留版权与许可声明的前提下，除 Anthropic, PBC 及其关联方、员工与相关爬虫/模型外，其他人可按类 MIT 条款使用、修改和商业使用。注意：MITNC-1.0 属于 source-available 自定义许可，不是 OSI 认证的标准开源协议。
 
-**词库、词书、释义、例句、词根说明等学习内容不纳入本次 MIT 授权。** 这也包括嵌入 JavaScript 或 HTML 的学习内容。第三方软件依赖保留其原有许可。
+**词库、词书、释义、例句、词根说明等学习内容不纳入本次 MITNC-1.0 授权。** 这也包括嵌入 JavaScript、JSON 或 HTML 的学习内容。第三方软件依赖保留其原有许可。
 
-来源登记、适用范围和待核实事项见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。目前不能将包含所有词表和依赖的整个仓库描述成“全部 MIT”或“所有素材均可商用”。
+来源登记、适用范围和待核实事项见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。目前不能将包含所有词表和依赖的整个仓库描述成“全部 MITNC-1.0”或“所有素材均可商用”。
