@@ -841,3 +841,212 @@ html[data-theme="dark"] .word-card.is-selected{border-color:var(--primary-hi);ou
   .learn-split.has-detail .detail-pane:not(.hidden){animation:none!important}
   .dp-close{transition:none!important}
 }
+
+/* ===== v13.2: Flagship Visual Craft, Spotlight Glow & Segmented Spring Thumb ===== */
+:root{
+  --bg:#F6F4EF; --card:#FFFFFF; --card-2:#EFECE4; --sidebar:#F1EEE7;
+  --line:rgba(23,27,33,.09); --line-2:rgba(23,27,33,.16);
+  --surface-0:var(--bg);
+  --card-sheen:inset 0 1px 0 rgba(255,255,255,.85);
+  --spot-color:rgba(30,58,104,.07);
+  --spot-border:rgba(30,58,104,.24);
+  --shadow:0 1px 2px rgba(23,27,33,.04),0 4px 16px rgba(23,27,33,.04);
+  --shadow-lg:0 2px 6px rgba(23,27,33,.05),0 18px 36px -8px rgba(23,27,33,.12);
+}
+html[data-theme="dark"]{
+  --bg:#0B0D12; --card:#12161E; --card-2:#181D27; --sidebar:#0E1117;
+  --ink:#F1F3F7; --muted:#919AA8;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.15);
+  --primary:#6EA2FF; --primary-d:#132038; --primary-l:rgba(110,162,255,.14); --primary-hi:#9CC0FF;
+  --surface-0:var(--bg);
+  --card-sheen:inset 0 1px 0 rgba(255,255,255,.06);
+  --spot-color:rgba(110,162,255,.11);
+  --spot-border:rgba(156,192,255,.32);
+  --shadow:0 1px 0 rgba(255,255,255,.03),0 8px 24px -6px rgba(0,0,0,.45);
+  --shadow-lg:0 1px 0 rgba(255,255,255,.05),0 20px 44px -10px rgba(0,0,0,.62);
+}
+
+/* 环境光背景（默认 scroll 防 iOS Safari 抖动，仅桌面精细指针用 fixed） */
+html[data-theme="dark"] body{
+  background-image:
+    radial-gradient(900px 420px at 78% -6%,rgba(56,102,190,.16),transparent 62%),
+    radial-gradient(700px 380px at 18% 0%,rgba(166,117,39,.07),transparent 58%);
+  background-attachment:scroll;
+}
+html:not([data-theme="dark"]) body{
+  background-image:
+    radial-gradient(900px 420px at 80% -8%,rgba(30,58,104,.06),transparent 64%),
+    radial-gradient(640px 340px at 14% 0%,rgba(196,144,58,.05),transparent 60%);
+  background-attachment:scroll;
+}
+@media (min-width:720px) and (hover:hover){
+  html[data-theme="dark"] body,
+  html:not([data-theme="dark"]) body{background-attachment:fixed}
+}
+
+/* 卡片高光内描边 */
+:is(.panel,.word-card,.book-card,.tool-card,.stat-card,.result-box,.q-card,.br-setup,.br-game,.br-result,.book-detail-cover,.daily-card,.detail-pane){
+  box-shadow:var(--shadow),var(--card-sheen);
+}
+/* 仅桌面固定侧栏启用 backdrop-filter，严禁影响移动端 position:fixed 底栏包含块 */
+@media (min-width:720px){
+  html:not([data-layout="mobile"]) .app-rail{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  html[data-theme="dark"]:not([data-layout="mobile"]) .app-rail{background:rgba(14,17,23,.86);border-right-color:rgba(255,255,255,.07)}
+}
+html[data-theme="dark"]:not([data-layout="mobile"]) .tab.active{
+  background:linear-gradient(180deg,rgba(110,162,255,.16),rgba(110,162,255,.08));
+  border-color:rgba(110,162,255,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 18px -6px rgba(0,0,0,.45);
+}
+
+/* 首页 Hero & 双主行动卡 Bento 精修 */
+.home-hero.has-daily{
+  background:
+    radial-gradient(640px 260px at 16% 0%,rgba(96,165,250,.22),transparent 62%),
+    linear-gradient(125deg,#132038,#0F1726 60%,#121C30);
+  border:1px solid rgba(255,255,255,.11);
+  box-shadow:0 18px 44px -12px rgba(10,18,36,.42),inset 0 1px 0 rgba(255,255,255,.10);
+  border-radius:var(--r-xl);
+}
+html[data-theme="dark"] .home-hero.has-daily{
+  background:
+    radial-gradient(640px 260px at 16% 0%,rgba(110,162,255,.20),transparent 62%),
+    linear-gradient(125deg,#111A2B,#0C111C 62%,#0E1624);
+  border-color:rgba(255,255,255,.09);
+}
+.home-hero.has-daily .home-hero-stats{
+  border-top:1px solid rgba(255,255,255,.10);
+  padding-top:12px;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.home-hero.has-daily .hs-item{
+  padding:6px 12px;
+  border-radius:var(--r-md);
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.10);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+}
+.home-hero.has-daily .goal-ring-wrap{
+  padding:5px 12px 5px 6px;
+  border-radius:var(--r-md);
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.10);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+}
+.home-hero.has-daily .goal-ring-wrap .hs-item{padding:0;background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.hq-en{font-size:clamp(17px,2vw,20px);letter-spacing:-.01em}
+
+.home-cta-grid .continue-card{
+  position:relative;overflow:hidden;
+  background:
+    radial-gradient(420px 220px at 90% 10%,rgba(125,180,255,.28),transparent 62%),
+    linear-gradient(135deg,#1C3869,#122446);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 16px 34px -10px rgba(20,40,80,.42),inset 0 1px 0 rgba(255,255,255,.14);
+}
+html[data-theme="dark"] .home-cta-grid .continue-card{
+  background:
+    radial-gradient(420px 220px at 90% 10%,rgba(110,162,255,.24),transparent 62%),
+    linear-gradient(135deg,#1A2E52,#111D33);
+  border-color:rgba(110,162,255,.22);
+}
+.continue-btn{
+  padding:10px 20px;
+  box-shadow:0 6px 18px -4px rgba(0,0,0,.28);
+  transition:transform var(--dur-fast) var(--ease-spring),background-color var(--dur-fast) var(--ease-out);
+}
+.continue-btn:hover{transform:translateY(-1px) scale(1.01)}
+.daily-card{
+  border-left:3px solid var(--amber);
+  border-radius:var(--r-lg);
+  padding:var(--space-5);
+}
+
+/* 鼠标跟随微光卡片（isolation + z-index:0 确保光晕永不盖住文字和徽章） */
+@media (hover:hover) and (pointer:fine){
+  .word-card,.book-card,.tool-card,.type-card{position:relative;overflow:hidden;isolation:isolate}
+  .word-card::after,.book-card::after,.tool-card::after,.type-card::after{
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:0;
+    background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),var(--spot-color),transparent 70%);
+    opacity:0;transition:opacity var(--dur-med) var(--ease-out);
+  }
+  :is(.word-card,.book-card,.tool-card,.type-card) > *{position:relative;z-index:1}
+  .word-card:hover::after,.book-card:hover::after,.tool-card:hover::after,.type-card:hover::after{opacity:1}
+  .word-card:hover,.book-card:hover,.tool-card:hover,.type-card:hover{border-color:var(--spot-border)}
+}
+
+/* 分段导航弹簧滑块指示器（显式 width/height/translate，多行换行也能精准贴合） */
+.subnav-group,.settings-tabs{position:relative}
+.seg-thumb{
+  position:absolute;top:0;left:0;border-radius:var(--r-sm);
+  background:var(--card);border:1px solid var(--line);
+  box-shadow:var(--shadow);pointer-events:none;z-index:0;
+  transition:transform 280ms var(--ease-spring),width 280ms var(--ease-spring),height 280ms var(--ease-spring),opacity 180ms var(--ease-out);
+}
+html[data-theme="dark"] .seg-thumb{
+  background:linear-gradient(180deg,rgba(110,162,255,.22),rgba(110,162,255,.12));
+  border-color:rgba(110,162,255,.32);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 12px -4px rgba(0,0,0,.45);
+}
+.subnav-group.has-thumb .subtab,
+.settings-tabs.has-thumb .set-tab{position:relative;z-index:1}
+.subnav-group.has-thumb .subtab.active,
+.settings-tabs.has-thumb .set-tab.active{
+  background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+}
+
+/* 闪卡与练习质感提升（暗色 .btn-primary 达 WCAG AA >= 4.94:1） */
+.flash-card .face{
+  border-radius:var(--r-xl);
+  box-shadow:var(--shadow-lg),var(--card-sheen);
+}
+html[data-theme="dark"] .flash-card .face.front{
+  background:radial-gradient(480px 260px at 50% 0%,rgba(110,162,255,.10),transparent 65%),linear-gradient(160deg,#151A24,#10141C);
+  border-color:rgba(255,255,255,.10);
+}
+.flash-card .face.back{
+  background:radial-gradient(480px 260px at 80% 0%,rgba(125,180,255,.24),transparent 62%),linear-gradient(155deg,#18305A,#0F1D36);
+  border-color:rgba(255,255,255,.14);
+}
+.quiz-progress .fill,.goal-bar .fill,.br-fill,.book-progress-panel .book-bar .fill,.topic-bar .fill{
+  box-shadow:0 0 10px rgba(110,162,255,.28);
+}
+.btn-primary{
+  background:linear-gradient(180deg,var(--primary),#18315A);
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 16px -4px rgba(30,58,104,.42);
+}
+html[data-theme="dark"] .btn-primary{
+  background:linear-gradient(180deg,#3364B8,#254E94);
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 18px -4px rgba(30,70,150,.48);
+}
+.q-word{font-size:clamp(26px,3.2vw,34px);letter-spacing:-.01em}
+
+/* 移动端底栏磨砂玻璃 */
+html[data-layout="mobile"] .tabs{
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  background:rgba(255,255,255,.88);
+}
+html[data-theme="dark"][data-layout="mobile"] .tabs{
+  background:rgba(14,17,23,.86);
+  border-top-color:rgba(255,255,255,.08);
+}
+
+@media (forced-colors:active){
+  .seg-thumb{display:none!important}
+  .subnav-group.has-thumb .subtab.active,
+  .settings-tabs.has-thumb .set-tab.active{
+    background:Highlight!important;
+    color:HighlightText!important;
+    border-color:Highlight!important;
+  }
+  .home-hero.has-daily .hs-item,
+  .home-hero.has-daily .goal-ring-wrap{border-color:CanvasText}
+}
+@media (prefers-reduced-motion:reduce){
+  .word-card::after,.book-card::after,.tool-card::after,.type-card::after{display:none!important}
+  .seg-thumb,.continue-btn{transition:none!important}
+  .continue-btn:hover{transform:none!important}
+}

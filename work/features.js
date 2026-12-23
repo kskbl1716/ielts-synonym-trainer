@@ -549,6 +549,7 @@ function applyAppearance(){
     const mqLayout = window.matchMedia('(max-width:640px)');
     root.dataset.layout = (s.layout || 'auto') === 'auto' ? (mqLayout.matches ? 'mobile' : 'desktop') : s.layout;
     if(typeof _isExpandedDesktop==='function' && !_isExpandedDesktop() && typeof closeLearnSideDetail==='function') closeLearnSideDetail();
+    if(typeof window._syncV132Segs==='function') window.requestAnimationFrame(window._syncV132Segs);
     if(typeof applyAppearance._onSyncTop === 'function') applyAppearance._onSyncTop();
     const rtb = $('#rail-theme-btn');
     if(rtb) rtb.textContent = root.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
@@ -593,7 +594,7 @@ function renderSettings(){
     let m2=0,m3=0,m4=0,m5=0;
     for(const _kw of Object.keys(state.stats||{})){ const l=masteryLevel(_kw); if(l===5)m5++; else if(l===4)m4++; else if(l===3)m3++; else if(l===2)m2++; }
     const m1 = Math.max(0, totWords - (m2+m3+m4+m5));
-    ab.innerHTML = '📚 词库共 <b>'+totWords+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v13.1<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
+    ab.innerHTML = '📚 词库共 <b>'+totWords+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v13.2<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
   }
   renderVoiceInfo();
 }
@@ -1208,6 +1209,7 @@ function openBookDetail(id){
   shelf.classList.add('hidden');
   detail.classList.remove('hidden');
   if(typeof syncFocusChrome==='function') syncFocusChrome();
+  if(typeof window._syncV132Segs==='function') window.requestAnimationFrame(window._syncV132Segs);
   const ready = typeof isBookShardLoaded==='function' ? isBookShardLoaded(id) : true;
   const ws = ready ? bookWords(id) : [];
   const totalCnt = ready ? ws.length : bookWordCountMeta(b);
@@ -1397,6 +1399,7 @@ var FEATURES = [
   ]}
 ];
 var FEATURE_LOG = [
+  {v:'v13.2', t:'黑曜石/暖纸双主题表面质感与高光内描边升级、首页 Hero 与双行动卡 Bento 精修、桌面鼠标跟随微光卡片、分段导航弹簧滑块指示器与磨砂玻璃底栏'},
   {v:'v13.1', t:'桌面端 ≥1024px 词库新增 List-Detail 双栏常驻单词详情面板，支持连续查词、同义词联动、收藏双向同步与 Esc 收起'},
   {v:'v13.0', t:'底层与界面全面升级：IndexedDB 增量事务持久化、词库分片与 SDK 按需加载、增量 CRDT 云同步与离线 Outbox；上线 4px/8px 设计 Token、移动端 ≥44px 触控热区、消除 641–719px 断层及原生微交互'},
   {v:'v12.1', t:'学术纸墨（Editorial Paper）全站视觉重构：桌面端左侧边栏导航、线性图标系统、全局 ⌘K 搜索与沉浸专注态'},
@@ -1794,6 +1797,7 @@ window.addEventListener('resize', ()=>{ if(!_isExpandedDesktop()) closeLearnSide
 
 /* ================= v10.3: 首页更新内容 ================= */
 var UPDATES = [
+  {d:'2026-12-23', v:'v13.2', t:'全站视觉质感焕新：升级深邃黑曜石与暖纸表面层级、顶部高光内描边与微弱环境光；精修首页 Hero 与双主行动卡、闪卡光影和主按钮对比度；新增桌面鼠标跟随微光边框（Spotlight Hover）、分段切换弹簧滑块与移动端磨砂底栏'},
   {d:'2026-12-23', v:'v13.1', t:'桌面端（≥1024px）词库页升级为 List-Detail 双栏布局：右侧常驻单词详情面板，连续点击单词或同义词无需弹窗遮罩，支持收藏/生词本双向同步与 Esc 收起恢复焦点'},
   {d:'2026-12-23', v:'v13.0', t:'底层与界面全面升级：本地存储迁至 IndexedDB 增量事务、词库按书分片按需加载与 Supabase SDK 懒加载、新增增量 CRDT 云同步与离线 Outbox 队列；同步上线统一 4px/8px 设计 Token、消除 641–719px 布局断层、移动端 ≥44px 触控热区及原生弹簧微交互'},
   {d:'2026-12-05', v:'v12.1', t:'全站升级为「学术纸墨」界面：主导航收拢为 4 栏（今日学习 / 词书词库 / 专项训练 / 统计设置）配顶部二级切换，桌面端左侧固定边栏、全局 ⌘K 搜词与沉浸刷词调光，手机端同步精简为 4 栏底栏'},
@@ -3248,3 +3252,70 @@ function syncFocusChrome(){
 })();
 
 applyRoute();
+
+/* ===== v13.2: Spotlight Hover & Spring Segmented Thumb ===== */
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  const fineHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)');
+
+  /* 1. Spotlight 鼠标跟随微光（rAF 节流 + 完成后释放 DOM 引用） */
+  let spotRaf = 0, spotEl = null, spotX = 0, spotY = 0;
+  document.addEventListener('pointermove', function(e){
+    if((reduced && reduced.matches) || (fineHover && !fineHover.matches)) return;
+    const card = e.target && e.target.closest ? e.target.closest('.word-card,.book-card,.tool-card,.type-card') : null;
+    if(!card) return;
+    spotEl = card; spotX = e.clientX; spotY = e.clientY;
+    if(spotRaf) return;
+    spotRaf = window.requestAnimationFrame(function(){
+      spotRaf = 0;
+      const el = spotEl; spotEl = null;
+      if(!el || !el.isConnected) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', (spotX - r.left) + 'px');
+      el.style.setProperty('--my', (spotY - r.top) + 'px');
+    });
+  }, { passive: true });
+
+  /* 2. 分段导航弹簧滑块指示器（显式宽高与 X/Y 定位，避免多行与首次显隐跳变） */
+  function syncSegGroup(group){
+    if(!group) return;
+    const active = group.querySelector('.subtab.active,.set-tab.active');
+    if(!active || !active.offsetWidth){
+      group.classList.remove('has-thumb');
+      const old = group.querySelector('.seg-thumb');
+      if(old) old.style.opacity = '0';
+      return;
+    }
+    let thumb = group.querySelector('.seg-thumb');
+    let created = false;
+    if(!thumb){
+      thumb = document.createElement('span');
+      thumb.className = 'seg-thumb';
+      thumb.setAttribute('aria-hidden', 'true');
+      thumb.style.transition = 'none';
+      group.insertBefore(thumb, group.firstChild);
+      created = true;
+    }
+    group.classList.add('has-thumb');
+    thumb.style.opacity = '1';
+    thumb.style.width = active.offsetWidth + 'px';
+    thumb.style.height = active.offsetHeight + 'px';
+    thumb.style.transform = 'translate(' + active.offsetLeft + 'px,' + active.offsetTop + 'px)';
+    if(created){
+      window.requestAnimationFrame(function(){ if(thumb) thumb.style.transition = ''; });
+    }
+  }
+  function syncAllSegs(){
+    document.querySelectorAll('.subnav-group,.settings-tabs').forEach(syncSegGroup);
+  }
+  window._syncV132Segs = syncAllSegs;
+  document.addEventListener('click', function(e){
+    const hit = e.target && e.target.closest ? e.target.closest('.subtab,.set-tab,.tab') : null;
+    if(hit) window.requestAnimationFrame(syncAllSegs);
+  });
+  window.addEventListener('resize', function(){ window.requestAnimationFrame(syncAllSegs); });
+  window.addEventListener('hashchange', function(){ window.requestAnimationFrame(syncAllSegs); });
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ window.requestAnimationFrame(syncAllSegs); });
+  else window.requestAnimationFrame(syncAllSegs);
+})();

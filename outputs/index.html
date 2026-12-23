@@ -70,7 +70,7 @@ window.addEventListener("load", function() {
   <button class="tab" data-view="stats" data-group="me" data-views="stats,settings"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span> <span class="tab-tx">统计设置</span></button>
 </nav>
 <button class="rail-book hidden" id="rail-book" type="button" aria-label="查看当前词书详情"></button>
-<div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v13.1</span></div>
+<div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v13.2</span></div>
 </aside>
 <div class="app-content">
 <main>
@@ -4457,6 +4457,7 @@ root.dataset.theme = (s.theme==='auto') ? (window.matchMedia('(prefers-color-sch
 const mqLayout = window.matchMedia('(max-width:640px)');
 root.dataset.layout = (s.layout || 'auto') === 'auto' ? (mqLayout.matches ? 'mobile' : 'desktop') : s.layout;
 if(typeof _isExpandedDesktop==='function' && !_isExpandedDesktop() && typeof closeLearnSideDetail==='function') closeLearnSideDetail();
+if(typeof window._syncV132Segs==='function') window.requestAnimationFrame(window._syncV132Segs);
 if(typeof applyAppearance._onSyncTop === 'function') applyAppearance._onSyncTop();
 const rtb = $('#rail-theme-btn');
 if(rtb) rtb.textContent = root.dataset.theme === 'dark' ? '☀️ 浅色纸墨' : '🌙 深夜书房';
@@ -4501,7 +4502,7 @@ const totWords = typeof lexiconTotalCount==='function' ? lexiconTotalCount() : W
 let m2=0,m3=0,m4=0,m5=0;
 for(const _kw of Object.keys(state.stats||{})){ const l=masteryLevel(_kw); if(l===5)m5++; else if(l===4)m4++; else if(l===3)m3++; else if(l===2)m2++; }
 const m1 = Math.max(0, totWords - (m2+m3+m4+m5));
-ab.innerHTML = '📚 词库共 <b>'+totWords+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v13.1<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
+ab.innerHTML = '📚 词库共 <b>'+totWords+'</b> 词（🎧 听力 '+zl+' · ✍️ 书写 '+zw+'）· 版本 v13.2<br>🔵 基础 '+c1+' · 🟢 进阶 '+c2+' · 🔴 高级 '+c3+'（在词库/词书/练习里可按难度筛选）<br>🔤 词根词缀：学术词标词根+词缀+记忆提示；🔀 近义词辨析：高频同义词用法区分（单词详情可看）<br>⭐ 星标收藏 + 🔔 每日提醒（设置里开启）+ 🎯 错题主题分析 + 📋 今日学习报告<br>🎯 掌握度：陌生 '+m1+' · 认识 '+m2+' · 模糊 '+m3+' · 掌握 '+m4+' · 熟练 '+m5+'<br>🧠 智能记忆：艾宾浩斯遗忘曲线复习调度 + 统计页「遗忘曲线 / 学习热力图 / 复习看板」可视化<br>📱 手机适配：手机自动切换手机版布局，也可在「外观」手动选 手机版/桌面版<br>🔊 发音：设置里可切 英音/美音/具体语音 + 语速，并有语音检测与试听<br>🎧 听力专区：听录音抓同义替换、听写拼写、听音选义，对应雅思听力场景。<br>✍️ 书写专区：写作 Task 1 图表词汇与 Task 2 论证词汇，对应雅思写作高频表达。<br>💾 数据只存本机浏览器，登录账号后进度自动云端同步，也可用「数据管理」导出/导入/导出图片/打印 PDF 备份。';
 }
 renderVoiceInfo();
 }
@@ -5107,6 +5108,7 @@ const gen = ++_bookDetailGen;
 shelf.classList.add('hidden');
 detail.classList.remove('hidden');
 if(typeof syncFocusChrome==='function') syncFocusChrome();
+if(typeof window._syncV132Segs==='function') window.requestAnimationFrame(window._syncV132Segs);
 const ready = typeof isBookShardLoaded==='function' ? isBookShardLoaded(id) : true;
 const ws = ready ? bookWords(id) : [];
 const totalCnt = ready ? ws.length : bookWordCountMeta(b);
@@ -5293,6 +5295,7 @@ var FEATURES = [
 ]}
 ];
 var FEATURE_LOG = [
+{v:'v13.2', t:'黑曜石/暖纸双主题表面质感与高光内描边升级、首页 Hero 与双行动卡 Bento 精修、桌面鼠标跟随微光卡片、分段导航弹簧滑块指示器与磨砂玻璃底栏'},
 {v:'v13.1', t:'桌面端 ≥1024px 词库新增 List-Detail 双栏常驻单词详情面板，支持连续查词、同义词联动、收藏双向同步与 Esc 收起'},
 {v:'v13.0', t:'底层与界面全面升级：IndexedDB 增量事务持久化、词库分片与 SDK 按需加载、增量 CRDT 云同步与离线 Outbox；上线 4px/8px 设计 Token、移动端 ≥44px 触控热区、消除 641–719px 断层及原生微交互'},
 {v:'v12.1', t:'学术纸墨（Editorial Paper）全站视觉重构：桌面端左侧边栏导航、线性图标系统、全局 ⌘K 搜索与沉浸专注态'},
@@ -5678,6 +5681,7 @@ cl.addEventListener('click', ()=>{ location.hash = '#/'+cl.dataset.view; applyRo
 window.addEventListener('hashchange', applyRoute);
 window.addEventListener('resize', ()=>{ if(!_isExpandedDesktop()) closeLearnSideDetail(); });
 var UPDATES = [
+{d:'2026-12-23', v:'v13.2', t:'全站视觉质感焕新：升级深邃黑曜石与暖纸表面层级、顶部高光内描边与微弱环境光；精修首页 Hero 与双主行动卡、闪卡光影和主按钮对比度；新增桌面鼠标跟随微光边框（Spotlight Hover）、分段切换弹簧滑块与移动端磨砂底栏'},
 {d:'2026-12-23', v:'v13.1', t:'桌面端（≥1024px）词库页升级为 List-Detail 双栏布局：右侧常驻单词详情面板，连续点击单词或同义词无需弹窗遮罩，支持收藏/生词本双向同步与 Esc 收起恢复焦点'},
 {d:'2026-12-23', v:'v13.0', t:'底层与界面全面升级：本地存储迁至 IndexedDB 增量事务、词库按书分片按需加载与 Supabase SDK 懒加载、新增增量 CRDT 云同步与离线 Outbox 队列；同步上线统一 4px/8px 设计 Token、消除 641–719px 布局断层、移动端 ≥44px 触控热区及原生弹簧微交互'},
 {d:'2026-12-05', v:'v12.1', t:'全站升级为「学术纸墨」界面：主导航收拢为 4 栏（今日学习 / 词书词库 / 专项训练 / 统计设置）配顶部二级切换，桌面端左侧固定边栏、全局 ⌘K 搜词与沉浸刷词调光，手机端同步精简为 4 栏底栏'},
@@ -7068,6 +7072,67 @@ syncSettingsTabs();
 syncFocusChrome();
 })();
 applyRoute();
+(function(){
+if(typeof window === 'undefined' || typeof document === 'undefined') return;
+const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+const fineHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)');
+let spotRaf = 0, spotEl = null, spotX = 0, spotY = 0;
+document.addEventListener('pointermove', function(e){
+if((reduced && reduced.matches) || (fineHover && !fineHover.matches)) return;
+const card = e.target && e.target.closest ? e.target.closest('.word-card,.book-card,.tool-card,.type-card') : null;
+if(!card) return;
+spotEl = card; spotX = e.clientX; spotY = e.clientY;
+if(spotRaf) return;
+spotRaf = window.requestAnimationFrame(function(){
+spotRaf = 0;
+const el = spotEl; spotEl = null;
+if(!el || !el.isConnected) return;
+const r = el.getBoundingClientRect();
+el.style.setProperty('--mx', (spotX - r.left) + 'px');
+el.style.setProperty('--my', (spotY - r.top) + 'px');
+});
+}, { passive: true });
+function syncSegGroup(group){
+if(!group) return;
+const active = group.querySelector('.subtab.active,.set-tab.active');
+if(!active || !active.offsetWidth){
+group.classList.remove('has-thumb');
+const old = group.querySelector('.seg-thumb');
+if(old) old.style.opacity = '0';
+return;
+}
+let thumb = group.querySelector('.seg-thumb');
+let created = false;
+if(!thumb){
+thumb = document.createElement('span');
+thumb.className = 'seg-thumb';
+thumb.setAttribute('aria-hidden', 'true');
+thumb.style.transition = 'none';
+group.insertBefore(thumb, group.firstChild);
+created = true;
+}
+group.classList.add('has-thumb');
+thumb.style.opacity = '1';
+thumb.style.width = active.offsetWidth + 'px';
+thumb.style.height = active.offsetHeight + 'px';
+thumb.style.transform = 'translate(' + active.offsetLeft + 'px,' + active.offsetTop + 'px)';
+if(created){
+window.requestAnimationFrame(function(){ if(thumb) thumb.style.transition = ''; });
+}
+}
+function syncAllSegs(){
+document.querySelectorAll('.subnav-group,.settings-tabs').forEach(syncSegGroup);
+}
+window._syncV132Segs = syncAllSegs;
+document.addEventListener('click', function(e){
+const hit = e.target && e.target.closest ? e.target.closest('.subtab,.set-tab,.tab') : null;
+if(hit) window.requestAnimationFrame(syncAllSegs);
+});
+window.addEventListener('resize', function(){ window.requestAnimationFrame(syncAllSegs); });
+window.addEventListener('hashchange', function(){ window.requestAnimationFrame(syncAllSegs); });
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ window.requestAnimationFrame(syncAllSegs); });
+else window.requestAnimationFrame(syncAllSegs);
+})();
 
 
 (function(){
@@ -9028,6 +9093,196 @@ transition:background-color var(--dur-fast) var(--ease-out),color var(--dur-fast
 @media (prefers-reduced-motion:reduce){
 .learn-split.has-detail .detail-pane:not(.hidden){animation:none!important}
 .dp-close{transition:none!important}
+}
+:root{
+--bg:#F6F4EF; --card:#FFFFFF; --card-2:#EFECE4; --sidebar:#F1EEE7;
+--line:rgba(23,27,33,.09); --line-2:rgba(23,27,33,.16);
+--surface-0:var(--bg);
+--card-sheen:inset 0 1px 0 rgba(255,255,255,.85);
+--spot-color:rgba(30,58,104,.07);
+--spot-border:rgba(30,58,104,.24);
+--shadow:0 1px 2px rgba(23,27,33,.04),0 4px 16px rgba(23,27,33,.04);
+--shadow-lg:0 2px 6px rgba(23,27,33,.05),0 18px 36px -8px rgba(23,27,33,.12);
+}
+html[data-theme="dark"]{
+--bg:#0B0D12; --card:#12161E; --card-2:#181D27; --sidebar:#0E1117;
+--ink:#F1F3F7; --muted:#919AA8;
+--line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.15);
+--primary:#6EA2FF; --primary-d:#132038; --primary-l:rgba(110,162,255,.14); --primary-hi:#9CC0FF;
+--surface-0:var(--bg);
+--card-sheen:inset 0 1px 0 rgba(255,255,255,.06);
+--spot-color:rgba(110,162,255,.11);
+--spot-border:rgba(156,192,255,.32);
+--shadow:0 1px 0 rgba(255,255,255,.03),0 8px 24px -6px rgba(0,0,0,.45);
+--shadow-lg:0 1px 0 rgba(255,255,255,.05),0 20px 44px -10px rgba(0,0,0,.62);
+}
+html[data-theme="dark"] body{
+background-image:
+radial-gradient(900px 420px at 78% -6%,rgba(56,102,190,.16),transparent 62%),
+radial-gradient(700px 380px at 18% 0%,rgba(166,117,39,.07),transparent 58%);
+background-attachment:scroll;
+}
+html:not([data-theme="dark"]) body{
+background-image:
+radial-gradient(900px 420px at 80% -8%,rgba(30,58,104,.06),transparent 64%),
+radial-gradient(640px 340px at 14% 0%,rgba(196,144,58,.05),transparent 60%);
+background-attachment:scroll;
+}
+@media (min-width:720px) and (hover:hover){
+html[data-theme="dark"] body,
+html:not([data-theme="dark"]) body{background-attachment:fixed}
+}
+:is(.panel,.word-card,.book-card,.tool-card,.stat-card,.result-box,.q-card,.br-setup,.br-game,.br-result,.book-detail-cover,.daily-card,.detail-pane){
+box-shadow:var(--shadow),var(--card-sheen);
+}
+@media (min-width:720px){
+html:not([data-layout="mobile"]) .app-rail{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+html[data-theme="dark"]:not([data-layout="mobile"]) .app-rail{background:rgba(14,17,23,.86);border-right-color:rgba(255,255,255,.07)}
+}
+html[data-theme="dark"]:not([data-layout="mobile"]) .tab.active{
+background:linear-gradient(180deg,rgba(110,162,255,.16),rgba(110,162,255,.08));
+border-color:rgba(110,162,255,.28);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 18px -6px rgba(0,0,0,.45);
+}
+.home-hero.has-daily{
+background:
+radial-gradient(640px 260px at 16% 0%,rgba(96,165,250,.22),transparent 62%),
+linear-gradient(125deg,#132038,#0F1726 60%,#121C30);
+border:1px solid rgba(255,255,255,.11);
+box-shadow:0 18px 44px -12px rgba(10,18,36,.42),inset 0 1px 0 rgba(255,255,255,.10);
+border-radius:var(--r-xl);
+}
+html[data-theme="dark"] .home-hero.has-daily{
+background:
+radial-gradient(640px 260px at 16% 0%,rgba(110,162,255,.20),transparent 62%),
+linear-gradient(125deg,#111A2B,#0C111C 62%,#0E1624);
+border-color:rgba(255,255,255,.09);
+}
+.home-hero.has-daily .home-hero-stats{
+border-top:1px solid rgba(255,255,255,.10);
+padding-top:12px;
+gap:12px;
+flex-wrap:wrap;
+}
+.home-hero.has-daily .hs-item{
+padding:6px 12px;
+border-radius:var(--r-md);
+background:rgba(255,255,255,.06);
+border:1px solid rgba(255,255,255,.10);
+backdrop-filter:blur(6px);
+-webkit-backdrop-filter:blur(6px);
+}
+.home-hero.has-daily .goal-ring-wrap{
+padding:5px 12px 5px 6px;
+border-radius:var(--r-md);
+background:rgba(255,255,255,.06);
+border:1px solid rgba(255,255,255,.10);
+backdrop-filter:blur(6px);
+-webkit-backdrop-filter:blur(6px);
+}
+.home-hero.has-daily .goal-ring-wrap .hs-item{padding:0;background:none;border:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.hq-en{font-size:clamp(17px,2vw,20px);letter-spacing:-.01em}
+.home-cta-grid .continue-card{
+position:relative;overflow:hidden;
+background:
+radial-gradient(420px 220px at 90% 10%,rgba(125,180,255,.28),transparent 62%),
+linear-gradient(135deg,#1C3869,#122446);
+border:1px solid rgba(255,255,255,.12);
+box-shadow:0 16px 34px -10px rgba(20,40,80,.42),inset 0 1px 0 rgba(255,255,255,.14);
+}
+html[data-theme="dark"] .home-cta-grid .continue-card{
+background:
+radial-gradient(420px 220px at 90% 10%,rgba(110,162,255,.24),transparent 62%),
+linear-gradient(135deg,#1A2E52,#111D33);
+border-color:rgba(110,162,255,.22);
+}
+.continue-btn{
+padding:10px 20px;
+box-shadow:0 6px 18px -4px rgba(0,0,0,.28);
+transition:transform var(--dur-fast) var(--ease-spring),background-color var(--dur-fast) var(--ease-out);
+}
+.continue-btn:hover{transform:translateY(-1px) scale(1.01)}
+.daily-card{
+border-left:3px solid var(--amber);
+border-radius:var(--r-lg);
+padding:var(--space-5);
+}
+@media (hover:hover) and (pointer:fine){
+.word-card,.book-card,.tool-card,.type-card{position:relative;overflow:hidden;isolation:isolate}
+.word-card::after,.book-card::after,.tool-card::after,.type-card::after{
+content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:0;
+background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),var(--spot-color),transparent 70%);
+opacity:0;transition:opacity var(--dur-med) var(--ease-out);
+}
+:is(.word-card,.book-card,.tool-card,.type-card) > *{position:relative;z-index:1}
+.word-card:hover::after,.book-card:hover::after,.tool-card:hover::after,.type-card:hover::after{opacity:1}
+.word-card:hover,.book-card:hover,.tool-card:hover,.type-card:hover{border-color:var(--spot-border)}
+}
+.subnav-group,.settings-tabs{position:relative}
+.seg-thumb{
+position:absolute;top:0;left:0;border-radius:var(--r-sm);
+background:var(--card);border:1px solid var(--line);
+box-shadow:var(--shadow);pointer-events:none;z-index:0;
+transition:transform 280ms var(--ease-spring),width 280ms var(--ease-spring),height 280ms var(--ease-spring),opacity 180ms var(--ease-out);
+}
+html[data-theme="dark"] .seg-thumb{
+background:linear-gradient(180deg,rgba(110,162,255,.22),rgba(110,162,255,.12));
+border-color:rgba(110,162,255,.32);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 12px -4px rgba(0,0,0,.45);
+}
+.subnav-group.has-thumb .subtab,
+.settings-tabs.has-thumb .set-tab{position:relative;z-index:1}
+.subnav-group.has-thumb .subtab.active,
+.settings-tabs.has-thumb .set-tab.active{
+background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+}
+.flash-card .face{
+border-radius:var(--r-xl);
+box-shadow:var(--shadow-lg),var(--card-sheen);
+}
+html[data-theme="dark"] .flash-card .face.front{
+background:radial-gradient(480px 260px at 50% 0%,rgba(110,162,255,.10),transparent 65%),linear-gradient(160deg,#151A24,#10141C);
+border-color:rgba(255,255,255,.10);
+}
+.flash-card .face.back{
+background:radial-gradient(480px 260px at 80% 0%,rgba(125,180,255,.24),transparent 62%),linear-gradient(155deg,#18305A,#0F1D36);
+border-color:rgba(255,255,255,.14);
+}
+.quiz-progress .fill,.goal-bar .fill,.br-fill,.book-progress-panel .book-bar .fill,.topic-bar .fill{
+box-shadow:0 0 10px rgba(110,162,255,.28);
+}
+.btn-primary{
+background:linear-gradient(180deg,var(--primary),#18315A);
+box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 16px -4px rgba(30,58,104,.42);
+}
+html[data-theme="dark"] .btn-primary{
+background:linear-gradient(180deg,#3364B8,#254E94);
+box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 18px -4px rgba(30,70,150,.48);
+}
+.q-word{font-size:clamp(26px,3.2vw,34px);letter-spacing:-.01em}
+html[data-layout="mobile"] .tabs{
+backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+background:rgba(255,255,255,.88);
+}
+html[data-theme="dark"][data-layout="mobile"] .tabs{
+background:rgba(14,17,23,.86);
+border-top-color:rgba(255,255,255,.08);
+}
+@media (forced-colors:active){
+.seg-thumb{display:none!important}
+.subnav-group.has-thumb .subtab.active,
+.settings-tabs.has-thumb .set-tab.active{
+background:Highlight!important;
+color:HighlightText!important;
+border-color:Highlight!important;
+}
+.home-hero.has-daily .hs-item,
+.home-hero.has-daily .goal-ring-wrap{border-color:CanvasText}
+}
+@media (prefers-reduced-motion:reduce){
+.word-card::after,.book-card::after,.tool-card::after,.type-card::after{display:none!important}
+.seg-thumb,.continue-btn{transition:none!important}
+.continue-btn:hover{transform:none!important}
 }
 /*@CSS_END@*/</style></body>
 </html>
