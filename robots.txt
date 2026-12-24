@@ -16,4 +16,4 @@ Disallow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://kskbl1716.github.io/ielts-synonym-trainer/sitemap.xml
+Sitemap: https://67917803.xyz/sitemap.xml

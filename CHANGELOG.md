@@ -8,6 +8,13 @@
 
 本文件不把本地修改、文档整理或尚未验证的功能描述为已上线版本。
 
+## 2026-12-24 — 安全响应头、主域名 SEO 对齐与发布脚本加固
+
+- 为 Cloudflare 静态资产配置 [work/_headers](work/_headers) 补充全局安全响应头（`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy` 与 `Content-Security-Policy: frame-ancestors 'none'`），同步构建至 `outputs/_headers`。
+- 将 [work/template.html](work/template.html)（`canonical`、`og:url`、JSON-LD `url`）、[sitemap.xml](sitemap.xml) 与 [robots.txt](robots.txt) 中的站点地址统一指向主域名 `https://67917803.xyz/`，并重建同步 `outputs/index.html`、`outputs/sw.js` 与根目录发布副本。
+- 加固 [work/release.js](work/release.js)：改用 `execFileSync` 参数数组调用 `git`、`node`、`curl`（消除提交信息与文件路径拼接引发的 shell 转义风险），并将外部 `sleep` 改为 Node 定时器。
+- 已通过 `node --check work/release.js` 与 `node work/qa-all.js --node-only`（22/22 项通过）；不修改应用版本号（保持 `v13.2`）。
+
 ## v11.9.1 — 2026-10-25
 
 - 维护版本：修复对抗式功能审查确认的数据保存、学习流程和同步缺陷；不改变词库内容。
