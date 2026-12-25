@@ -1706,21 +1706,18 @@ if (!hasIDB) {
           const bootStr = compactBootPayload(committed);
           const walKey = walKeyFor(nsKey, PROGRESS_WRITER);
           let hasInlineWal = false;
-          try {
-            if (serialized.length <= WAL_INLINE_MAX_CHARS) {
-              const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: committed };
-              const walStr = JSON.stringify([walEntry]);
-              localStorage.setItem(walKey, walStr);
-              _unflushedWal[nsKey] = [walEntry];
-              hasInlineWal = true;
-            } else {
-              _unflushedWal[nsKey] = [];
-              try { localStorage.removeItem(walKey); } catch (e) {}
-            }
-          } catch (walErr) {
-            hasInlineWal = false;
+          if (serialized.length <= WAL_INLINE_MAX_CHARS) {
+            const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: committed };
+            const walStr = JSON.stringify([walEntry]);
+            localStorage.setItem(walKey, walStr);
+            localStorage.setItem(bootKeyFor(nsKey), bootStr);
+            _unflushedWal[nsKey] = [walEntry];
+            hasInlineWal = true;
+          } else {
+            localStorage.setItem(bootKeyFor(nsKey), bootStr);
+            _unflushedWal[nsKey] = [];
+            try { localStorage.removeItem(walKey); } catch (e) {}
           }
-          try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
           delete _pendingFragByNs[nsKey];
           const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
           const plainCommitted = progressClone(committed);
@@ -1833,16 +1830,14 @@ if (!hasIDB) {
       const walStr = JSON.stringify(nextWalList);
       const bootStr = compactBootPayload(state);
       let hasInlineWal = false;
-      try {
-        if (walStr.length <= WAL_INLINE_MAX_CHARS) {
-          localStorage.setItem(walKeyFor(nsKey, PROGRESS_WRITER), walStr);
-          _unflushedWal[nsKey] = nextWalList;
-          hasInlineWal = true;
-        }
-      } catch (walErr) {
-        hasInlineWal = false;
+      if (walStr.length <= WAL_INLINE_MAX_CHARS) {
+        localStorage.setItem(walKeyFor(nsKey, PROGRESS_WRITER), walStr);
+        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        _unflushedWal[nsKey] = nextWalList;
+        hasInlineWal = true;
+      } else {
+        localStorage.setItem(bootKeyFor(nsKey), bootStr);
       }
-      try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
       delete _pendingFragByNs[nsKey];
       progressSnapshot = progressClone(ctx.state);
 
@@ -1889,21 +1884,18 @@ if (!hasIDB) {
       const bootStr = compactBootPayload(merged);
       const walKey = walKeyFor(nsKey, PROGRESS_WRITER);
       let hasInlineWal = false;
-      try {
-        if (serialized.length <= WAL_INLINE_MAX_CHARS) {
-          const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: merged };
-          const walStr = JSON.stringify([walEntry]);
-          localStorage.setItem(walKey, walStr);
-          _unflushedWal[nsKey] = [walEntry];
-          hasInlineWal = true;
-        } else {
-          _unflushedWal[nsKey] = [];
-          try { localStorage.removeItem(walKey); } catch (e) {}
-        }
-      } catch (walErr) {
-        hasInlineWal = false;
+      if (serialized.length <= WAL_INLINE_MAX_CHARS) {
+        const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: merged };
+        const walStr = JSON.stringify([walEntry]);
+        localStorage.setItem(walKey, walStr);
+        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        _unflushedWal[nsKey] = [walEntry];
+        hasInlineWal = true;
+      } else {
+        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        _unflushedWal[nsKey] = [];
+        try { localStorage.removeItem(walKey); } catch (e) {}
       }
-      try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
       delete _pendingFragByNs[nsKey];
       const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
       const plainMerged = progressClone(merged);
@@ -1934,21 +1926,18 @@ if (!hasIDB) {
       const bootStr = compactBootPayload(restored);
       const walKey = walKeyFor(nsKey, PROGRESS_WRITER);
       let hasInlineWal = false;
-      try {
-        if (serialized.length <= WAL_INLINE_MAX_CHARS) {
-          const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: restored };
-          const walStr = JSON.stringify([walEntry]);
-          localStorage.setItem(walKey, walStr);
-          _unflushedWal[nsKey] = [walEntry];
-          hasInlineWal = true;
-        } else {
-          _unflushedWal[nsKey] = [];
-          try { localStorage.removeItem(walKey); } catch (e) {}
-        }
-      } catch (walErr) {
-        hasInlineWal = false;
+      if (serialized.length <= WAL_INLINE_MAX_CHARS) {
+        const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: restored };
+        const walStr = JSON.stringify([walEntry]);
+        localStorage.setItem(walKey, walStr);
+        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        _unflushedWal[nsKey] = [walEntry];
+        hasInlineWal = true;
+      } else {
+        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        _unflushedWal[nsKey] = [];
+        try { localStorage.removeItem(walKey); } catch (e) {}
       }
-      try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
       delete _pendingFragByNs[nsKey];
       const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
       const plainRestored = progressClone(restored);
