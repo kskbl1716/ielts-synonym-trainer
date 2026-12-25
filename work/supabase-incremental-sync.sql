@@ -71,6 +71,8 @@ DECLARE
   v_max_new_seq BIGINT := NULL;
   v_acked TEXT[] := ARRAY[]::TEXT[];
   v_payload_bytes INTEGER;
+  v_total_bytes INTEGER := 0;
+  v_top_key TEXT;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
@@ -132,10 +134,21 @@ BEGIN
       RAISE EXCEPTION 'invalid op payload for %', v_op_id USING ERRCODE = '22023';
     END IF;
 
-    IF (v_payload ? 'cells' AND jsonb_typeof(v_payload->'cells') <> 'object')
-       OR (v_payload ? 'counters' AND jsonb_typeof(v_payload->'counters') <> 'object') THEN
+    IF NOT (v_payload ? 'cells') OR jsonb_typeof(v_payload->'cells') <> 'object'
+       OR NOT (v_payload ? 'counters') OR jsonb_typeof(v_payload->'counters') <> 'object' THEN
       RAISE EXCEPTION 'invalid payload cells/counters for %', v_op_id USING ERRCODE = '22023';
     END IF;
+
+    IF (v_payload ? 'version') AND (jsonb_typeof(v_payload->'version') <> 'number' OR (v_payload->'version')::text IS DISTINCT FROM '1') THEN
+      RAISE EXCEPTION 'invalid payload version for %', v_op_id USING ERRCODE = '22023';
+    END IF;
+
+    FOR v_top_key IN SELECT jsonb_object_keys(v_payload)
+    LOOP
+      IF v_top_key NOT IN ('version', 'cells', 'counters') THEN
+        RAISE EXCEPTION 'unexpected payload key % for %', v_top_key, v_op_id USING ERRCODE = '22023';
+      END IF;
+    END LOOP;
 
     IF v_kind IN ('replace', 'bootstrap') AND (v_payload->>'version' IS DISTINCT FROM '1') THEN
       RAISE EXCEPTION 'replace/bootstrap payload requires version=1' USING ERRCODE = '22023';
@@ -144,6 +157,10 @@ BEGIN
     v_payload_bytes := octet_length(v_payload::text);
     IF v_payload_bytes > 4194304 THEN
       RAISE EXCEPTION 'op payload exceeds 4MB limit' USING ERRCODE = '22023';
+    END IF;
+    v_total_bytes := v_total_bytes + v_payload_bytes;
+    IF v_total_bytes > 8388608 THEN
+      RAISE EXCEPTION 'batch payload exceeds 8MB limit' USING ERRCODE = '22023';
     END IF;
 
     SELECT seq INTO v_existing_seq

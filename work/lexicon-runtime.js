@@ -113,12 +113,14 @@
       await mirrorToSwCache(url, clone);
       return data;
     }).then(data => {
-      if (data && typeof data === 'object' && typeof DICT === 'object' && DICT) {
+      if (data && typeof data === 'object' && !Array.isArray(data) && typeof DICT === 'object' && DICT) {
         Object.keys(data).forEach(k => {
           if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') DICT[k] = data[k];
         });
+        _dictLoaded = true;
+      } else {
+        throw new Error('invalid_dict_payload');
       }
-      _dictLoaded = true;
       return { ok: true };
     }).catch(err => {
       _dictPromise = null;
@@ -172,10 +174,14 @@
     return _lexIndexPromise;
   };
 
-  global.ensureBookLoaded = function (bookId) {
+  global.ensureBookLoaded = function (bookId, options) {
+    const skipRebuild = !!(options && options.skipRebuild);
     if (!bookId || bookId === 'all') return global.ensureAllLexicon();
     if (String(bookId).startsWith('custom-')) return Promise.resolve({ ok: true, bookId });
-    if (_loadedBooks.has(bookId)) return Promise.resolve({ ok: true, bookId });
+    if (_loadedBooks.has(bookId)) {
+      if (!skipRebuild && options && options.forceRebuild) rebuildWordsFromShards();
+      return Promise.resolve({ ok: true, bookId });
+    }
     if (_inflightBooks[bookId]) return _inflightBooks[bookId];
 
     const meta = metaObj();
@@ -208,9 +214,9 @@
         }
       }
       _loadedBooks.add(bookId);
+      if (!skipRebuild) rebuildWordsFromShards();
       const allIds = builtinBookIds();
-      if (allIds.length && allIds.every(id => _loadedBooks.has(id))) _allLoaded = true;
-      rebuildWordsFromShards();
+      if (!skipRebuild && allIds.length && allIds.every(id => _loadedBooks.has(id))) _allLoaded = true;
       delete _inflightBooks[bookId];
       return { ok: true, bookId };
     }).catch(err => {
@@ -266,13 +272,14 @@
     _allLexiconPromise = Promise.all([
       global.ensureLexIndex(),
       global.ensureDictLoaded(),
-      Promise.all(ids.map(id => global.ensureBookLoaded(id)))
+      Promise.all(ids.map(id => global.ensureBookLoaded(id, { skipRebuild: true })))
     ]).then(([idxRes, dictRes, bookResults]) => {
+      rebuildWordsFromShards();
       const failed = (bookResults || []).filter(r => !r || !r.ok);
       const ok = !!(idxRes && idxRes.ok && dictRes && dictRes.ok && failed.length === 0);
       if (ok) _allLoaded = true;
       _allLexiconPromise = null;
-      return { ok, offline: failed.some(r => r && r.offline) || (idxRes && idxRes.offline), failedBooks: failed.map(r => r.bookId) };
+      return { ok, offline: failed.some(r => r && r.offline) || !!(idxRes && idxRes.offline) || !!(dictRes && dictRes.offline), failedBooks: failed.map(r => r.bookId) };
     }).catch(err => {
       _allLexiconPromise = null;
       return { ok: false, offline: true, error: String(err && err.message ? err.message : err) };
@@ -320,13 +327,14 @@
     if (!dictRes || !dictRes.ok) failed.push('dict');
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
-      const r = await global.ensureBookLoaded(id);
+      const r = await global.ensureBookLoaded(id, { skipRebuild: true });
       done++;
       if (!r || !r.ok) failed.push(id);
       if (typeof onProgress === 'function') {
         try { onProgress(done, total, id, r); } catch (e) {}
       }
     }
+    rebuildWordsFromShards();
     const status = await global.getOfflineBookStatus();
     return {
       ok: failed.length === 0,

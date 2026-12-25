@@ -108,11 +108,22 @@ self.addEventListener('fetch', (event) => {
 
   const isAsset = url.pathname.startsWith(scopePath + 'assets/');
   const targetCacheName = isAsset ? ASSET_CACHE : CACHE_NAME;
+  function isValidAssetResponse(res) {
+    if (!res || !res.ok || res.type !== 'basic') return false;
+    if (!isAsset) return true;
+    const ct = ((res.headers && res.headers.get('content-type')) || '').toLowerCase();
+    if (ct.includes('text/html')) return false;
+    const p = url.pathname.toLowerCase();
+    if (p.endsWith('.json')) return ct.includes('application/json');
+    if (p.endsWith('.js')) return ct.includes('javascript');
+    if (p.endsWith('.txt')) return ct.includes('text/plain');
+    return true;
+  }
   let bgPut = Promise.resolve();
   const resp = caches.match(req, { ignoreSearch: true }).then((cached) => {
     if (cached) return cached;
     return fetch(req).then((res) => {
-      if (res && res.ok && res.type === 'basic') {
+      if (isValidAssetResponse(res)) {
         const copy = res.clone();
         bgPut = caches.open(targetCacheName).then((cache) => cache.put(req, copy)).catch(() => {});
       }

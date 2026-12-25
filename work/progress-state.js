@@ -7,6 +7,7 @@
   'use strict';
   const own = (o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   const safeKey = k=>typeof k==='string' && k!=='__proto__';
+  const safeWriterKey = k=>typeof k==='string' && k!=='__proto__' && k!=='constructor' && k!=='prototype';
   function clone(x){
     if(x===null||typeof x!=='object')return x;
     if(Array.isArray(x)){const a=new Array(x.length);for(let i=0;i<x.length;i++)a[i]=clone(x[i]);return a;}
@@ -107,7 +108,7 @@
     for(const kind of ['cells','counters'])Object.keys(m[kind]).forEach(k=>{
       let p;try{p=JSON.parse(k);}catch(e){throw new Error('备份同步字段不正确');}need(pathOK(p),'_progress.path');const r=obj(m[kind][k],'_progress.entry');
       if(kind==='cells'){need(isCell(p),'_progress.cell.path');need(clock(r.clock),'_progress.clock');cellValue(p,r);out.cells[k]=clone(r);}
-      else {need(isCounter(p),'_progress.counter');obj(r.base,'_progress.base');num(r.base.value,'_progress.base.value');need(clock(r.base.clock),'_progress.base.clock');need(r.base.deleted===undefined||typeof r.base.deleted==='boolean','_progress.base.deleted');obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>num(r.writers[w],'_progress.writer'));out.counters[k]=clone(r);}
+      else {need(isCounter(p),'_progress.counter');obj(r.base,'_progress.base');num(r.base.value,'_progress.base.value');need(clock(r.base.clock),'_progress.base.clock');need(r.base.deleted===undefined||typeof r.base.deleted==='boolean','_progress.base.deleted');obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>{need(safeWriterKey(w),'_progress.writerKey');num(r.writers[w],'_progress.writer');});out.counters[k]=clone(r);}
     });
     return out;
   }
@@ -133,7 +134,7 @@
     return materialize(m);
   }
   function setPath(s,p,v){let o=s;for(let i=0;i<p.length-1;i++){if(!own(o,p[i])||!plain(o[p[i]]))Object.defineProperty(o,p[i],{value:{},enumerable:true,writable:true,configurable:true});o=o[p[i]];}o[p[p.length-1]]=clone(v);}
-  function total(c){return c.base.value+Object.values(c.writers).reduce((a,b)=>a+b,0);}
+  function total(c){const sum=c.base.value+Object.values(c.writers).reduce((a,b)=>a+b,0);need(Number.isSafeInteger(sum)&&sum>=0,'_progress.counter.overflow');return sum;}
   function maxClockOf(meta){
     let ms=0,seq=0;
     const bump=c=>{if(!c)return;if(c[0]>ms){ms=c[0];seq=c[1];}else if(c[0]===ms&&c[1]>seq)seq=c[1];};
@@ -154,7 +155,9 @@
     const base=choose(l.base,r.base),writers={};base.value=Math.max(l.base.value,r.base.value);
     if(l.base.deleted!==undefined||r.base.deleted!==undefined)base.deleted=!!(l.base.deleted&&r.base.deleted);
     for(const w of new Set(Object.keys(l.writers).concat(Object.keys(r.writers))))writers[w]=Math.max(own(l.writers,w)?l.writers[w]:0,own(r.writers,w)?r.writers[w]:0);
-    return {base,writers};
+    const merged={base,writers};
+    if(!base.deleted)total(merged);
+    return merged;
   }
   function readPath(s,p){
     if(p[0]==='list'){const arr=s[p[1]];return Array.isArray(arr)&&arr.includes(p[2])?{has:true,val:true}:{has:false};}
@@ -268,7 +271,7 @@
       if(!pathOK(p)||!isCounter(p))continue;
       const r=obj(fcnt[k],'_progress.counter');
       obj(r.base,'_progress.base');num(r.base.value,'_progress.base.value');need(clock(r.base.clock),'_progress.base.clock');need(r.base.deleted===undefined||typeof r.base.deleted==='boolean','_progress.base.deleted');
-      obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>{need(safeKey(w),'_progress.writerKey');num(r.writers[w],'_progress.writer');});
+      obj(r.writers,'_progress.writers');Object.keys(r.writers).forEach(w=>{need(safeWriterKey(w),'_progress.writerKey');num(r.writers[w],'_progress.writer');});
       targetMeta.counters[k]=mergeCounter(targetMeta.counters[k],r);
       outCounters[k]=clone(targetMeta.counters[k]);
     }
@@ -349,7 +352,9 @@
       const base=choose(l.base,r.base),writers={};base.value=Math.max(l.base.value,r.base.value);
       if(l.base.deleted!==undefined||r.base.deleted!==undefined)base.deleted=!!(l.base.deleted&&r.base.deleted);
       for(const w of new Set(Object.keys(l.writers).concat(Object.keys(r.writers))))writers[w]=Math.max(own(l.writers,w)?l.writers[w]:0,own(r.writers,w)?r.writers[w]:0);
-      m.counters[k]={base,writers};
+      const merged={base,writers};
+      if(!base.deleted)total(merged);
+      m.counters[k]=merged;
     }
     return materialize(m);
   }

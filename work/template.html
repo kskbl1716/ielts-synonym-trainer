@@ -345,7 +345,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
   <button class="tab" data-view="stats" data-group="me" data-views="stats,settings"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span> <span class="tab-tx">统计设置</span></button>
 </nav>
 <button class="rail-book hidden" id="rail-book" type="button" aria-label="查看当前词书详情"></button>
-<div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v13.3</span></div>
+<div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v13.4</span></div>
 </aside>
 <div class="app-content">
 <main>
@@ -673,7 +673,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 
 <footer>📖 建议使用 Chrome / Edge 获得最佳语音体验 · 登录账号后可云端同步数据 · 词库将持续扩充</footer>
 </div></div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <!-- Supabase SDK 按需延迟加载（见 work/cloud.js + LEXICON_META.assets.supabaseUrl） -->
 <script>
 'use strict';
@@ -957,7 +957,7 @@ function startFlash(){
 }
 function renderFlashCard(){
   const e = flash.list[flash.idx];
-  const fwd = flashDir==='forward';
+  const fwd = flashDir==='forward' || !Array.isArray(e.s) || !e.s.length;
   const shown = fwd ? e.w : e.s[Math.floor(Math.random()*e.s.length)];
   flash.curKey = shown;
   $('#flash-card').classList.remove('flipped');
@@ -1113,6 +1113,7 @@ function renderListen(q){
   const audioText=spoken?q.e:q.w;
   const opts = shuffle([correct].concat(distractorSyns(q,3,correct)));
   prac.q = {type:'listen', correct, opts, w:q.w, cn:q.c, e:q.e, k:q.k, s:q.s, note:q.note||'', audioKind:spoken?'sentence':'word', audioText};
+  if(!practiceOptionsValid(prac.q)){ practiceUnavailable(); return; }
   $('#quiz-body').innerHTML =
     '<div class="q-card">'+
       '<div class="listen-row">'+

@@ -39,11 +39,13 @@ const HTML_MARK = '<!-- ============ 单词详情弹窗 v2 ============ -->';
 const JS_MARK = '/* ================= v2: 单词详情弹窗 ================= */';
 const UTIL_ANCHOR = '/* ===UTIL=== */';
 
-/* 保守压缩：去块注释 + 去行首/行尾空白 + 折叠空行（不动变量名、不动 // 注释、不合并行） */
+/* 保守压缩：去行首/行尾空白 + 折叠空行（不动 JS 注释/字符串/正则，避免误删字面量） */
 function minify(src) {
+  return src.split('\n').map(l => l.trim()).join('\n').replace(/\n{2,}/g, '\n');
+}
+function minifyCss(src) {
   src = src.replace(/\/\*[\s\S]*?\*\//g, '');
-  src = src.split('\n').map(l => l.trim()).join('\n').replace(/\n{2,}/g, '\n');
-  return src;
+  return src.split('\n').map(l => l.trim()).join('\n').replace(/\n{2,}/g, '\n');
 }
 
 function safeInlineJson(value) {
@@ -79,7 +81,7 @@ const progressJS = ['progress-state.js', 'progress-runtime.js', 'lexicon-runtime
   .join('\n');
 if (/<\/script/i.test(progressJS)) throw new Error('progress helper contains script close tag');
 
-const minifiedCss = minify(readText(fromWork('features.css'))).trim();
+const minifiedCss = minifyCss(readText(fromWork('features.css'))).trim();
 const modalHtml = readText(fromWork('modal.html'));
 const js = minify(readText(fromWork('features.js')));
 if (/<\/script/i.test(js)) throw new Error('features.js contains script close tag!');
@@ -249,8 +251,22 @@ try {
   }
 
   // 验证所有渲染产物合法后再原子替换 outputs/assets 并落盘
-  fs.rmSync(ASSETS_DIR, { recursive: true, force: true });
-  fs.renameSync(STAGING_DIR, ASSETS_DIR);
+  const BACKUP_DIR = fromRoot('outputs', '.assets-bak-' + process.pid);
+  fs.rmSync(BACKUP_DIR, { recursive: true, force: true });
+  let movedOldAssets = false;
+  try {
+    if (fs.existsSync(ASSETS_DIR)) {
+      fs.renameSync(ASSETS_DIR, BACKUP_DIR);
+      movedOldAssets = true;
+    }
+    fs.renameSync(STAGING_DIR, ASSETS_DIR);
+    if (movedOldAssets) fs.rmSync(BACKUP_DIR, { recursive: true, force: true });
+  } catch (swapErr) {
+    if (movedOldAssets && !fs.existsSync(ASSETS_DIR) && fs.existsSync(BACKUP_DIR)) {
+      try { fs.renameSync(BACKUP_DIR, ASSETS_DIR); } catch (restoreErr) {}
+    }
+    throw swapErr;
+  }
   for (const stale of [fromRoot('outputs', 'words.js'), fromRoot('outputs', 'supabase.js')]) {
     if (fs.existsSync(stale)) fs.unlinkSync(stale);
   }

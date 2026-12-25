@@ -14,6 +14,21 @@
   var OPS_RPC = 'push_progress_ops';
   var OPS_BATCH_PULL = 200;
   var OPS_BATCH_PUSH = 200;
+  var OPS_BATCH_PUSH_MAX_BYTES = 6 * 1024 * 1024;
+  function estimateUtf8Bytes(str){
+    if(typeof TextEncoder === 'function'){
+      try{ return new TextEncoder().encode(str).length; }catch(e){}
+    }
+    var bytes = 0;
+    for(var i = 0; i < str.length; i++){
+      var code = str.charCodeAt(i);
+      if(code < 0x80) bytes += 1;
+      else if(code < 0x800) bytes += 2;
+      else if(code >= 0xd800 && code <= 0xdbff){ bytes += 4; i++; }
+      else bytes += 3;
+    }
+    return bytes;
+  }
   var incrementalMode = 'auto'; /* 'auto' | 'ops' | 'legacy' */
   var hasUsedOps = false;
   var client = null;
@@ -205,6 +220,7 @@
   var authMode = 'login';
   var authInited = false;
   var pendingOpenModal = false;
+  var _lmLastFocus = null;
   function openLoginModal(){
     if(!cloudReady()){
       if(!CFG.url){ toast('☁️ 云同步未配置：请先填入 Supabase 配置（见部署指南）'); return; }
@@ -231,6 +247,7 @@
     }
     var m = document.getElementById('login-modal');
     if(!m) return;
+    _lmLastFocus = document.activeElement || null;
     m.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     setAuthMode('login');
@@ -245,6 +262,10 @@
     } else {
       document.body.style.overflow = '';
     }
+    if(_lmLastFocus && typeof _lmLastFocus.focus === 'function'){
+      try{ _lmLastFocus.focus(); }catch(e){}
+    }
+    _lmLastFocus = null;
   }
   function setAuthMode(mode){
     authMode = mode;
@@ -574,13 +595,9 @@
         }
         var lrow = legacyRead && legacyRead.data;
         if(lrow && lrow.data != null){
-          try{
-            var lremote = typeof lrow.data === 'string' ? JSON.parse(lrow.data) : lrow.data;
-            ProgressState.validate(lremote);
-            legacyMigrated = ProgressState.migrate(lremote);
-          }catch(legErr){
-            if(pulledOps.length === 0) throw legErr;
-          }
+          var lremote = typeof lrow.data === 'string' ? JSON.parse(lrow.data) : lrow.data;
+          ProgressState.validate(lremote);
+          legacyMigrated = ProgressState.migrate(lremote);
         }
       }
 
@@ -657,7 +674,17 @@
       var pushRounds = 0;
       while(pending.length && pushRounds < 32){
         pushRounds++;
-        var chunk = pending.slice(0, OPS_BATCH_PUSH);
+        var chunk = [];
+        var chunkBytes = 0;
+        for(var pi = 0; pi < pending.length && chunk.length < OPS_BATCH_PUSH; pi++){
+          var pItem = pending[pi];
+          var itemBytes = 0;
+          try{ itemBytes = estimateUtf8Bytes(JSON.stringify({ op_id: pItem.opId, kind: pItem.kind, payload: pItem.payload })); }
+          catch(e){ itemBytes = 0; }
+          if(chunk.length > 0 && chunkBytes + itemBytes > OPS_BATCH_PUSH_MAX_BYTES) break;
+          chunk.push(pItem);
+          chunkBytes += itemBytes;
+        }
         var rpcRes = await c.rpc(OPS_RPC, {
           p_ops: chunk.map(function(o){
             return { op_id: o.opId, kind: o.kind, payload: o.payload };
@@ -723,6 +750,11 @@
       await window.__ieltsStorageReady;
       if(!active(token)) return;
     }
+    var nsKey = 'ielts-syn-trainer-v1:user:' + token.userId;
+    if(typeof window.__ieltsWaitNamespaceReady === 'function'){
+      await window.__ieltsWaitNamespaceReady(nsKey);
+      if(!active(token)) return;
+    }
     var c = getClient();
     if(incrementalMode === 'legacy' || !canIncrementalClient(c)){
       incrementalMode = 'legacy';
@@ -783,13 +815,14 @@
         renderAuthUI(); renderCloudCard();
         return;
       }
-      if(!nextId){ incrementalMode = 'auto'; hasUsedOps = false; }
+      incrementalMode = 'auto'; hasUsedOps = false;
       dirty = !!nextId;
       dirtyInitialProbe = !!nextId;
       if(nextId){
         var nextNs = 'ielts-syn-trainer-v1:user:' + nextId;
+        var probeGen = generation;
         getOutboxApi().list(nextNs).then(function(list){
-          if(sessionUser && sessionUser.id === nextId && list && list.length){
+          if(generation === probeGen && sessionUser && sessionUser.id === nextId && list && list.length){
             dirtyInitialProbe = false;
             renderCloudCard();
           }
@@ -851,13 +884,37 @@
     var sub = document.getElementById('lm-submit'); if(sub) sub.addEventListener('click', doAuthSubmit);
     var fg = document.getElementById('lm-forgot'); if(fg) fg.addEventListener('click', doForgot);
     var pp = document.getElementById('lm-pass');
-    if(pp) pp.addEventListener('keydown', function(e){ if(e.key === 'Enter') doAuthSubmit(); });
+    if(pp) pp.addEventListener('keydown', function(e){
+      if(e.isComposing || e.keyCode === 229) return;
+      if(e.key === 'Enter') doAuthSubmit();
+    });
     var ee = document.getElementById('lm-email');
-    if(ee) ee.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ var p = document.getElementById('lm-pass'); if(p) p.focus(); } });
+    if(ee) ee.addEventListener('keydown', function(e){
+      if(e.isComposing || e.keyCode === 229) return;
+      if(e.key === 'Enter'){ var p = document.getElementById('lm-pass'); if(p) p.focus(); }
+    });
     document.addEventListener('keydown', function(e){
-      if(e.key !== 'Escape') return;
       var lm = document.getElementById('login-modal');
-      if(lm && !lm.classList.contains('hidden')) closeLoginModal();
+      if(!lm || lm.classList.contains('hidden')) return;
+      if(e.isComposing || e.keyCode === 229) return;
+      if(e.key === 'Escape'){ closeLoginModal(); return; }
+      if(e.key === 'Tab'){
+        var focusables = Array.prototype.filter.call(
+          lm.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+          function(el){ return !el.disabled && el.offsetParent !== null; }
+        );
+        if(!focusables.length) return;
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if(e.shiftKey){
+          if(document.activeElement === first || !lm.contains(document.activeElement)){
+            e.preventDefault(); last.focus();
+          }
+        } else {
+          if(document.activeElement === last || !lm.contains(document.activeElement)){
+            e.preventDefault(); first.focus();
+          }
+        }
+      }
     });
   }
 

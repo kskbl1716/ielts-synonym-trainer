@@ -156,7 +156,11 @@ function markOpAckedInMem(nsKey, opId) {
   if (!nsKey || !opId) return;
   let set = _ackedOutboxIds[nsKey];
   if (!set) { set = new Set(); _ackedOutboxIds[nsKey] = set; }
-  if (set.size >= 500) set.clear();
+  if (set.has(opId)) set.delete(opId);
+  while (set.size >= 500) {
+    const oldest = set.values().next().value;
+    set.delete(oldest);
+  }
   set.add(opId);
 }
 function isOpAcked(nsKey, opId) {
@@ -513,6 +517,7 @@ if (!hasIDB) {
   } catch (e) {}
 
   const _nsCache = Object.create(null);
+  const _nsLoadPromises = Object.create(null);
   const _replaceEpochs = Object.create(null);
   const _unflushedWal = Object.create(null);
   const _pendingFragByNs = Object.create(null);
@@ -803,7 +808,11 @@ if (!hasIDB) {
     Object.keys(mergedKeys.cells).forEach(scanKey);
     Object.keys(mergedKeys.counters).forEach(scanKey);
 
-    const totalCounter = c => c.base.value + Object.values(c.writers).reduce((a, b) => a + b, 0);
+    const totalCounter = c => {
+      const sum = c.base.value + Object.values(c.writers).reduce((a, b) => a + b, 0);
+      if (!Number.isSafeInteger(sum) || sum < 0) throw new Error('counter_overflow');
+      return sum;
+    };
     const m = targetState._progress;
 
     for (const w of wordsToRefresh) {
@@ -865,6 +874,21 @@ if (!hasIDB) {
       const dc = m.counters[JSON.stringify(['dailyCounts', d])];
       if (dc && !dc.base.deleted && (!targetState.daily || d >= targetState.daily.date)) {
         targetState.daily = { date: d, count: totalCounter(dc) };
+      } else if (dc && dc.base.deleted && targetState.daily && targetState.daily.date === d) {
+        let bestDate = '';
+        let bestCount = 0;
+        for (const ck of Object.keys(m.counters)) {
+          let cp;
+          try { cp = JSON.parse(ck); } catch (e) { continue; }
+          if (Array.isArray(cp) && cp[0] === 'dailyCounts' && cp.length === 2) {
+            const cr = m.counters[ck];
+            if (cr && cr.base && !cr.base.deleted && cp[1] >= bestDate) {
+              bestDate = cp[1];
+              bestCount = totalCounter(cr);
+            }
+          }
+        }
+        targetState.daily = { date: bestDate, count: bestCount };
       }
 
       const chk = m.cells[JSON.stringify(['list', 'checkins', d])];
@@ -1087,7 +1111,34 @@ if (!hasIDB) {
     _pendingIdbSaves++;
     _idbQueue = _idbQueue.then(async () => {
       const db = await ensureActiveIdb();
-      if (!db || _idbUnavailable) return;
+      if (!db || _idbUnavailable) {
+        if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
+          removeWalSeq(nsKey, seq);
+          if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+          return;
+        }
+        let ok = false;
+        try {
+          const ctxFallback = _nsCache[nsKey];
+          if (ctxFallback && ctxFallback.state) {
+            const serialized = JSON.stringify(ctxFallback.state);
+            localStorage.setItem(nsKey, serialized);
+            ok = localStorage.getItem(nsKey) === serialized;
+          }
+        } catch (fbErr) { ok = false; }
+        if (ok) {
+          removeWalSeq(nsKey, seq);
+          if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+          if (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length) &&
+              !(_unflushedOpWal[nsKey] && _unflushedOpWal[nsKey].length)) {
+            progressDirtyPending = false;
+          }
+        } else {
+          progressDirtyPending = true;
+          toast('本机存储写入异常：进度暂留本页，请勿关闭页面并导出备份');
+        }
+        return;
+      }
       if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
         removeWalSeq(nsKey, seq);
         return;
@@ -1154,7 +1205,31 @@ if (!hasIDB) {
     _pendingIdbSaves++;
     _idbQueue = _idbQueue.then(async () => {
       const db = await ensureActiveIdb();
-      if (!db || _idbUnavailable) return;
+      if (!db || _idbUnavailable) {
+        if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
+          removeWalSeq(nsKey, seq);
+          if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+          return;
+        }
+        let ok = false;
+        try {
+          const serialized = JSON.stringify(copied);
+          localStorage.setItem(nsKey, serialized);
+          ok = localStorage.getItem(nsKey) === serialized;
+        } catch (fbErr) { ok = false; }
+        if (ok) {
+          removeWalSeq(nsKey, seq);
+          if (syncOp) removeOpWalIds(nsKey, new Set([syncOp.opId]));
+          if (!(_unflushedWal[nsKey] && _unflushedWal[nsKey].length) &&
+              !(_unflushedOpWal[nsKey] && _unflushedOpWal[nsKey].length)) {
+            progressDirtyPending = false;
+          }
+        } else {
+          progressDirtyPending = true;
+          toast('本机存储写入异常：进度暂留本页，请勿关闭页面并导出备份');
+        }
+        return;
+      }
       if ((_replaceEpochs[nsKey] || 0) !== epochSnapshot) {
         removeWalSeq(nsKey, seq);
         return;
@@ -1202,7 +1277,7 @@ if (!hasIDB) {
   }
 
   function loadNamespaceFromIdb(nsKey) {
-    return _idbQueue.then(async () => {
+    const p = _idbQueue.then(async () => {
       const db = await ensureActiveIdb();
       if (!db || _idbUnavailable) return null;
       const rtx = db.transaction(['kv', 'words', 'days', 'recite'], 'readonly');
@@ -1226,7 +1301,15 @@ if (!hasIDB) {
       }
       return idbState;
     }).catch(() => null);
+    _nsLoadPromises[nsKey] = p;
+    return p;
   }
+  globalThis.__ieltsWaitNamespaceReady = function (nsKey) {
+    const key = nsKey || DB_KEY;
+    const p = _nsLoadPromises[key];
+    return p ? p.catch(() => null) : Promise.resolve(null);
+  };
+  if (typeof window !== 'undefined') window.__ieltsWaitNamespaceReady = globalThis.__ieltsWaitNamespaceReady;
 
   /* ---------------- Boot Hydration & Idempotent Migration ---------------- */
   async function hydrateAndMigrate() {
@@ -1286,7 +1369,7 @@ if (!hasIDB) {
 
       // 2. Scan localStorage for legacy namespaces + journals + WALs
       const lsNamespaces = new Set();
-      const legacyRemoveKeys = [];
+      const legacyRemoveKeysByNs = Object.create(null);
       let corruptLegacyDetected = false;
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -1314,6 +1397,7 @@ if (!hasIDB) {
           : ProgressState.migrate(defaultState());
 
         let lsLegacyFound = false;
+        const nsRemoveKeys = legacyRemoveKeysByNs[ns] || (legacyRemoveKeysByNs[ns] = []);
         const lsMain = localStorage.getItem(ns);
         if (lsMain) {
           try {
@@ -1321,7 +1405,7 @@ if (!hasIDB) {
             const migratedMain = ProgressState.migrate(parsedMain);
             if (!parsedMain._progress) legacyBackupRows.push({ ns, raw: lsMain });
             baseState = ProgressState.merge(baseState, migratedMain);
-            legacyRemoveKeys.push([ns, lsMain]);
+            nsRemoveKeys.push([ns, lsMain]);
             lsLegacyFound = true;
           } catch (e) {
             corruptLegacyDetected = true;
@@ -1340,7 +1424,7 @@ if (!hasIDB) {
             try {
               const parsedJ = JSON.parse(jv);
               baseState = ProgressState.merge(baseState, parsedJ);
-              legacyRemoveKeys.push([jk, jv]);
+              nsRemoveKeys.push([jk, jv]);
               lsLegacyFound = true;
             } catch (e) {
               corruptLegacyDetected = true;
@@ -1508,10 +1592,12 @@ if (!hasIDB) {
             removeOpWalIds(item.ns, new Set(item.opWalPersist.map(o => o.opId)));
           }
         }
-      }
-
-      for (const [lk, seenVal] of legacyRemoveKeys) {
-        try { if (localStorage.getItem(lk) === seenVal) localStorage.removeItem(lk); } catch (e) {}
+        const nsRemoveKeys = legacyRemoveKeysByNs[item.ns];
+        if (nsRemoveKeys && nsRemoveKeys.length) {
+          for (const [lk, seenVal] of nsRemoveKeys) {
+            try { if (localStorage.getItem(lk) === seenVal) localStorage.removeItem(lk); } catch (e) {}
+          }
+        }
       }
       if (lsCustomValid && lsCustomRaw !== null) {
         try { if (localStorage.getItem(CUSTOM_BOOKS_LS_KEY) === lsCustomRaw) localStorage.removeItem(CUSTOM_BOOKS_LS_KEY); } catch (e) {}
@@ -1620,18 +1706,21 @@ if (!hasIDB) {
           const bootStr = compactBootPayload(committed);
           const walKey = walKeyFor(nsKey, PROGRESS_WRITER);
           let hasInlineWal = false;
-          if (serialized.length <= WAL_INLINE_MAX_CHARS) {
-            const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: committed };
-            const walStr = JSON.stringify([walEntry]);
-            localStorage.setItem(walKey, walStr);
-            localStorage.setItem(bootKeyFor(nsKey), bootStr);
-            _unflushedWal[nsKey] = [walEntry];
-            hasInlineWal = true;
-          } else {
-            localStorage.setItem(bootKeyFor(nsKey), bootStr);
-            _unflushedWal[nsKey] = [];
-            try { localStorage.removeItem(walKey); } catch (e) {}
+          try {
+            if (serialized.length <= WAL_INLINE_MAX_CHARS) {
+              const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: committed };
+              const walStr = JSON.stringify([walEntry]);
+              localStorage.setItem(walKey, walStr);
+              _unflushedWal[nsKey] = [walEntry];
+              hasInlineWal = true;
+            } else {
+              _unflushedWal[nsKey] = [];
+              try { localStorage.removeItem(walKey); } catch (e) {}
+            }
+          } catch (walErr) {
+            hasInlineWal = false;
           }
+          try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
           delete _pendingFragByNs[nsKey];
           const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
           const plainCommitted = progressClone(committed);
@@ -1744,14 +1833,16 @@ if (!hasIDB) {
       const walStr = JSON.stringify(nextWalList);
       const bootStr = compactBootPayload(state);
       let hasInlineWal = false;
-      if (walStr.length <= WAL_INLINE_MAX_CHARS) {
-        localStorage.setItem(walKeyFor(nsKey, PROGRESS_WRITER), walStr);
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
-        _unflushedWal[nsKey] = nextWalList;
-        hasInlineWal = true;
-      } else {
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+      try {
+        if (walStr.length <= WAL_INLINE_MAX_CHARS) {
+          localStorage.setItem(walKeyFor(nsKey, PROGRESS_WRITER), walStr);
+          _unflushedWal[nsKey] = nextWalList;
+          hasInlineWal = true;
+        }
+      } catch (walErr) {
+        hasInlineWal = false;
       }
+      try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
       delete _pendingFragByNs[nsKey];
       progressSnapshot = progressClone(ctx.state);
 
@@ -1798,18 +1889,21 @@ if (!hasIDB) {
       const bootStr = compactBootPayload(merged);
       const walKey = walKeyFor(nsKey, PROGRESS_WRITER);
       let hasInlineWal = false;
-      if (serialized.length <= WAL_INLINE_MAX_CHARS) {
-        const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: merged };
-        const walStr = JSON.stringify([walEntry]);
-        localStorage.setItem(walKey, walStr);
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
-        _unflushedWal[nsKey] = [walEntry];
-        hasInlineWal = true;
-      } else {
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
-        _unflushedWal[nsKey] = [];
-        try { localStorage.removeItem(walKey); } catch (e) {}
+      try {
+        if (serialized.length <= WAL_INLINE_MAX_CHARS) {
+          const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: merged };
+          const walStr = JSON.stringify([walEntry]);
+          localStorage.setItem(walKey, walStr);
+          _unflushedWal[nsKey] = [walEntry];
+          hasInlineWal = true;
+        } else {
+          _unflushedWal[nsKey] = [];
+          try { localStorage.removeItem(walKey); } catch (e) {}
+        }
+      } catch (walErr) {
+        hasInlineWal = false;
       }
+      try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
       delete _pendingFragByNs[nsKey];
       const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
       const plainMerged = progressClone(merged);
@@ -1840,18 +1934,21 @@ if (!hasIDB) {
       const bootStr = compactBootPayload(restored);
       const walKey = walKeyFor(nsKey, PROGRESS_WRITER);
       let hasInlineWal = false;
-      if (serialized.length <= WAL_INLINE_MAX_CHARS) {
-        const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: restored };
-        const walStr = JSON.stringify([walEntry]);
-        localStorage.setItem(walKey, walStr);
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
-        _unflushedWal[nsKey] = [walEntry];
-        hasInlineWal = true;
-      } else {
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
-        _unflushedWal[nsKey] = [];
-        try { localStorage.removeItem(walKey); } catch (e) {}
+      try {
+        if (serialized.length <= WAL_INLINE_MAX_CHARS) {
+          const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: restored };
+          const walStr = JSON.stringify([walEntry]);
+          localStorage.setItem(walKey, walStr);
+          _unflushedWal[nsKey] = [walEntry];
+          hasInlineWal = true;
+        } else {
+          _unflushedWal[nsKey] = [];
+          try { localStorage.removeItem(walKey); } catch (e) {}
+        }
+      } catch (walErr) {
+        hasInlineWal = false;
       }
+      try { localStorage.setItem(bootKeyFor(nsKey), bootStr); } catch (bootErr) {}
       delete _pendingFragByNs[nsKey];
       const epoch = (_replaceEpochs[nsKey] = (_replaceEpochs[nsKey] || 0) + 1);
       const plainRestored = progressClone(restored);

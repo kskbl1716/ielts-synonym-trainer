@@ -8,6 +8,21 @@
 
 本文件不把本地修改、文档整理或尚未验证的功能描述为已上线版本。
 
+## v13.4 — 2026-12-25
+
+- 完成 3 轮全站红蓝对抗式审查与修复，最终收敛验证为 **0 个 P0 / 0 个 P1**（共修复 4 个 P0、31 个 P1 及多项 P2）。
+- **持久化、云同步与安全**：
+  - [work/supabase-incremental-sync.sql](work/supabase-incremental-sync.sql) 的 `push_progress_ops` 与客户端 `validateOpPayload` 校验严格对齐（强制 `cells`/`counters` 对象、拒绝未知顶层键、可选 `version` 仅接受数字 `1`、单批总字节上限 8 MB）；[work/cloud.js](work/cloud.js) 按 ≤ 6 MB 动态分批推送。
+  - [work/progress-state.js](work/progress-state.js) 与 [work/progress-runtime.js](work/progress-runtime.js) 防护 `total(c)`/`mergeCounter()` 安全整数溢出、扩展 `safeWriterKey`、按命名空间清理旧 `localStorage` 迁移键、暴露 `__ieltsWaitNamespaceReady` 避免切号竞态、解耦 `localStorage` 配额失败与 IDB 写入、修复 IDB 降级回退的 epoch 校验/防重复 op/WAL 清理、`dailyCounts` 墓碑重算与 `_ackedOutboxIds` FIFO 淘汰。
+  - 切号重置 `incrementalMode`/`hasUsedOps`、坏旧 `user_data` 快速失败、探针闭包校验 `generation`。
+- **离线缓存与构建**：
+  - [work/sw.js](work/sw.js) 缓存 `assets/` 前校验 MIME 并拒绝 `text/html`；[work/lexicon-runtime.js](work/lexicon-runtime.js) 批量下载支持 `{ skipRebuild: true }` 消除 O(N²) 重建，仅在重建完成后置 `_allLoaded = true`，并完善 `_dictLoaded`/数组校验。
+  - [work/build.js](work/build.js) 使用 `.assets-bak-<pid>` 原子切换与回滚，拆分 `minifyCss()` 与 JS `minify()` 避免正则误删字符串/正则字面量。
+- **学习主链路与内容**：
+  - 补齐 `renderListen`、`renderW2C`、`renderL2C` 选项数量与唯一性校验；反向复习/错题闪卡遇无同义词词条自动回退正向；修复 `⌘K` 直接发起复习、背诵模糊词进重背队列与「共作答 N 次」口径、`wrongTopicPanel` 分母对齐、大小写快捷键、`#flash-end-back`/`#flash-quit`/`exitRecite` 清理、自定义词书视图刷新与 `DEFAULT_GOAL`。
+- **UI、路由与无障碍**：
+  - `parseRoute()` 与书架卡片统一 `decodeURIComponent`/`encodeURIComponent`；`.book-word-item` 拆出独立 `.bw-main` 按钮消除嵌套交互元素；`#word-modal`、`#login-modal`、`#onboard-modal` 全部补齐焦点保存/恢复、`Tab` 陷阱与 IME 守卫；`.ob-dot` 改为原生按钮；`toggleStar`/`#wm-wb` 三端同步；移动端 `#toast` 抬升至 `178px` 并补 `role="status" aria-live="polite" aria-atomic="true"`；`switchView` 同步刷新 `.seg-thumb`。
+
 ## v13.3 — 2026-12-25
 
 - 新增原位 **`⌘K` 命令面板**（不打断当前页面）：支持即时检索词条、16 本内置与自定义词书以及常用快捷动作（今日待复习、继续学习、切换深浅色主题、导出备份、页面跳转），完整支持键盘 `↑/↓`、`Enter`、`Escape` 导航与输入法防误触。

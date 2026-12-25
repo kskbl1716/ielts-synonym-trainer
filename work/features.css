@@ -192,6 +192,8 @@ html.th-trans body,html.th-trans .panel,html.th-trans .word-card,html.th-trans .
 .book-word-list{display:flex;flex-direction:column;gap:8px}
 .book-word-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer;padding:9px 13px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13px;transition:.15s}
 .book-word-item:hover{border-color:var(--primary);box-shadow:0 0 0 3px rgba(44,79,143,.08);transform:translateY(-1px)}
+.book-word-item .bw-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:transparent;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.book-word-item .bw-main:focus-visible{outline:2px solid var(--primary);outline-offset:3px;border-radius:6px}
 .book-word-item .bw-word{font-weight:800;color:var(--primary-hi);font-family:var(--serif);min-width:86px}
 .book-word-item .bw-cn{font-size:12px;color:var(--muted);min-width:52px}
 .book-word-item .bw-syn{flex:1;display:flex;flex-wrap:wrap;gap:5px}
@@ -538,7 +540,7 @@ html[data-font="xl"] .cc-title{font-size:20px}
 .ob-list li{background:var(--card-2);border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:13px;color:var(--ink)}
 .ob-nav{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap}
 .ob-dots{display:flex;gap:6px;align-items:center}
-.ob-dot{width:8px;height:8px;border-radius:50%;background:var(--line-2);cursor:pointer;transition:all .2s}
+.ob-dot{width:8px;height:8px;border:none;padding:0;border-radius:50%;background:var(--line-2);cursor:pointer;transition:all .2s}
 .ob-dot.on{background:var(--primary);width:18px;border-radius:4px}
 .rp-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13.5px;flex-wrap:wrap}
 .rp-l{color:var(--muted);flex:none}
@@ -764,18 +766,22 @@ html[data-layout="mobile"] .flash-actions .btn,
 html[data-layout="mobile"] .br-btns .btn{
   min-height:48px;
 }
+html[data-layout="mobile"] body.in-focus .flash-actions .btn,
+html[data-layout="mobile"] body.in-focus .br-btns .btn{
+  flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px;font-size:13px;
+}
 /* 横屏刘海安全区 */
 html[data-layout="mobile"] .tabs{
   padding-left:calc(4px + env(safe-area-inset-left));
   padding-right:calc(4px + env(safe-area-inset-right));
 }
-/* 固定底栏 (53px) < 操作栏 (53+64=117px) < 回到顶部 (124px) < Toast (126px) */
+/* 固定底栏 (53px) < 操作栏 (53+64=117px) < 回到顶部 (124px) < Toast (178px) */
 html[data-layout="mobile"] .mobile-top-btn{
   bottom:calc(124px + env(safe-area-inset-bottom));
   right:calc(14px + env(safe-area-inset-right));
 }
 html[data-layout="mobile"] #toast{
-  bottom:calc(126px + env(safe-area-inset-bottom));
+  bottom:calc(178px + env(safe-area-inset-bottom));
 }
 html[data-layout="mobile"] body.in-focus .mobile-top-btn{display:none}
 html[data-layout="mobile"] body.in-focus #toast{
