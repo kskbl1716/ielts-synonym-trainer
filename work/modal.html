@@ -40,3 +40,20 @@
       </div>
     </div>
   </div>
+
+  <!-- ============ 原位 ⌘K 命令面板 v13.3 ============ -->
+  <div id="cmd-palette" class="modal-mask hidden cmd-mask" role="dialog" aria-modal="true" aria-label="快捷搜索与命令">
+    <div class="modal cmd-modal">
+      <div class="cmd-head">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="cmd-input" type="search" placeholder="搜索单词、词书，或输入命令（如：复习 / 主题 / 导出）…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="cmd-list" aria-autocomplete="list">
+        <kbd class="cmd-esc">Esc</kbd>
+      </div>
+      <div id="cmd-list" class="cmd-list" role="listbox" aria-label="搜索结果与快捷命令"></div>
+      <div class="cmd-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+        <span><kbd>↵</kbd> 执行</span>
+        <span><kbd>Esc</kbd> 关闭</span>
+      </div>
+    </div>
+  </div>

@@ -7,7 +7,7 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 - [在线学习：主域名（67917803.xyz）](https://67917803.xyz/)
 - [备用入口：GitHub Pages](https://kskbl1716.github.io/ielts-synonym-trainer/)
 - [备用入口：Vercel](https://ielts-trainer-liard.vercel.app/)
-- [更新记录](CHANGELOG.md)（`v12.0–v13.2` 增量变更见 [提交记录](https://github.com/kskbl1716/ielts-synonym-trainer/commits/main)）
+- [更新记录](CHANGELOG.md)
 - [报告问题或提出建议](https://github.com/kskbl1716/ielts-synonym-trainer/issues)
 
 ![雅思同义替换训练营深色模式首页预览](docs/preview-home-dark.jpg)
@@ -21,7 +21,7 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 
 ## 已实现的功能
 
-下表依据 **v13.2** 整理（词条与词书数量于 `2026-12-23` 按 `assets/lex-index.*.json` 核对）。`CHANGELOG.md` 目前整理至 `v11.9.1`（`2026-10-25`），`v12.0–v13.2` 的变更可查看 [提交记录](https://github.com/kskbl1716/ielts-synonym-trainer/commits/main)。
+下表依据 **v13.3** 整理（词条与词书数量于 `2026-12-23` 按 `assets/lex-index.*.json` 核对）。详细变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 | 功能 | 说明 |
 | --- | --- |
@@ -29,7 +29,7 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 | 学习与题型 | 闪卡、背诵，以及选择题、配对题、听力题、听写模式、看词选义、听音选义和同义替换挑战（正向 / 反向 / 混合与连击计数）。 |
 | 复习与反馈 | 1 / 3 / 7 / 15 / 30 天间隔复习调度、五级掌握度、遗忘曲线、学习热力图、复习看板、错题主题分析与今日学习报告。 |
 | 离线与按需加载 | 词库按书拆分为 16 个内容哈希分片（`assets/book-*.json`），首页冷启动零分片、零 SDK 阻塞；Supabase SDK 仅在登录或存在历史会话时按需加载；支持一键离线缓存全部词书。 |
-| 界面与交互 | 黑曜石（深色）/ 暖纸（浅色）双主题表面层级、4px/8px 设计 Token、移动端 `≥44px` 触控热区、桌面 `≥1024px` List-Detail 双栏常驻详情面板、Spotlight 鼠标跟随微光卡片、分段导航弹簧滑块与零首帧闪烁主题预读。 |
+| 界面与交互 | 黑曜石（深色）/ 暖纸（浅色）双主题表面层级、4px/8px 设计 Token、移动端 `≥44px` 触控热区、原位 `⌘K` 命令面板（搜词/搜词书/快捷操作）、桌面 `≥1024px` 词库与词书详情 List-Detail 双栏常驻面板、Spotlight 鼠标跟随微光卡片、分段导航弹簧滑块与零首帧闪烁主题预读。 |
 | 进度与云同步 | 本地采用 **IndexedDB 增量事务持久化**（自动兼容并迁移旧版 `localStorage` 数据与自定义词书）；登录后支持 **Supabase 增量 CRDT 云同步、离线 Outbox 队列与单调游标 RPC**（`push_progress_ops`），并保留旧版 `user_data` 兼容。 |
 | 个性化 | 每日目标与打卡日历、深浅色与跟随系统主题、5 档字号、自动/手动桌面与手机布局、英音/美音/具体语音与语速试听、键盘快捷键、手机滑动手势与 PWA 安装。 |
 

@@ -273,7 +273,11 @@ class CDP {
     const blockedByModal = document.getElementById('view-home').classList.contains('active');
     document.getElementById('wm-close').click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
-    const switchedToLearn = document.getElementById('view-learn').classList.contains('active');
+    const cpMask = document.getElementById('cmd-palette');
+    const paletteOpenedInPlace = !!cpMask && !cpMask.classList.contains('hidden') && document.getElementById('view-home').classList.contains('active');
+    if(typeof closeCmdPalette === 'function') closeCmdPalette(false);
+    switchView('learn');
+    const switchedToLearn = paletteOpenedInPlace && document.getElementById('view-learn').classList.contains('active');
     const subnavShownOnLearn = !document.getElementById('view-subnav').classList.contains('hidden') &&
       document.querySelector('.tab[data-view="books"]').classList.contains('active') &&
       document.querySelector('.subtab[data-view="learn"]').classList.contains('active');

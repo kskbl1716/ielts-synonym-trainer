@@ -8,12 +8,51 @@
 
 本文件不把本地修改、文档整理或尚未验证的功能描述为已上线版本。
 
+## v13.3 — 2026-12-25
+
+- 新增原位 **`⌘K` 命令面板**（不打断当前页面）：支持即时检索词条、16 本内置与自定义词书以及常用快捷动作（今日待复习、继续学习、切换深浅色主题、导出备份、页面跳转），完整支持键盘 `↑/↓`、`Enter`、`Escape` 导航与输入法防误触。
+- 将桌面端（`≥1024px`）**List-Detail 双栏常驻单词详情面板**扩展至「词书详情」页（`#books-detail`），与词库页共享同一套 `buildWordDetailParts()` 构建器与收藏/生词本同步逻辑。
+- 补齐 `CHANGELOG.md` 的 `v12.0`～`v13.2` 历史记录，并在构建脚本中自动同步 `robots.txt` 与 `sitemap.xml` 至 `outputs/`（`6fde4f8`）。
+
 ## 2026-12-24 — 安全响应头、主域名 SEO 对齐与发布脚本加固
 
 - 为 Cloudflare 静态资产配置 [work/_headers](work/_headers) 补充全局安全响应头（`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy` 与 `Content-Security-Policy: frame-ancestors 'none'`），同步构建至 `outputs/_headers`。
 - 将 [work/template.html](work/template.html)（`canonical`、`og:url`、JSON-LD `url`）、[sitemap.xml](sitemap.xml) 与 [robots.txt](robots.txt) 中的站点地址统一指向主域名 `https://67917803.xyz/`，并重建同步 `outputs/index.html`、`outputs/sw.js` 与根目录发布副本。
 - 加固 [work/release.js](work/release.js)：改用 `execFileSync` 参数数组调用 `git`、`node`、`curl`（消除提交信息与文件路径拼接引发的 shell 转义风险），并将外部 `sleep` 改为 Node 定时器。
 - 已通过 `node --check work/release.js` 与 `node work/qa-all.js --node-only`（22/22 项通过）；不修改应用版本号（保持 `v13.2`）。
+
+## v13.2 — 2026-12-23
+
+- 全站视觉质感焕新：升级深邃黑曜石（`#0B0D12` / `#12161E` / `#181D27`）与暖纸（`#F6F4EF` / `#FFFFFF`）表面层级、顶部高光内描边与环境光背景。
+- 精修首页 Hero 与双主行动卡（`#home-continue-stats` 进度条与 3 格数据卡）、闪卡光影层级、暗色主按钮对比度（WCAG AA）与移动端磨砂底栏。
+- 新增桌面鼠标跟随微光边框（Spotlight Hover，rAF 节流）与分段导航弹簧滑块指示器（`.seg-thumb`，支持多行换行与 `forced-colors` 降级）。
+- 修复书架百分比圆环（`.bk-ring`）定位与底栏换行；新增 `<head>` 同步主题预读脚本并在水合前保护 `ielts-theme-hint`，彻底消除浅色模式刷新闪烁与过渡态残影。
+- 仓库许可协议更新为 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，新增 [robots.txt](robots.txt) 屏蔽 Anthropic/Claude 相关爬虫，并在 README 中补充主域名 `https://67917803.xyz/`。
+
+## v13.1 — 2026-12-23
+
+- 桌面端（`≥1024px`）词库页升级为 **List-Detail 双栏布局**：右侧常驻 `#learn-detail-pane` 单词详情面板，点击单词或同义词可连续查词，支持收藏/生词本双向同步、请求代数防竞态、离线失败提示、`Escape` 收起并恢复焦点。
+
+## v13.0 — 2026-12-23
+
+- **存储与性能架构升级**（阶段 1–3B）：
+  - 将 4 套 QA 与独立无头 CDP + Playwright E2E 接入 GitHub Actions `CI QA & Baseline`，建立可复现基线（`work/baselines/`）。
+  - 本地存储迁移至 **IndexedDB 增量事务持久化**（自动迁移旧版 `localStorage` 进度与自定义词书，保留导入/导出兼容与跨标签页广播）。
+  - 词库按书拆分为 16 个内容哈希分片（`assets/book-*.json`），首页冷启动零分片、零 SDK 阻塞；Supabase SDK 改为按需懒加载；支持一键离线缓存全部词书。
+  - 词库提取为规范化纯 JSON 源（`work/lexicon/`），重构 `work/build.js`（移除 `eval()` 与产物回退，原子替换与严格幂等校验）。
+  - 新增 **增量 CRDT 云同步协议、离线 Outbox 队列与单调游标 RPC**（[work/supabase-incremental-sync.sql](work/supabase-incremental-sync.sql)：`user_sync_state`、`user_progress_ops`、`push_progress_ops`），已在 Supabase 生产库部署并通过 RLS 与匿名拒绝实测；保留旧版 `user_data` CAS 自动回退。
+- **v13 设计系统层**：建立 4px/8px 间距标尺、4 级圆角、统一焦点环与合成器友好缓动曲线；修复 `641–719px` 侧栏断点断层；移动端主要交互控件统一 `≥44px` 触控热区并补齐横屏安全区。
+
+## v12.1 — 2026-12-05
+
+- 全站升级为「学术纸墨（Editorial Paper）」界面：主导航收拢为 4 栏（今日学习 / 词书词库 / 专项训练 / 统计设置）配顶部二级切换。
+- 新增桌面端左侧固定边栏、线性图标系统、全局 `⌘K` 搜词入口、首页每日一句配图 Hero 与沉浸刷词专注态，手机端同步精简为 4 栏底栏。
+
+## v12.0 — 2026-12-05
+
+- 词库扩至 **8,103 词、16 本内置词书**（新增写作 Task 2 与阅读高频库，扩充听力、牛津与高分短语词书）。
+- 支持本地导入自定义词书（JSON / CSV / TSV / TXT，仅存本地）。
+- 新增手机端底部导航、左右滑动手势与 PWA 安装支持，桌面端导航滚动吸顶。
 
 ## v11.9.1 — 2026-10-25
 
