@@ -273,10 +273,11 @@ async function reloadAndWaitReady(cdp) {
         if (recordAnswer(WORDS[i].w, true)) savesOk++;
         times.push(+(performance.now() - t0).toFixed(2));
       }
-      // Wait for async IDB queue to drain (5,000 put operations + 10 deltas)
+      // Wait for async IDB queue to drain (5,000 put operations + 200 custom words + 10 deltas)
       const drainDl = Date.now() + 10000;
-      while (progressDirtyPending && Date.now() < drainDl) await new Promise(r => setTimeout(r, 40));
-      await new Promise(r => setTimeout(r, 200));
+      const hasPendingWal = () => !!localStorage.getItem('ielts-custom-books-wal') || Object.keys(localStorage).some(k => k.includes(':wal:'));
+      while ((progressDirtyPending || hasPendingWal()) && Date.now() < drainDl) await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 100));
       let lsChars = 0;
       const lsKeys = {};
       for (let i = 0; i < localStorage.length; i++) {
