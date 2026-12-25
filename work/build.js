@@ -218,6 +218,13 @@ try {
       stagedCopies.push({ outFile, buf: null });
     }
   }
+  for (const name of ['robots.txt', 'sitemap.xml']) {
+    const srcFile = fromRoot(name);
+    const outFile = fromRoot('outputs', name);
+    if (fs.existsSync(srcFile)) {
+      stagedCopies.push({ outFile, buf: fs.readFileSync(srcFile) });
+    }
+  }
 
   let swSrc = null;
   if (swTpl !== null) {

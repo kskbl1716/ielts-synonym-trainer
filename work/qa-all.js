@@ -96,7 +96,7 @@ function checkReleaseArtifacts(){
   } catch (e) {
     T('Service Worker 语法与版本哈希', false, e.message);
   }
-  const syncedFiles = ['index.html', 'sw.js', 'daily.json', 'icon.svg', 'manifest.webmanifest'];
+  const syncedFiles = ['index.html', 'sw.js', 'daily.json', 'icon.svg', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml'];
   const drifted = syncedFiles.filter((name) => {
     const a = path.join(ROOT, name);
     const b = path.join(ROOT, 'outputs', name);
@@ -135,7 +135,7 @@ function eqDirs(a, b) {
   return ka.every(k => a[k].equals(b[k]));
 }
 function checkBuildIdempotent(){
-  const managed = ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'daily.json', '_headers'];
+  const managed = ['index.html', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'daily.json', '_headers', 'robots.txt', 'sitemap.xml'];
   const snapshots = managed.map((name) => {
     const p = path.join(ROOT, 'outputs', name);
     return { name, path: p, buf: fs.existsSync(p) ? fs.readFileSync(p) : null };
