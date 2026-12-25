@@ -2175,7 +2175,7 @@ endFlash = function(){
 })();
 
 /* 首页「今日待复习」 */
-var _homeRevLoading = false, _homeRevFailed = false;
+var _homeRevLoading = false, _homeRevFailed = false, _homeRevLastSig = '';
 function renderHomeReview(){
   const el = $('#home-review'); if(!el) return;
   const due = dueWords();
@@ -2186,14 +2186,17 @@ function renderHomeReview(){
   }
   const idxReady = typeof lexiconIndexReady==='function' && lexiconIndexReady();
   const missing = due.slice(0, REVIEW_BATCH_SIZE).filter(w=>!Object.prototype.hasOwnProperty.call(WORDS_BY_W, w) && !(idxReady && typeof LEX_INDEX_BY_W==='object' && LEX_INDEX_BY_W && !Object.prototype.hasOwnProperty.call(LEX_INDEX_BY_W, w)));
-  if(missing.length && !_homeRevLoading && !_homeRevFailed && typeof ensureWordsLoaded==='function' && !(typeof lexiconAllLoaded==='function' && lexiconAllLoaded())){
+  const sig = missing.join(',');
+  if(missing.length && !_homeRevLoading && !_homeRevFailed && sig !== _homeRevLastSig && typeof ensureWordsLoaded==='function' && !(typeof lexiconAllLoaded==='function' && lexiconAllLoaded())){
     _homeRevLoading = true;
+    _homeRevLastSig = sig;
     ensureWordsLoaded(missing).then(res=>{
       _homeRevLoading = false;
       const resolvedAny = missing.some(w=>Object.prototype.hasOwnProperty.call(WORDS_BY_W, w));
+      if(resolvedAny) _homeRevLastSig = '';
       if(!res || (!res.ok && !resolvedAny)) _homeRevFailed = true;
       else _homeRevFailed = false;
-      if($('#view-home') && $('#view-home').classList.contains('active')) renderHomeReview();
+      if((resolvedAny || _homeRevFailed) && $('#view-home') && $('#view-home').classList.contains('active')) renderHomeReview();
     }).catch(()=>{
       _homeRevLoading = false;
       _homeRevFailed = true;
@@ -2227,6 +2230,7 @@ renderHome = function(){ _baseRenderHome(); renderHomeUpdates(); renderHomeRevie
 if(typeof window !== 'undefined'){
   window.addEventListener('online', ()=>{
     _homeRevFailed = false;
+    _homeRevLastSig = '';
     _statsOfflineFailed = false;
     _statsLastAttemptSig = '';
     _railIdxRequested = false;

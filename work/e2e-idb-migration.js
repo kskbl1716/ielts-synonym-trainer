@@ -36,8 +36,16 @@ class CDP {
     const id = ++this.id;
     return new Promise(res => { this.pending.set(id, res); this.ws.send(JSON.stringify({ id, method, params: params || {} })); });
   }
-  async eval(expr) {
-    const res = await this.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+  async eval(expr, timeoutMs = 25000) {
+    const id = ++this.id;
+    const res = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error('CDP eval timeout after ' + timeoutMs + 'ms: ' + String(expr).replace(/\s+/g, ' ').slice(0, 80)));
+      }, timeoutMs);
+      this.pending.set(id, (msg) => { clearTimeout(timer); resolve(msg); });
+      this.ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } }));
+    });
     const r = res.result || {};
     if (r.exceptionDetails) return '__EXC__ ' + (r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
     return r.result.value;
@@ -46,14 +54,23 @@ class CDP {
 }
 
 async function reloadAndWaitReady(cdp) {
-  await cdp.eval('location.reload(); true');
+  const token = 'reload-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  await cdp.eval(`window.__ieltsReloadToken = ${JSON.stringify(token)}; true`).catch(() => {});
+  await cdp.eval('location.reload(); true').catch(() => {});
   const deadline = Date.now() + 20000;
   while (Date.now() < deadline) {
-    const ok = await cdp.eval('typeof window !== "undefined" && window.__ieltsStorageHydrated === true && typeof lexiconTotalCount === "function" && lexiconTotalCount() >= 7869');
-    if (ok === true) {
-      await cdp.eval('typeof ensureAllLexicon === "function" && ensureAllLexicon()');
-      const fullOk = await cdp.eval('typeof WORDS !== "undefined" && WORDS.length >= 7869');
-      if (fullOk === true) return;
+    try {
+      const ok = await cdp.eval(
+        `typeof window !== "undefined" && window.__ieltsReloadToken !== ${JSON.stringify(token)} && document.readyState === "complete" && window.__ieltsStorageHydrated === true && typeof lexiconTotalCount === "function" && lexiconTotalCount() >= 7869`,
+        5000
+      );
+      if (ok === true) {
+        await cdp.eval('typeof ensureAllLexicon === "function" ? ensureAllLexicon() : null', 15000);
+        const fullOk = await cdp.eval('typeof WORDS !== "undefined" && WORDS.length >= 7869', 5000);
+        if (fullOk === true) return;
+      }
+    } catch (e) {
+      // Transient execution-context teardown during navigation reload; retry until deadline.
     }
     await wait(100);
   }
@@ -257,7 +274,9 @@ async function reloadAndWaitReady(cdp) {
         times.push(+(performance.now() - t0).toFixed(2));
       }
       // Wait for async IDB queue to drain (5,000 put operations + 10 deltas)
-      await new Promise(r => setTimeout(r, 800));
+      const drainDl = Date.now() + 10000;
+      while (progressDirtyPending && Date.now() < drainDl) await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 200));
       let lsChars = 0;
       const lsKeys = {};
       for (let i = 0; i < localStorage.length; i++) {
@@ -380,8 +399,12 @@ async function reloadAndWaitReady(cdp) {
       await cdp2.send('Network.setBlockedURLs', { urls: ['*://cdn.jsdelivr.net/*', '*jsdelivr*', '*supabase.co/*', '*hm.baidu.com*', '*iciba.com*'] });
       const dead2 = Date.now() + 20000;
       while (Date.now() < dead2) {
-        const ready2 = await cdp2.eval('typeof window !== "undefined" && window.__ieltsStorageHydrated === true && typeof WORDS !== "undefined" && WORDS.length >= 7869');
-        if (ready2 === true) break;
+        const hyd2 = await cdp2.eval('typeof window !== "undefined" && window.__ieltsStorageHydrated === true && typeof ensureAllLexicon === "function"', 5000).catch(() => false);
+        if (hyd2 === true) {
+          await cdp2.eval('ensureAllLexicon()', 15000);
+          const ready2 = await cdp2.eval('typeof WORDS !== "undefined" && WORDS.length >= 7869', 5000).catch(() => false);
+          if (ready2 === true) break;
+        }
         await wait(100);
       }
       await cdp2.eval("window.__errs=[]; window.addEventListener('error', e => window.__errs.push(String(e.message))); true");
@@ -424,8 +447,16 @@ async function reloadAndWaitReady(cdp) {
     assert.deepEqual(errs, [], 'Unexpected runtime errors: ' + JSON.stringify(errs));
 
     // Clean up test DB state
-    await cdp.eval('localStorage.clear(); saveCustomBooks([]); state = defaultState(); saveState(); true');
-    await wait(500);
+    await cdp.eval(`(async () => {
+      localStorage.clear();
+      saveCustomBooks([]);
+      state = defaultState();
+      saveState();
+      const dl = Date.now() + 8000;
+      while (progressDirtyPending && Date.now() < dl) await new Promise(r => setTimeout(r, 40));
+      await new Promise(r => setTimeout(r, 150));
+      return true;
+    })()`);
     await reloadAndWaitReady(cdp);
     console.log('PASS e2e-idb-migration ' + JSON.stringify({ passed: checks.length, checks }));
   } finally {

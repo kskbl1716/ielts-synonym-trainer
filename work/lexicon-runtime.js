@@ -230,6 +230,11 @@
     const arr = Array.isArray(wordList) ? wordList.filter(Boolean) : [];
     const missing = arr.filter(w => !(typeof WORDS_BY_W === 'object' && WORDS_BY_W && hasOwn(WORDS_BY_W, w)));
     if (!missing.length) return { ok: true };
+    if (_allLexiconPromise) {
+      await _allLexiconPromise;
+      const stillMissing = missing.filter(w => !(typeof WORDS_BY_W === 'object' && WORDS_BY_W && hasOwn(WORDS_BY_W, w)));
+      return { ok: stillMissing.length === 0, offline: false, missing: stillMissing };
+    }
     const idxRes = await global.ensureLexIndex();
     if (!idxRes || !idxRes.ok) return idxRes || { ok: false, offline: true };
     const booksOrder = Array.isArray(global.LEX_INDEX_BOOKS) ? global.LEX_INDEX_BOOKS : builtinBookIds();
