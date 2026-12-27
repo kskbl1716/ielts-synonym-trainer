@@ -122,7 +122,7 @@ function createIncrementalServer(seed) {
               const list = (srv.opsByUser.get(uid) || []).filter(r =>
                 req._gt === null || r.seq > req._gt);
               list.sort((a, b) => req._orderAsc ? (a.seq - b.seq) : (b.seq - a.seq));
-              return { data: clone(list.slice(0, req._limit)), error: null };
+              return { data: clone(list.slice(0, Math.min(req._limit, srv.rowLimit || Infinity))), error: null };
             }
             // legacy user_data
             const row = srv.legacyRows.get(uid);
@@ -888,6 +888,45 @@ async function main() {
       assert.deepEqual(reader.state.stats.word,{seen:1,correct:1,wrong:0});
       assert.equal(srv.opsByUser.get('A').length,2);
     }
+  });
+
+  await check('24-server-page-cap-does-not-truncate-sync',async()=>{
+    const srv=createIncrementalServer({ops:{A:[1,2,3].map(seq=>({
+      seq,op_id:'cap-'+seq,kind:seq===1?'bootstrap':'delta',
+      payload:P.migrate({...P.defaults(),wordbook:['page-'+seq]})._progress
+    }))}});
+    srv.rowLimit=1;
+    const dev=createHarness(srv);dev.auth('A');
+    assert(await dev.sync());
+    assert.deepEqual(clone(dev.state.wordbook),['page-1','page-2','page-3']);
+    assert.equal((await dev.win.__ieltsSyncOutbox.getCursor('ielts-syn-trainer-v1:user:A')).seq,3);
+  });
+
+  await check('25-peer-queue-is-applied-before-cursor-advances',async()=>{
+    const srv=createIncrementalServer();
+    const dev=createHarness(srv);dev.auth('A');assert(await dev.sync());
+    const key='ielts-syn-trainer-v1:user:A';
+    const snapshot=P.migrate({...P.defaults(),stats:{peer:{seen:1,correct:1,wrong:0}}});
+    const ob=dev.win.__ieltsSyncOutbox;
+    const list=ob.list;
+    const peer={opId:'peer-1',kind:'delta',payload:snapshot._progress,order:1};
+    ob.list=async key=>srv.opsByUser.get('A')?.length ? list(key) : [peer];
+    assert(await dev.sync());
+    assert.equal(dev.state.stats.peer?.seen,1);
+    assert(await dev.sync());
+    assert.equal(dev.state.stats.peer.seen,1);
+  });
+
+  await check('26-deltas-alone-do-not-replace-legacy-bootstrap',async()=>{
+    const srv=createIncrementalServer({
+      legacy:{A:{...P.defaults(),stats:{old:{seen:3,correct:2,wrong:1}}}},
+      ops:{A:[{seq:1,kind:'delta',op_id:'initial',payload:{version:1,cells:{},counters:{}}}]}
+    });
+    const dev=createHarness(srv);dev.auth('A');assert(await dev.sync());
+    assert.equal(srv.opsByUser.get('A').filter(op=>op.kind==='bootstrap').length,1);
+    srv.legacyRows.clear();
+    const reader=createHarness(srv);reader.auth('A');assert(await reader.sync());
+    assert.equal(reader.state.stats.old.seen,3);
   });
 
   console.log('PASS qa-cloud-incremental ' + JSON.stringify({ passed: checks.length, checks }));

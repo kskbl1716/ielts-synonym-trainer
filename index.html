@@ -138,7 +138,7 @@ window.addEventListener("load", function() {
   </section>
   <section id="view-books" class="view">
     <div class="tip">📚 选择一本词书开始学习：内置词库包含原有基础词库，另有新东方雅思、真题高频、听力拼写、雅思真经、学术词汇 AWL/NAWL、Band 9、牛津基础词、写作 Task 2 与阅读主题词库，也支持本地导入自定义词书。</div>
-    <div class="books-toolbar" id="books-toolbar"><button class="btn btn-ghost btn-sm" id="custom-book-import-btn" type="button">📥 导入自定义词书 (JSON / CSV)</button><input id="custom-book-file" type="file" accept=".json,.csv,.tsv,.txt" hidden><span class="books-toolbar-hint">支持 JSON 或 CSV/TXT（单词, 释义, 同义词;分隔, 例句），仅存本地</span></div><div id="books-shelf"></div>
+    <div class="books-toolbar" id="books-toolbar"><button class="btn btn-ghost btn-sm" id="custom-book-import-btn" type="button">📥 导入自定义词书 (JSON / CSV)</button><input id="custom-book-file" type="file" accept=".json,.csv,.tsv,.txt" hidden><span class="books-toolbar-hint">支持 JSON 或 CSV/TXT（单词, 释义, 同义词;分隔, 例句）。词书仅存本浏览器，所有账号和访客均可查看</span></div><div id="books-shelf"></div>
     <div id="books-detail" class="hidden"></div>
   </section>
   <section id="view-learn" class="view">
@@ -1508,6 +1508,11 @@ globalThis.__ieltsStorageReady = _storageReadyPromise;
 const _bc = (typeof BroadcastChannel === 'function') ? new BroadcastChannel('ielts-trainer-sync-v1') : null;
 function bootKeyFor(ns) { return ns + ':boot'; }
 function walKeyFor(ns, writer) { return ns + ':wal:' + writer; }
+// Once the WAL is durable, a failed preview cache must not veto that write.
+function updateBootAfterWal(ns, value) {
+try { localStorage.setItem(bootKeyFor(ns), value); }
+catch (_) { try { localStorage.removeItem(bootKeyFor(ns)); } catch (_) {} }
+}
 function compactBootPayload(s) {
 return JSON.stringify({
 goal: s.goal || 30,
@@ -2170,16 +2175,20 @@ if (DB_KEY === key && !_pendingFragByNs[key] && !(_unflushedWal[key] || []).leng
 !(_unflushedOpWal[key] || []).length) progressDirtyPending = false;
 });
 }
+// A durable cursor is shared. A renderer may have missed its peer's broadcast.
+// Only trust sequences read with our snapshot or committed by this renderer.
+const appliedSeq = Object.create(null);
 function loadNamespaceFromIdb(nsKey) {
 const p = _idbQueue.then(async () => {
 const db = await ensureActiveIdb();
 if (!db || _idbUnavailable) return null;
 const rtx = db.transaction(['kv', 'words', 'days', 'recite'], 'readonly');
+const cursorReq = idbReq(rtx.objectStore('kv').get(['cloud_cursor', nsKey]));
 const kvReq = idbReq(rtx.objectStore('kv').get(['meta', nsKey]));
 const wReq = idbReq(rtx.objectStore('words').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
 const dReq = idbReq(rtx.objectStore('days').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
 const rReq = idbReq(rtx.objectStore('recite').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
-const [kv, words, days, recite] = await Promise.all([kvReq, wReq, dReq, rReq]);
+const [kv, words, days, recite, cursor] = await Promise.all([kvReq, wReq, dReq, rReq, cursorReq]);
 await idbTxDone(rtx);
 if (!kv && !words.length && !days.length && !recite.length) return null;
 let idbState = ProgressState.assembleMeta(kv, words, days, recite);
@@ -2188,6 +2197,7 @@ if (curCtx && curCtx.state && curCtx.state._progress) {
 idbState = ProgressState.merge(idbState, curCtx.state);
 }
 makeNamespaceContext(nsKey, idbState);
+if (cursor && Number.isSafeInteger(cursor.seq)) appliedSeq[nsKey] = Math.max(appliedSeq[nsKey] || 0, cursor.seq);
 if (DB_KEY === nsKey) {
 state = _nsCache[nsKey].state;
 progressSnapshot = progressClone(idbState);
@@ -2566,7 +2576,7 @@ if (serialized.length <= WAL_INLINE_MAX_CHARS) {
 const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: committed, sync:walIdentity(syncOp) };
 const walStr = JSON.stringify([walEntry]);
 localStorage.setItem(walKey, walStr);
-localStorage.setItem(bootKeyFor(nsKey), bootStr);
+updateBootAfterWal(nsKey, bootStr);
 _unflushedWal[nsKey] = [walEntry];
 hasInlineWal = true;
 } else {
@@ -2689,7 +2699,7 @@ const bootStr = compactBootPayload(state);
 let hasInlineWal = false;
 if (walStr.length <= WAL_INLINE_MAX_CHARS) {
 localStorage.setItem(walKeyFor(nsKey, PROGRESS_WRITER), walStr);
-localStorage.setItem(bootKeyFor(nsKey), bootStr);
+updateBootAfterWal(nsKey, bootStr);
 _unflushedWal[nsKey] = nextWalList;
 hasInlineWal = true;
 } else {
@@ -2724,7 +2734,7 @@ toast('保存失败：进度暂留本页，请导出备份；请勿刷新或关�
 return false;
 }
 };
-acceptProgressState = function (candidate) {
+acceptProgressState = function (candidate, options) {
 if (_idbUnavailable) return legacyAcceptProgressState(candidate);
 if (_pendingFragByNs[DB_KEY] && !saveState()) return false;
 if (atCapacity(DB_KEY, true)) return false;
@@ -2744,7 +2754,7 @@ if (serialized.length <= WAL_INLINE_MAX_CHARS) {
 const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: merged };
 const walStr = JSON.stringify([walEntry]);
 localStorage.setItem(walKey, walStr);
-localStorage.setItem(bootKeyFor(nsKey), bootStr);
+updateBootAfterWal(nsKey, bootStr);
 _unflushedWal[nsKey] = [walEntry];
 hasInlineWal = true;
 } else {
@@ -2758,7 +2768,7 @@ const nextCtx = makeNamespaceContext(nsKey, merged);
 state = nextCtx.state;
 progressSnapshot = plainMerged;
 progressDirtyPending = !hasInlineWal;
-if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', state: plainMerged });
+if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', fromCloud: !!options?.fromCloud, state: plainMerged });
 enqueueProgress(nsKey, seq, plainMerged._progress, hasInlineWal, null, true, serialized.length);
 return true;
 } catch (e) {
@@ -2787,7 +2797,7 @@ if (serialized.length <= WAL_INLINE_MAX_CHARS) {
 const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: restored, sync:walIdentity(syncOp) };
 const walStr = JSON.stringify([walEntry]);
 localStorage.setItem(walKey, walStr);
-localStorage.setItem(bootKeyFor(nsKey), bootStr);
+updateBootAfterWal(nsKey, bootStr);
 _unflushedWal[nsKey] = [walEntry];
 hasInlineWal = true;
 } else {
@@ -2888,7 +2898,7 @@ const plain = progressClone(merged);
 const nextCtx = makeNamespaceContext(DB_KEY, merged);
 state = nextCtx.state;
 progressSnapshot = plain;
-if (typeof globalThis.cancelLearningSession === 'function') globalThis.cancelLearningSession();
+if (!msg.fromCloud && typeof globalThis.cancelLearningSession === 'function') globalThis.cancelLearningSession();
 refreshProgressViews();
 } else if (msg.kind === 'delta' && msg.fragment) {
 applyFragmentToCtx(ctx, msg.fragment);
@@ -2997,6 +3007,10 @@ try { _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'outbox_ack', dbKey: n
 }
 },
 getCursor: async (nsKey) => {
+const visible = cursor => ({
+seq: Math.min(cursor.seq || 0, appliedSeq[nsKey] || 0),
+bootstrapped: !!cursor.bootstrapped
+});
 await _idbQueue.catch(() => {});
 const db = await ensureActiveIdb();
 if (db && !_idbUnavailable) {
@@ -3008,18 +3022,18 @@ if (rec && Number.isSafeInteger(rec.seq)) {
 const memSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
 const memBoot = !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped);
 _cursorMem[nsKey] = { seq: Math.max(memSeq, rec.seq), bootstrapped: memBoot || !!rec.bootstrapped };
-return _cursorMem[nsKey];
+return visible(_cursorMem[nsKey]);
 }
-} catch (e) {}
+} catch (e) { throw new Error('cursor_read_failed', {cause:e}); }
 }
-if (_cursorMem[nsKey]) return { seq: _cursorMem[nsKey].seq || 0, bootstrapped: !!_cursorMem[nsKey].bootstrapped };
+if (_cursorMem[nsKey]) return visible(_cursorMem[nsKey]);
 try {
 const raw = localStorage.getItem(legacyCursorKey(nsKey));
 if (raw) {
 const parsed = JSON.parse(raw);
 if (parsed && Number.isSafeInteger(parsed.seq)) {
 _cursorMem[nsKey] = { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
-return { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+return visible(parsed);
 }
 }
 } catch (e) {}
@@ -3052,6 +3066,7 @@ store.put({ k: ['cloud_cursor', nsKey], ...next });
 await idbTxDone(tx);
 }
 _cursorMem[nsKey] = next;
+if (Number.isSafeInteger(seq)) appliedSeq[nsKey] = Math.max(appliedSeq[nsKey] || 0, seq);
 if (_bc) {
 try { _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'cursor_set', dbKey: nsKey, ...next }); } catch (_) {}
 }
@@ -4078,10 +4093,8 @@ $('#wordbook-list').addEventListener('click', e=>{
   if(b){ state.wordbook = state.wordbook.filter(w=>w!==b.dataset.rm); saveState(); renderStats(); }
 });
 $('#review-start').addEventListener('click', async ()=>{ if(!state.wordbook.length){ toast('生词本是空的'); return; } const _revGen = (window._reviewStartGen = (window._reviewStartGen || 0) + 1); if(typeof ensureWordsLoaded==='function'){ const lr=await ensureWordsLoaded(state.wordbook); if(_revGen !== window._reviewStartGen || !$('#view-stats') || !$('#view-stats').classList.contains('active')) return; if(lr && !lr.ok && !WORDS.some(w=>state.wordbook.includes(w.w))){ toast('当前离线且生词所在词书分片未缓存，请联网后再试'); return; } } const wbEntries = WORDS.filter(w=>state.wordbook.includes(w.w)); const mcqPool = wbEntries.filter(w=>practiceEntryUsable(w,'mcq')); const nextType = mcqPool.length >= 4 ? 'mcq' : (wbEntries.length >= 4 ? 'word2cn' : null); if(!nextType){ toast('生词本可练单词不足 4 个，请扩大范围'); return; } if(typeof cancelPracticeSpeech==='function') cancelPracticeSpeech(); quitPractice(); pType = nextType; $$('#p-types .type-card').forEach(c=>{const i=c.querySelector('input');i.checked=i.value===pType;c.classList.toggle('sel',i.checked);}); renderPracticeSetup(); switchView('practice'); startPractice(true); });
-$('#wordbook-clear').addEventListener('click', ()=>{ state.wordbook = []; saveState(); renderStats(); toast('生词本已清空'); });
-$('#reset-all').addEventListener('click', async ()=>{
-  if(confirm('确定要清空所有学习数据吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(typeof replaceProgressState==='function'){ if(!replaceProgressState(defaultState())) return; if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported(); } else { state = defaultState(); if(!saveState()) return; } if(typeof learnBook!=='undefined') learnBook='all'; if(typeof flashBook!=='undefined') flashBook='all'; if(typeof pBook!=='undefined') pBook='all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); if(typeof applyAppearance==='function') applyAppearance(); if(typeof renderSettings==='function') renderSettings(); if(typeof applyPracticePrefs==='function') applyPracticePrefs(); if(typeof renderHome==='function') renderHome(); if(typeof renderBooksShelf==='function') renderBooksShelf(); if(typeof renderLearn==='function') renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); }
-});
+$('#wordbook-clear').addEventListener('click', ()=>{ if(window.__progressLocked || !state.wordbook.length || !confirm('确定清空当前生词本吗？')) return; state.wordbook=[]; const saved=saveState(); renderStats(); if(saved) toast('生词本已清空'); });
+$('#reset-all').addEventListener('click', resetLearningProgress);
 
 /* ================= 初始化 ================= */
 function init(){
@@ -4490,21 +4503,50 @@ document.body.appendChild(a); a.click(); a.remove();
 setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
 toast('已导出进度备份 ✅');
 }
+async function resetLearningProgress(){
+if(window.__progressLocked) return;
+const namespace=DB_KEY, generation=progressNamespaceGeneration;
+if(!confirm('确定清空当前学习进度和设置吗？登录后此操作会同步到其他设备，无法撤销。')) return;
+if(window.__ieltsStorageReady) await window.__ieltsStorageReady;
+if(window.__ieltsWaitNamespaceReady) await window.__ieltsWaitNamespaceReady(namespace);
+if(window.__progressLocked || DB_KEY!==namespace || progressNamespaceGeneration!==generation){
+toast('重置已取消：账号已切换'); return;
+}
+if(!replaceProgressState(defaultState())) return;
+if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported();
+learnBook=flashBook=pBook='all';
+cancelLearningSession();
+refreshProgressViews();
+scheduleReminder();
+await reportReplacement(namespace,generation,'已重置当前学习进度和设置');
+}
+async function reportReplacement(namespace,generation,message){
+const current=()=>!window.__progressLocked && namespace===DB_KEY && generation===progressNamespaceGeneration;
+try{
+if(window.__ieltsSyncOutbox?.flush) await window.__ieltsSyncOutbox.flush(namespace);
+if(current()) toast(message);
+}catch(e){
+if(current()) toast('本机保存尚未完成，请勿关闭页面，请导出备份');
+}
+}
 function importProgress(file){
+if(window.__progressLocked) return;
 if(file.size>20*1024*1024){toast('导入失败：备份文件超过 20 MB，请检查文件');return;}
 const namespace=DB_KEY, generation=progressNamespaceGeneration;
 const reader = new FileReader();
 reader.onerror = ()=>toast('导入失败：无法读取文件，原进度已保留');
 reader.onload = async ()=>{
 if(window.__ieltsStorageReady) await window.__ieltsStorageReady;
+if(window.__ieltsWaitNamespaceReady) await window.__ieltsWaitNamespaceReady(namespace);
 if(window.__progressLocked||DB_KEY!==namespace||progressNamespaceGeneration!==generation){toast('导入已取消：账号已切换，请重新选择备份');return;}
 try{
 const candidate=ProgressState.validate(JSON.parse(reader.result));
-// Validation and the single durable replacement happen before UI/state changes.
+if(!confirm('导入将覆盖当前学习进度和设置，登录时还会同步到其他设备。确认继续吗？')){toast('已取消导入');return;}
 if(!replaceProgressState(candidate))return;
-refreshProgressViews();
-toast('导入成功 ✅');
 if(typeof window.__ieltsProgressImported==='function')window.__ieltsProgressImported();
+cancelLearningSession();
+refreshProgressViews();
+await reportReplacement(namespace,generation,'导入成功 ✅');
 }catch(err){toast('导入失败：'+err.message+'，原进度已保留');}
 };
 reader.readAsText(file);
@@ -4529,9 +4571,10 @@ function checkinStreak(){
 if(!Array.isArray(state.checkins)) state.checkins = [];
 const set = new Set(state.checkins);
 let d = new Date();
-if(!set.has(fmtDate(d))) d = new Date(Date.now()-864e5);
+d.setHours(12,0,0,0);
+if(!set.has(fmtDate(d))) d.setDate(d.getDate()-1);
 let n = 0;
-while(set.has(fmtDate(d))){ n++; d = new Date(d.getTime()-864e5); }
+while(set.has(fmtDate(d))){ n++; d.setDate(d.getDate()-1); }
 return n;
 }
 const CAL = { y:0, m:0 };
@@ -4798,7 +4841,8 @@ on('#set-layout', e=>{ const b=e.target.closest('[data-v]'); if(b) saveSett({lay
 on('#set-remind', e=>{ const b=e.target.closest('[data-v]'); if(!b) return;
 if(b.dataset.v==='on'){
 if(!('Notification' in window)){ toast('当前浏览器不支持通知'); return; }
-Notification.requestPermission().then(p=>{ if(p==='granted'){ saveSett({remindOn:true}); toast('🔔 已开启每日提醒'); } else { toast('通知被拒绝，请在浏览器设置里允许'); } });
+const identity=progressIdentity;
+Notification.requestPermission().then(p=>{ if(identity!==progressIdentity || window.__progressLocked) return; if(p==='granted'){ saveSett({remindOn:true}); toast('🔔 已开启每日提醒'); } else { toast('通知被拒绝，请在浏览器设置里允许'); } });
 } else { saveSett({remindOn:false}); }
 });
 const rmt = $('#set-remind-time'); if(rmt) rmt.addEventListener('change', ()=>{ if(rmt.value) saveSett({remindTime:rmt.value}); });
@@ -4808,7 +4852,7 @@ on('#set-export-pdf', ()=>{ if(typeof exportPDF==='function') exportPDF(); });
 on('#set-import-btn', ()=>{ const f=$('#set-import-file'); if(f) f.click(); });
 const imp = $('#set-import-file');
 if(imp) imp.addEventListener('change', e=>{ if(e.target.files && e.target.files[0] && typeof importProgress==='function') importProgress(e.target.files[0]); e.target.value=''; });
-on('#set-reset', async ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(typeof replaceProgressState==='function'){ if(!replaceProgressState(defaultState())) return; if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported(); } else { state = defaultState(); if(!saveState()) return; } learnBook = flashBook = pBook = 'all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); } });
+on('#set-reset', resetLearningProgress);
 }
 /* ---- 语音设置：口音 + 语速 ---- */
 speak = function(text, rate){
@@ -4921,10 +4965,10 @@ const inp = $('#dict-input'); if(inp) inp.focus();
 $('#next-btn').addEventListener('click', nextQuestion);
 }
 function checkDict(){
-if(prac.answered) return;
+if(!prac || prac.answered || prac.q?.type!=='dict') return;
 prac.answered = true;
 const q = prac.q;
-const norm = s => s.toLowerCase().replace(/[^a-z'-]/g,'');
+const norm = s => practiceKey(s).replace(/[‘’]/g,"'");
 const typed = norm($('#dict-input').value || '');
 const ok = typed === norm(q.w);
 if(ok) prac.score++;
@@ -5024,7 +5068,7 @@ panel.innerHTML =
 '<button class="btn btn-primary btn-sm" id="fb-send">📨 发送反馈</button>'+
 '<span class="fb-status" id="fb-status"></span>'+
 '</div></div>'+
-'<div class="set-hint">反馈将发送到站长邮箱（'+FEEDBACK_EMAIL+'）。已登录时反馈会自动附带你的账号邮箱，方便站长结合你的学习进度定位问题；「联系方式」里填邮箱，站长就能直接回复你。网络不通时可用「📧 邮件直发」兜底。</div>';
+'<div class="set-hint">反馈将发送到站长邮箱（'+FEEDBACK_EMAIL+'）。通过 FormSubmit 转发，不自动附带登录邮箱。「联系方式」里填邮箱，站长就能直接回复你。网络不通时可用「📧 邮件直发」兜底。</div>';
 const about = sec.querySelector('#set-about');
 const anchor = about ? about.closest('.panel') : null;
 if(anchor) sec.insertBefore(panel, anchor); else sec.appendChild(panel);
@@ -5050,9 +5094,9 @@ if(extraLink){ st.appendChild(document.createTextNode(' ')); const a=document.cr
 };
 if(!content.trim()){ setSt('请先填写反馈内容', 'bad'); return; }
 const btn = $('#fb-send');
+if(!btn || btn.disabled) return;
 if(btn){ btn.disabled = true; btn.textContent = '发送中…'; }
-const acct = (typeof window!=='undefined' && window.__CURRENT_USER_EMAIL__) ? window.__CURRENT_USER_EMAIL__ : '';
-const mailto = 'mailto:'+FEEDBACK_EMAIL+'?subject='+encodeURIComponent('【雅思训练器反馈】'+type)+'&body='+encodeURIComponent(content+'\n\n联系方式：'+(contact||'未填写')+(acct?('\n登录账号：'+acct):''));
+const mailto = 'mailto:'+FEEDBACK_EMAIL+'?subject='+encodeURIComponent('【雅思训练器反馈】'+type)+'&body='+encodeURIComponent(content+'\n\n联系方式：'+(contact||'未填写'));
 const body = new FormData();
 body.append('_subject','【雅思训练器反馈】'+type);
 body.append('_template','table');
@@ -5060,7 +5104,6 @@ body.append('_captcha','false');
 body.append('反馈类型',type);
 body.append('反馈内容',content);
 body.append('联系方式',contact||'未填写');
-if(acct) body.append('登录账号', acct);          // 登录用户反馈自动附带账号邮箱，便于站长结合学习进度定位
 if(contact && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) body.append('_replyto', contact); // 填了邮箱→邮件「回复」直达反馈者
 fetch('https://formsubmit.co/ajax/'+FEEDBACK_EMAIL,{method:'POST',body:body})
 .then(r=>r.json().catch(()=>({})))
@@ -5960,6 +6003,12 @@ window._reviewStartGen = (window._reviewStartGen || 0) + 1;
 cancelPracticeSpeech();
 if('speechSynthesis' in window) speechSynthesis.cancel();
 prac=null;
+match=null;
+synCombo=synBest=0;
+for(const id of ['quiz-body','res-wrong','res-score','res-sub','res-chips','flash-front','flash-back','flash-end-msg','book-recite']){
+const node=document.getElementById(id);
+if(node) node.textContent='';
+}
 flash={list:[],idx:0,known:0,fuzzy:0,unknown:0};
 flashSessionMode='';reviewMode=false;wrongMode=false;
 recite={book:'',pool:[],rep:[],wrongs:[],idx:0,correct:0,fuzzy:0,wrong:0,round:0,order:'seq'};
@@ -7070,7 +7119,8 @@ const key = practiceKey(norm.w);
 if(seen.has(key)) continue;
 seen.add(key);
 entries.push(norm);
-if(entries.length >= 5000) break;
+if(norm.w.length>10000) throw new RangeError('词头超过进度存储上限，请检查文件格式');
+if(entries.length>5000) throw new RangeError('每本最多 5000 词，请拆分文件后重试');
 }
 if(!entries.length) return null;
 return { id, name: bookName.slice(0,40), desc: bookDesc.slice(0,80), icon: '📥', entries };
@@ -7126,7 +7176,12 @@ if(typeof renderRailBook === 'function') renderRailBook();
 }
 function importCustomBook(filename, text){
 let book = null;
-try{ book = parseCustomBookFile(filename, text); }catch(e){ book = null; }
+if(window.__progressLocked) return false;
+try{ book = parseCustomBookFile(filename, text); }
+catch(e){
+if(e instanceof RangeError){ toast('导入失败：'+e.message); return false; }
+book = null;
+}
 if(!book){ toast('导入失败：未识别到有效词条（需包含单词与中文释义）'); return false; }
 const current = loadCustomBooks();
 if(current.length >= 20){ toast('最多保留 20 本本地自定义词书，请先删除旧词书'); return false; }
@@ -7137,6 +7192,7 @@ toast('已导入自定义词书「'+book.name+'」（'+book.entries.length+' 词
 return true;
 }
 function removeCustomBook(id){
+if(window.__progressLocked) return false;
 const current = loadCustomBooks();
 const target = current.find(b=>b.id===id);
 if(!target) return false;
@@ -7164,7 +7220,8 @@ const file = inp.files && inp.files[0];
 if(!file) return;
 if(file.size > 5 * 1024 * 1024){ toast('自定义词书文件不能超过 5 MB'); return; }
 const reader = new FileReader();
-reader.onload = async ()=>{ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; importCustomBook(file.name, String(reader.result||'')); };
+const identity=progressIdentity;
+reader.onload = async ()=>{ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(identity!==progressIdentity || window.__progressLocked) return; importCustomBook(file.name, String(reader.result||'')); };
 reader.onerror = ()=>{ toast('文件读取失败，请重试'); };
 reader.readAsText(file);
 });
@@ -8219,6 +8276,7 @@ var c = getClient();
 if(!c){ lmMsg('云服务未就绪，请检查网络后重试', false); return; }
 var submitGeneration = formRevision;
 var btn = document.getElementById('lm-submit');
+if(btn && btn.disabled) return; // Enter also calls this handler directly.
 if(btn){ btn.disabled = true; btn.textContent = '请稍候…'; }
 try{
 if(authMode === 'login'){
@@ -8256,12 +8314,16 @@ var email = emailEl ? emailEl.value.trim() : '';
 if(!email){ lmMsg('请先输入邮箱地址', false); return; }
 var c = getClient();
 if(!c) return;
+var forgot = document.getElementById('lm-forgot');
+if(forgot && forgot.disabled) return;
+if(forgot) forgot.disabled = true;
 try{
 var requestGeneration = formRevision;
 var r = await c.auth.resetPasswordForEmail(email);
 if(requestGeneration !== formRevision) return;
 lmMsg(r && r.error ? (r.error.message || '发送失败') : '重置邮件已发送，请查收邮箱操作', !(r && r.error));
 }catch(e){ if(requestGeneration === formRevision) lmMsg(netHint(e), false); }
+finally{ if(forgot) forgot.disabled = false; }
 }
 async function doLogout(){
 var c = getClient();
@@ -8569,7 +8631,8 @@ if(!active(token)) return;
 if(latestCur && Number.isSafeInteger(latestCur.seq) && latestCur.seq > scanCursor){
 scanCursor = latestCur.seq;
 }
-var pulledOps = [];
+var pulledMeta = {version:1,cells:{},counters:{}};
+var hasBootstrapOrReplace = false;
 var pulledOpIds = [];
 while(true){
 var res = await c.from(OPS_TABLE)
@@ -8600,13 +8663,14 @@ throw new Error('invalid_op_kind');
 }
 var opPayload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
 validateOpPayload(row.kind, opPayload);
-pulledOps.push({ seq: row.seq, opId: row.op_id, kind: row.kind, payload: opPayload });
+ProgressState.mergeMetaInto(pulledMeta, opPayload);
+if(row.kind !== 'delta') hasBootstrapOrReplace = true;
 pulledOpIds.push(row.op_id);
 scanCursor = row.seq;
 }
-if(batch.length < OPS_BATCH_PULL) break;
+// PostgREST may cap results below the requested limit.
+if(!batch.length) break;
 }
-var hasBootstrapOrReplace = pulledOps.some(function(o){ return o.kind === 'bootstrap' || o.kind === 'replace'; });
 var legacyMigrated = null;
 if(!bootstrapped && !hasBootstrapOrReplace){
 var legacyRead = await c.from(TABLE).select('data, updated_at').eq('user_id', token.userId).maybeSingle();
@@ -8626,16 +8690,13 @@ var remoteOnly = legacyMigrated ? ProgressState.migrate(legacyMigrated) : Progre
 if(legacyMigrated){
 working = ProgressState.merge(legacyMigrated, working);
 }
-for(var j = 0; j < pulledOps.length; j++){
-var op = pulledOps[j];
-ProgressState.mergeMetaInto(working._progress, op.payload);
-if(!bootstrapped) ProgressState.mergeMetaInto(remoteOnly._progress, op.payload);
-}
-if(pulledOps.length){
+if(pulledOpIds.length){
+ProgressState.mergeMetaInto(working._progress, pulledMeta);
+if(!bootstrapped) ProgressState.mergeMetaInto(remoteOnly._progress, pulledMeta);
 working = ProgressState.materialize(working._progress);
 if(!bootstrapped) remoteOnly = ProgressState.materialize(remoteOnly._progress);
 }
-if(pulledOps.length > 0 || legacyMigrated){
+if(pulledOpIds.length > 0 || legacyMigrated){
 if(!acceptProgressState(working, { fromCloud: true })) throw new Error('local_persistence_failed');
 await confirmLocalProgress(token);
 if(!active(token)) return;
@@ -8660,7 +8721,7 @@ if(curPending.length) expectedFromCloudAndOutbox = ProgressState.materialize(exp
 var hasUnsyncedPreUpgrade = !(ProgressState.sameVal
 ? ProgressState.sameVal(expectedFromCloudAndOutbox, working)
 : JSON.stringify(expectedFromCloudAndOutbox) === JSON.stringify(working));
-var needLegacySeed = (pulledOps.length === 0 && legacyMigrated && !hasBootstrapPending &&
+var needLegacySeed = (legacyMigrated && !hasBootstrapPending &&
 !(ProgressState.sameVal ? ProgressState.sameVal(working, defaultsMigrated) : false));
 if((hasUnsyncedPreUpgrade || needLegacySeed) && working._progress){
 var seed = await outbox.enqueue(nsKey, 'bootstrap', ProgressState.clone ? ProgressState.clone(working._progress) : working._progress);
@@ -8714,6 +8775,24 @@ chunk.push(pItem);
 chunkBytes += itemBytes;
 }
 if(!chunk.length) throw new Error('progress_batch_too_large');
+// A shared outbox can contain answers this page never saw. Persist
+// those before uploading, even if they only exist in a peer's WAL.
+var peerOps = (parent ? [parent] : chunk).filter(function(item){
+return typeof PROGRESS_WRITER === 'undefined' || !item.opId.startsWith(PROGRESS_WRITER + '-');
+});
+if(peerOps.length){
+var withPeers = ProgressState.migrate(state);
+for(var peer of peerOps){
+ProgressState.mergeMetaInto(withPeers._progress, validateOpPayload(peer.kind, peer.payload));
+}
+if(!ProgressState.sameVal(withPeers._progress, state._progress)){
+if(!acceptProgressState(ProgressState.materialize(withPeers._progress), {fromCloud:true}))
+throw new Error('local_persistence_failed');
+await confirmLocalProgress(token);
+if(!active(token)) return;
+refreshProgressUI();
+}
+}
 var rpcRes = await pushBatch(c,token,chunk.map(function(o){
 return { op_id:o.opId, kind:o.kind, payload:o.payload };
 }));

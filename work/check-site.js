@@ -49,7 +49,18 @@ const get = (url, headers) => new Promise((res) => {
   req.end();
 });
 
-(async () => {
+function matchesBuild(actual,expected){
+  return actual === expected;
+}
+function emptyAnonymousRead(response){
+  if(response.status!==200) return false;
+  try{
+    const rows=JSON.parse(response.body);
+    return Array.isArray(rows) && rows.length===0;
+  }catch{ return false; }
+}
+module.exports={matchesBuild,emptyAnonymousRead};
+if(require.main===module) (async () => {
   const results = [];
   const T = (name, ok, detail) => results.push([ok ? 'OK  ' : 'FAIL', name + ' — ' + detail]);
 
@@ -60,25 +71,22 @@ const get = (url, headers) => new Promise((res) => {
   const markers = [
     ['canonical', home.body.includes('rel="canonical"')],
     ['百度统计 hm.js', home.body.includes('hm.baidu.com/hm.js')],
-    ['首页更新区', home.body.includes('id="home-updates"')],
-    ['顶部提示条', home.body.includes('announce-bar')],
-    ['版本 v1[01].x', /版本 v1[01]\.\d/.test(home.body)],
+    ['首页每日内容', home.body.includes('id="home-daily-quote"')],
+    ['当前版本标记', /版本 v[0-9]+[.][0-9]+/.test(home.body)],
     ['分页 learn-more', home.body.includes('learn-more-bar')],
     ['反馈 _replyto', home.body.includes('_replyto')],
   ];
   for (const [name, ok] of markers) T('标记:' + name, ok200 && ok, ok ? '存在' : '缺失');
 
-  /* 词数：词库已外置为独立 words.js，改从该文件抓取元组条目（每行一个 [ 开头元组）。
-     首页只需断言外链存在——它若丢失，页面拿不到词库会整站白屏。 */
-  T('标记:words.js 外链', ok200 && home.body.includes('<script src="words.js"></script>'), '外链存在');
-  const wjs = await get(SITE + 'words.js?_t=' + Date.now());
-  T('words.js 可达 HTTP 200', wjs.status === 200, 'status=' + wjs.status + ' size=' + Buffer.byteLength(wjs.body || ''));
-  const ws = (wjs.body || '').match(/const WORDS_RAW=\[([\s\S]*?)\n\];/);
-  const wordCount = ws ? (ws[1].match(/\n\[/g) || []).length : 0;
-  const localWordsPath = path.join(__dirname, '..', 'outputs', 'words.js');
-  const localWMatch = fs.existsSync(localWordsPath) ? fs.readFileSync(localWordsPath, 'utf8').match(/const WORDS_RAW=\[([\s\S]*?)\n\];/) : null;
-  const expectedWords = localWMatch ? (localWMatch[1].match(/\n\[/g) || []).length : 7869;
-  T('词库 WORDS 计数', wordCount === expectedWords, 'count=' + wordCount + ' expected=' + expectedWords);
+  // Only request the locally built index. Never follow URLs from remote HTML.
+  const root = path.join(__dirname, '..');
+  const {html:local,meta}=require('./qa-lexicon-loader').loadLexiconMeta(root);
+  const indexPath=meta.assets.indexUrl.replace(/^\.\//,'');
+  if(!/^assets\/lex-index\.[a-f0-9]+\.json$/.test(indexPath)) throw Error('Unexpected index path');
+  const idx=await get(SITE+indexPath);
+  const expected=fs.readFileSync(path.join(root,'outputs',indexPath),'utf8');
+  T('分片索引与本地一致', idx.status===200 && matchesBuild(idx.body,expected) &&
+    home.body.includes(indexPath) && JSON.parse(expected).rows.length===meta.total, '预期词数='+meta.total);
 
   /* 2. 静态文件 */
   const robots = await get(SITE + 'robots.txt');
@@ -97,17 +105,7 @@ const get = (url, headers) => new Promise((res) => {
     T('Pages 构建', false, 'GH_TOKEN 未设置，跳过');
   }
 
-  /* 4. 线上 vs 本地构建一致性（Node 解压测量有少量偏差，用容差；精确认证用 curl cmp） */
-  const local = fs.readFileSync('outputs/index.html', 'utf8');
-  const liveLen = Buffer.byteLength(home.body);
-  const localLen = Buffer.byteLength(local);
-  const diff = Math.abs(liveLen - localLen);
-  T('线上/本地一致性(index)', diff < 100, '线上=' + liveLen + ' 本地=' + localLen + (diff === 0 ? '（逐字节一致）' : '（差异 ' + diff + 'B，容差内）'));
-  if (fs.existsSync('outputs/words.js') && wjs.body){
-    const localW = fs.readFileSync('outputs/words.js', 'utf8');
-    const diffW = Math.abs(Buffer.byteLength(wjs.body) - Buffer.byteLength(localW));
-    T('线上/本地一致性(words.js)', diffW < 100, '线上=' + Buffer.byteLength(wjs.body) + ' 本地=' + Buffer.byteLength(localW) + (diffW === 0 ? '（逐字节一致）' : '（差异 ' + diffW + 'B，容差内）'));
-  }
+  T('线上/本地一致性(index)', matchesBuild(home.body,local), '逐字比较构建页面');
 
   /* 5. Supabase 连通（用 anon key，只发只读请求） */
   try {
@@ -115,8 +113,8 @@ const get = (url, headers) => new Promise((res) => {
     const ref = (cloud.match(/supabase\.co/) ? cloud.match(/https:\/\/([a-z0-9]+)\.supabase\.co/) : null);
     const anon = (cloud.match(/SUPABASE_ANON_KEY = '([^']+)'/) || [])[1];
     if (ref && anon){
-      const sb = await get('https://' + ref[1] + '.supabase.co/rest/v1/user_data?select=*&limit=1', { 'apikey': anon, 'Authorization': 'Bearer ' + anon });
-      T('Supabase 连通(只读探测)', sb.status === 200, 'status=' + sb.status + '（RLS 拦截为 200+[] 即正常）');
+      const sb = await get('https://' + ref[1] + '.supabase.co/rest/v1/user_data?select=user_id&limit=1', { 'apikey': anon, 'Authorization': 'Bearer ' + anon });
+      T('Supabase 连通(只读探测)', emptyAnonymousRead(sb), 'status=' + sb.status + '（预期匿名结果为空列表）');
     } else { T('Supabase 连通', false, 'cloud.js 未读到配置'); }
   } catch(e){ T('Supabase 连通', false, e.message); }
 

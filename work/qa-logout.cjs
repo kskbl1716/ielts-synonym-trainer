@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const {chromium} = require('playwright-core');
 const origin = 'http://127.0.0.1:9394';
 async function main(){
-  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {channel:'chrome'});
   try {
     const context = await browser.newContext({serviceWorkers:'block'});
     const page = await context.newPage();
@@ -26,7 +26,10 @@ async function main(){
       let session=null;
       window.__SUPA_CONFIG__ = {url:location.origin,anon:'synthetic'};
       window.supabase = {createClient:()=>({
-        auth:{signOut:async()=>{signOutCalls++;},getSession:async()=>({data:{session}}),onAuthStateChange(cb){
+        auth:{
+          signInWithPassword:()=>new Promise(resolve=>{window.submissions++;window.finishLogin=resolve;}),
+          resetPasswordForEmail:()=>new Promise(resolve=>{window.resets++;window.finishForgot=resolve;}),
+          signOut:async()=>{signOutCalls++;},getSession:async()=>({data:{session}}),onAuthStateChange(cb){
           window.emitAuth = id=>{
             session=id?{user:{id,email:id+'@example.invalid'}}:null;
             cb(id?'SIGNED_IN':'SIGNED_OUT',session);
@@ -61,6 +64,21 @@ async function main(){
       return [email.value,pass.value,msg.textContent];
     }),['','','']);
     console.log('PASS login fields and messages cleared across identities');
+    assert.deepEqual(await page.evaluate(async()=>{
+      window.submissions=window.resets=0;
+      const pass=document.getElementById('lm-pass');
+      document.getElementById('lm-email').value='test@example.invalid';
+      pass.value='synthetic';
+      for(let i=0;i<2;i++) pass.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+      finishLogin({error:{message:'cancelled'}});
+      await Promise.resolve();
+      const button=document.getElementById('lm-forgot');
+      button.click();button.click();
+      finishForgot({});
+      await Promise.resolve();
+      return [submissions,resets,button.disabled,document.getElementById('lm-submit').disabled];
+    }),[1,1,false,false]);
+    console.log('PASS pending login and recovery submissions are not repeated');
     await login('logout-button');
     await page.evaluate(()=>document.getElementById('logout-btn').click());
     await page.waitForFunction(()=>DB_KEY===PROGRESS_GUEST_KEY && !window.__CURRENT_USER_EMAIL__);
@@ -92,6 +110,20 @@ async function main(){
     const peer=await page.context().newPage();
     peer.on('pageerror',e=>errors.push(e.message));
     await peer.goto(origin);
+    await login('missed');
+    await login('missed',peer);
+    await page.evaluate(async()=>{
+      recordAnswer('missed',true);
+      await window.__ieltsSyncOutbox.flush(DB_KEY);
+      await window.__ieltsSyncOutbox.setCursor(DB_KEY,1,true);
+    });
+    const position=()=>peer.evaluate(async()=>[
+      (await window.__ieltsSyncOutbox.getCursor(DB_KEY)).seq, state.stats.missed?.seen||0
+    ]);
+    assert.deepEqual(await position(),[0,0]);
+    await peer.reload(); await login('missed',peer);
+    assert.deepEqual(await position(),[1,1]);
+    console.log('PASS a shared cursor never skips rows absent from this tab');
     await login('shared');
     await page.evaluate(async()=>{
       state.stats.shared={seen:10,correct:8,wrong:2};
@@ -244,14 +276,24 @@ async function main(){
       document.querySelector('#fb-content').value='old feedback';
       document.querySelector('#fb-contact').value='contact@example.invalid';
       const original=window.fetch;
-      window.fetch=()=>new Promise((_,reject)=>{window.failFeedback=()=>reject(Error('offline'));});
+      let sent=0;
+      window.fetch=(_,options)=>{
+        if(++sent>1 || options.body.has('登录账号')) throw Error('unexpected feedback data');
+        return new Promise((_,reject)=>{window.failFeedback=()=>reject(Error('offline'));});
+      };
       submitFeedback();
+      submitFeedback();
+      if(sent!==1) throw Error('duplicate feedback');
       window.fetch=original;
+      document.getElementById('res-wrong').textContent='previous results';
+      document.getElementById('flash-back').textContent='previous flash';
       switchView('books');
       openBookDetail(BOOKS[0].id);
       if(!document.querySelector('.book-detail-cover .bk-foot')) throw Error('missing book cover');
       emitAuth(null);
       switchView('settings');
+      if(document.getElementById('res-wrong').textContent || document.getElementById('flash-back').textContent)
+        throw Error('stale exercise');
       failFeedback();
     });
     await page.waitForTimeout(20);
@@ -262,6 +304,29 @@ async function main(){
     ]),['','','',false,false,'']);
     console.log('PASS old book details and late feedback removed');
 
+    await login('late-action');
+    assert.deepEqual(await page.evaluate(async()=>{
+      switchView('settings');
+      let finish;
+      Notification.requestPermission=()=>new Promise(resolve=>{finish=resolve;});
+      document.querySelector('#set-remind [data-v="on"]').click();
+      const Original=FileReader;
+      let reader;
+      window.FileReader=class { readAsText(){reader=this;} };
+      const input=document.getElementById('custom-book-file');
+      const files=new DataTransfer();
+      files.items.add(new File(['w,c\nlate,测试'],'late.csv'));
+      input.files=files.files;
+      input.dispatchEvent(new Event('change'));
+      window.FileReader=Original;
+      emitAuth(null);
+      finish('granted');
+      reader.result='w,c\nlate,测试';
+      await reader.onload();
+      await window.__ieltsWaitNamespaceReady();
+      return [sett().remindOn,loadCustomBooks().some(b=>b.name==='late')];
+    }),[false,false]);
+    console.log('PASS late reminder and custom import callbacks stop at logout');
     await login('old');
     await page.evaluate(()=>{
       state.wordbook.push('old-only');

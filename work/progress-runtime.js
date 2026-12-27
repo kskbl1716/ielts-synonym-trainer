@@ -590,6 +590,12 @@ if (!hasIDB) {
   function bootKeyFor(ns) { return ns + ':boot'; }
   function walKeyFor(ns, writer) { return ns + ':wal:' + writer; }
 
+  // Once the WAL is durable, a failed preview cache must not veto that write.
+  function updateBootAfterWal(ns, value) {
+    try { localStorage.setItem(bootKeyFor(ns), value); }
+    catch (_) { try { localStorage.removeItem(bootKeyFor(ns)); } catch (_) {} }
+  }
+
   function compactBootPayload(s) {
     return JSON.stringify({
       goal: s.goal || 30,
@@ -1294,16 +1300,20 @@ if (!hasIDB) {
     });
   }
 
+  // A durable cursor is shared. A renderer may have missed its peer's broadcast.
+  // Only trust sequences read with our snapshot or committed by this renderer.
+  const appliedSeq = Object.create(null);
   function loadNamespaceFromIdb(nsKey) {
     const p = _idbQueue.then(async () => {
       const db = await ensureActiveIdb();
       if (!db || _idbUnavailable) return null;
       const rtx = db.transaction(['kv', 'words', 'days', 'recite'], 'readonly');
+      const cursorReq = idbReq(rtx.objectStore('kv').get(['cloud_cursor', nsKey]));
       const kvReq = idbReq(rtx.objectStore('kv').get(['meta', nsKey]));
       const wReq = idbReq(rtx.objectStore('words').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
       const dReq = idbReq(rtx.objectStore('days').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
       const rReq = idbReq(rtx.objectStore('recite').index('by_ns').getAll(IDBKeyRange.only(nsKey)));
-      const [kv, words, days, recite] = await Promise.all([kvReq, wReq, dReq, rReq]);
+      const [kv, words, days, recite, cursor] = await Promise.all([kvReq, wReq, dReq, rReq, cursorReq]);
       await idbTxDone(rtx);
       if (!kv && !words.length && !days.length && !recite.length) return null;
       let idbState = ProgressState.assembleMeta(kv, words, days, recite);
@@ -1312,6 +1322,7 @@ if (!hasIDB) {
         idbState = ProgressState.merge(idbState, curCtx.state);
       }
       makeNamespaceContext(nsKey, idbState);
+      if (cursor && Number.isSafeInteger(cursor.seq)) appliedSeq[nsKey] = Math.max(appliedSeq[nsKey] || 0, cursor.seq);
       if (DB_KEY === nsKey) {
         state = _nsCache[nsKey].state;
         progressSnapshot = progressClone(idbState);
@@ -1715,7 +1726,7 @@ if (!hasIDB) {
             const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: committed, sync:walIdentity(syncOp) };
             const walStr = JSON.stringify([walEntry]);
             localStorage.setItem(walKey, walStr);
-            localStorage.setItem(bootKeyFor(nsKey), bootStr);
+            updateBootAfterWal(nsKey, bootStr);
             _unflushedWal[nsKey] = [walEntry];
             hasInlineWal = true;
           } else {
@@ -1841,7 +1852,7 @@ if (!hasIDB) {
       let hasInlineWal = false;
       if (walStr.length <= WAL_INLINE_MAX_CHARS) {
         localStorage.setItem(walKeyFor(nsKey, PROGRESS_WRITER), walStr);
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        updateBootAfterWal(nsKey, bootStr);
         _unflushedWal[nsKey] = nextWalList;
         hasInlineWal = true;
       } else {
@@ -1878,7 +1889,7 @@ if (!hasIDB) {
     }
   };
 
-  acceptProgressState = function (candidate) {
+  acceptProgressState = function (candidate, options) {
     if (_idbUnavailable) return legacyAcceptProgressState(candidate);
     if (_pendingFragByNs[DB_KEY] && !saveState()) return false;
     if (atCapacity(DB_KEY, true)) return false;
@@ -1898,7 +1909,7 @@ if (!hasIDB) {
         const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: merged };
         const walStr = JSON.stringify([walEntry]);
         localStorage.setItem(walKey, walStr);
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        updateBootAfterWal(nsKey, bootStr);
         _unflushedWal[nsKey] = [walEntry];
         hasInlineWal = true;
       } else {
@@ -1912,7 +1923,7 @@ if (!hasIDB) {
       state = nextCtx.state;
       progressSnapshot = plainMerged;
       progressDirtyPending = !hasInlineWal;
-      if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', state: plainMerged });
+      if (_bc) _bc.postMessage({ originTab: PROGRESS_WRITER, dbKey: nsKey, kind: 'replace', fromCloud: !!options?.fromCloud, state: plainMerged });
       enqueueProgress(nsKey, seq, plainMerged._progress, hasInlineWal, null, true, serialized.length);
       return true;
     } catch (e) {
@@ -1942,7 +1953,7 @@ if (!hasIDB) {
         const walEntry = { v: 1, seq, ts: Date.now(), kind: 'replace', state: restored, sync:walIdentity(syncOp) };
         const walStr = JSON.stringify([walEntry]);
         localStorage.setItem(walKey, walStr);
-        localStorage.setItem(bootKeyFor(nsKey), bootStr);
+        updateBootAfterWal(nsKey, bootStr);
         _unflushedWal[nsKey] = [walEntry];
         hasInlineWal = true;
       } else {
@@ -2045,7 +2056,7 @@ if (!hasIDB) {
           const nextCtx = makeNamespaceContext(DB_KEY, merged);
           state = nextCtx.state;
           progressSnapshot = plain;
-          if (typeof globalThis.cancelLearningSession === 'function') globalThis.cancelLearningSession();
+          if (!msg.fromCloud && typeof globalThis.cancelLearningSession === 'function') globalThis.cancelLearningSession();
           refreshProgressViews();
         } else if (msg.kind === 'delta' && msg.fragment) {
           applyFragmentToCtx(ctx, msg.fragment);
@@ -2156,6 +2167,10 @@ if (!hasIDB) {
       }
     },
     getCursor: async (nsKey) => {
+      const visible = cursor => ({
+        seq: Math.min(cursor.seq || 0, appliedSeq[nsKey] || 0),
+        bootstrapped: !!cursor.bootstrapped
+      });
       await _idbQueue.catch(() => {});
       const db = await ensureActiveIdb();
       if (db && !_idbUnavailable) {
@@ -2167,18 +2182,18 @@ if (!hasIDB) {
             const memSeq = _cursorMem[nsKey] ? (_cursorMem[nsKey].seq || 0) : 0;
             const memBoot = !!(_cursorMem[nsKey] && _cursorMem[nsKey].bootstrapped);
             _cursorMem[nsKey] = { seq: Math.max(memSeq, rec.seq), bootstrapped: memBoot || !!rec.bootstrapped };
-            return _cursorMem[nsKey];
+            return visible(_cursorMem[nsKey]);
           }
-        } catch (e) {}
+        } catch (e) { throw new Error('cursor_read_failed', {cause:e}); }
       }
-      if (_cursorMem[nsKey]) return { seq: _cursorMem[nsKey].seq || 0, bootstrapped: !!_cursorMem[nsKey].bootstrapped };
+      if (_cursorMem[nsKey]) return visible(_cursorMem[nsKey]);
       try {
         const raw = localStorage.getItem(legacyCursorKey(nsKey));
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Number.isSafeInteger(parsed.seq)) {
             _cursorMem[nsKey] = { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
-            return { seq: parsed.seq, bootstrapped: !!parsed.bootstrapped };
+            return visible(parsed);
           }
         }
       } catch (e) {}
@@ -2211,6 +2226,7 @@ if (!hasIDB) {
           await idbTxDone(tx);
         }
         _cursorMem[nsKey] = next;
+        if (Number.isSafeInteger(seq)) appliedSeq[nsKey] = Math.max(appliedSeq[nsKey] || 0, seq);
         if (_bc) {
           try { _bc.postMessage({ originTab: PROGRESS_WRITER, kind: 'cursor_set', dbKey: nsKey, ...next }); } catch (_) {}
         }

@@ -316,6 +316,7 @@
     if(!c){ lmMsg('云服务未就绪，请检查网络后重试', false); return; }
     var submitGeneration = formRevision;
     var btn = document.getElementById('lm-submit');
+    if(btn && btn.disabled) return; // Enter also calls this handler directly.
     if(btn){ btn.disabled = true; btn.textContent = '请稍候…'; }
     try{
       if(authMode === 'login'){
@@ -353,12 +354,16 @@
     if(!email){ lmMsg('请先输入邮箱地址', false); return; }
     var c = getClient();
     if(!c) return;
+    var forgot = document.getElementById('lm-forgot');
+    if(forgot && forgot.disabled) return;
+    if(forgot) forgot.disabled = true;
     try{
       var requestGeneration = formRevision;
       var r = await c.auth.resetPasswordForEmail(email);
       if(requestGeneration !== formRevision) return;
       lmMsg(r && r.error ? (r.error.message || '发送失败') : '重置邮件已发送，请查收邮箱操作', !(r && r.error));
     }catch(e){ if(requestGeneration === formRevision) lmMsg(netHint(e), false); }
+    finally{ if(forgot) forgot.disabled = false; }
   }
   async function doLogout(){
     var c = getClient();
@@ -668,7 +673,8 @@
       if(latestCur && Number.isSafeInteger(latestCur.seq) && latestCur.seq > scanCursor){
         scanCursor = latestCur.seq;
       }
-      var pulledOps = [];
+      var pulledMeta = {version:1,cells:{},counters:{}};
+      var hasBootstrapOrReplace = false;
       var pulledOpIds = [];
       while(true){
         var res = await c.from(OPS_TABLE)
@@ -699,14 +705,15 @@
           }
           var opPayload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
           validateOpPayload(row.kind, opPayload);
-          pulledOps.push({ seq: row.seq, opId: row.op_id, kind: row.kind, payload: opPayload });
+          ProgressState.mergeMetaInto(pulledMeta, opPayload);
+          if(row.kind !== 'delta') hasBootstrapOrReplace = true;
           pulledOpIds.push(row.op_id);
           scanCursor = row.seq;
         }
-        if(batch.length < OPS_BATCH_PULL) break;
+        // PostgREST may cap results below the requested limit.
+        if(!batch.length) break;
       }
 
-      var hasBootstrapOrReplace = pulledOps.some(function(o){ return o.kind === 'bootstrap' || o.kind === 'replace'; });
       var legacyMigrated = null;
       if(!bootstrapped && !hasBootstrapOrReplace){
         var legacyRead = await c.from(TABLE).select('data, updated_at').eq('user_id', token.userId).maybeSingle();
@@ -727,17 +734,14 @@
       if(legacyMigrated){
         working = ProgressState.merge(legacyMigrated, working);
       }
-      for(var j = 0; j < pulledOps.length; j++){
-        var op = pulledOps[j];
-        ProgressState.mergeMetaInto(working._progress, op.payload);
-        if(!bootstrapped) ProgressState.mergeMetaInto(remoteOnly._progress, op.payload);
-      }
-      if(pulledOps.length){
+      if(pulledOpIds.length){
+        ProgressState.mergeMetaInto(working._progress, pulledMeta);
+        if(!bootstrapped) ProgressState.mergeMetaInto(remoteOnly._progress, pulledMeta);
         working = ProgressState.materialize(working._progress);
         if(!bootstrapped) remoteOnly = ProgressState.materialize(remoteOnly._progress);
       }
 
-      if(pulledOps.length > 0 || legacyMigrated){
+      if(pulledOpIds.length > 0 || legacyMigrated){
         if(!acceptProgressState(working, { fromCloud: true })) throw new Error('local_persistence_failed');
         await confirmLocalProgress(token);
         if(!active(token)) return;
@@ -762,7 +766,7 @@
         var hasUnsyncedPreUpgrade = !(ProgressState.sameVal
           ? ProgressState.sameVal(expectedFromCloudAndOutbox, working)
           : JSON.stringify(expectedFromCloudAndOutbox) === JSON.stringify(working));
-        var needLegacySeed = (pulledOps.length === 0 && legacyMigrated && !hasBootstrapPending &&
+        var needLegacySeed = (legacyMigrated && !hasBootstrapPending &&
           !(ProgressState.sameVal ? ProgressState.sameVal(working, defaultsMigrated) : false));
         if((hasUnsyncedPreUpgrade || needLegacySeed) && working._progress){
           var seed = await outbox.enqueue(nsKey, 'bootstrap', ProgressState.clone ? ProgressState.clone(working._progress) : working._progress);
@@ -818,6 +822,24 @@
           chunkBytes += itemBytes;
         }
         if(!chunk.length) throw new Error('progress_batch_too_large');
+        // A shared outbox can contain answers this page never saw. Persist
+        // those before uploading, even if they only exist in a peer's WAL.
+        var peerOps = (parent ? [parent] : chunk).filter(function(item){
+          return typeof PROGRESS_WRITER === 'undefined' || !item.opId.startsWith(PROGRESS_WRITER + '-');
+        });
+        if(peerOps.length){
+          var withPeers = ProgressState.migrate(state);
+          for(var peer of peerOps){
+            ProgressState.mergeMetaInto(withPeers._progress, validateOpPayload(peer.kind, peer.payload));
+          }
+          if(!ProgressState.sameVal(withPeers._progress, state._progress)){
+            if(!acceptProgressState(ProgressState.materialize(withPeers._progress), {fromCloud:true}))
+              throw new Error('local_persistence_failed');
+            await confirmLocalProgress(token);
+            if(!active(token)) return;
+            refreshProgressUI();
+          }
+        }
         var rpcRes = await pushBatch(c,token,chunk.map(function(o){
           return { op_id:o.opId, kind:o.kind, payload:o.payload };
         }));

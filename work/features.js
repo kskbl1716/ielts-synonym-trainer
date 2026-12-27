@@ -399,21 +399,50 @@ function exportProgress(){
   setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
   toast('已导出进度备份 ✅');
 }
+async function resetLearningProgress(){
+  if(window.__progressLocked) return;
+  const namespace=DB_KEY, generation=progressNamespaceGeneration;
+  if(!confirm('确定清空当前学习进度和设置吗？登录后此操作会同步到其他设备，无法撤销。')) return;
+  if(window.__ieltsStorageReady) await window.__ieltsStorageReady;
+  if(window.__ieltsWaitNamespaceReady) await window.__ieltsWaitNamespaceReady(namespace);
+  if(window.__progressLocked || DB_KEY!==namespace || progressNamespaceGeneration!==generation){
+    toast('重置已取消：账号已切换'); return;
+  }
+  if(!replaceProgressState(defaultState())) return;
+  if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported();
+  learnBook=flashBook=pBook='all';
+  cancelLearningSession();
+  refreshProgressViews();
+  scheduleReminder();
+  await reportReplacement(namespace,generation,'已重置当前学习进度和设置');
+}
+async function reportReplacement(namespace,generation,message){
+  const current=()=>!window.__progressLocked && namespace===DB_KEY && generation===progressNamespaceGeneration;
+  try{
+    if(window.__ieltsSyncOutbox?.flush) await window.__ieltsSyncOutbox.flush(namespace);
+    if(current()) toast(message);
+  }catch(e){
+    if(current()) toast('本机保存尚未完成，请勿关闭页面，请导出备份');
+  }
+}
 function importProgress(file){
+  if(window.__progressLocked) return;
   if(file.size>20*1024*1024){toast('导入失败：备份文件超过 20 MB，请检查文件');return;}
   const namespace=DB_KEY, generation=progressNamespaceGeneration;
   const reader = new FileReader();
   reader.onerror = ()=>toast('导入失败：无法读取文件，原进度已保留');
   reader.onload = async ()=>{
     if(window.__ieltsStorageReady) await window.__ieltsStorageReady;
+    if(window.__ieltsWaitNamespaceReady) await window.__ieltsWaitNamespaceReady(namespace);
     if(window.__progressLocked||DB_KEY!==namespace||progressNamespaceGeneration!==generation){toast('导入已取消：账号已切换，请重新选择备份');return;}
     try{
       const candidate=ProgressState.validate(JSON.parse(reader.result));
-      // Validation and the single durable replacement happen before UI/state changes.
+      if(!confirm('导入将覆盖当前学习进度和设置，登录时还会同步到其他设备。确认继续吗？')){toast('已取消导入');return;}
       if(!replaceProgressState(candidate))return;
-      refreshProgressViews();
-      toast('导入成功 ✅');
       if(typeof window.__ieltsProgressImported==='function')window.__ieltsProgressImported();
+      cancelLearningSession();
+      refreshProgressViews();
+      await reportReplacement(namespace,generation,'导入成功 ✅');
     }catch(err){toast('导入失败：'+err.message+'，原进度已保留');}
   };
   reader.readAsText(file);
@@ -439,9 +468,10 @@ function checkinStreak(){
   if(!Array.isArray(state.checkins)) state.checkins = [];
   const set = new Set(state.checkins);
   let d = new Date();
-  if(!set.has(fmtDate(d))) d = new Date(Date.now()-864e5);
+  d.setHours(12,0,0,0);
+  if(!set.has(fmtDate(d))) d.setDate(d.getDate()-1);
   let n = 0;
-  while(set.has(fmtDate(d))){ n++; d = new Date(d.getTime()-864e5); }
+  while(set.has(fmtDate(d))){ n++; d.setDate(d.getDate()-1); }
   return n;
 }
 const CAL = { y:0, m:0 };
@@ -710,7 +740,8 @@ function bindSettingsEvents(){
   on('#set-remind', e=>{ const b=e.target.closest('[data-v]'); if(!b) return;
     if(b.dataset.v==='on'){
       if(!('Notification' in window)){ toast('当前浏览器不支持通知'); return; }
-      Notification.requestPermission().then(p=>{ if(p==='granted'){ saveSett({remindOn:true}); toast('🔔 已开启每日提醒'); } else { toast('通知被拒绝，请在浏览器设置里允许'); } });
+      const identity=progressIdentity;
+      Notification.requestPermission().then(p=>{ if(identity!==progressIdentity || window.__progressLocked) return; if(p==='granted'){ saveSett({remindOn:true}); toast('🔔 已开启每日提醒'); } else { toast('通知被拒绝，请在浏览器设置里允许'); } });
     } else { saveSett({remindOn:false}); }
   });
   const rmt = $('#set-remind-time'); if(rmt) rmt.addEventListener('change', ()=>{ if(rmt.value) saveSett({remindTime:rmt.value}); });
@@ -720,7 +751,7 @@ function bindSettingsEvents(){
   on('#set-import-btn', ()=>{ const f=$('#set-import-file'); if(f) f.click(); });
   const imp = $('#set-import-file');
   if(imp) imp.addEventListener('change', e=>{ if(e.target.files && e.target.files[0] && typeof importProgress==='function') importProgress(e.target.files[0]); e.target.value=''; });
-  on('#set-reset', async ()=>{ if(confirm('确定要清空所有学习数据和设置吗？此操作不可恢复。')){ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(typeof replaceProgressState==='function'){ if(!replaceProgressState(defaultState())) return; if(typeof window.__ieltsProgressImported==='function') window.__ieltsProgressImported(); } else { state = defaultState(); if(!saveState()) return; } learnBook = flashBook = pBook = 'all'; if(typeof cancelLearningSession==='function') cancelLearningSession(); renderHeaderStats(); renderStats(); renderSettings(); applyAppearance(); applyPracticePrefs(); renderHome(); renderBooksShelf(); renderLearn(); if(typeof renderRailBook==='function') renderRailBook(); toast('已重置全部数据'); } });
+  on('#set-reset', resetLearningProgress);
 }
 /* ---- 语音设置：口音 + 语速 ---- */
 speak = function(text, rate){
@@ -833,10 +864,10 @@ function renderDict(q){
   $('#next-btn').addEventListener('click', nextQuestion);
 }
 function checkDict(){
-  if(prac.answered) return;
+  if(!prac || prac.answered || prac.q?.type!=='dict') return;
   prac.answered = true;
   const q = prac.q;
-  const norm = s => s.toLowerCase().replace(/[^a-z'-]/g,'');
+  const norm = s => practiceKey(s).replace(/[‘’]/g,"'");
   const typed = norm($('#dict-input').value || '');
   const ok = typed === norm(q.w);
   if(ok) prac.score++;
@@ -936,7 +967,7 @@ function renderFeedbackPanel(){
       '<button class="btn btn-primary btn-sm" id="fb-send">📨 发送反馈</button>'+
       '<span class="fb-status" id="fb-status"></span>'+
     '</div></div>'+
-    '<div class="set-hint">反馈将发送到站长邮箱（'+FEEDBACK_EMAIL+'）。已登录时反馈会自动附带你的账号邮箱，方便站长结合你的学习进度定位问题；「联系方式」里填邮箱，站长就能直接回复你。网络不通时可用「📧 邮件直发」兜底。</div>';
+    '<div class="set-hint">反馈将发送到站长邮箱（'+FEEDBACK_EMAIL+'）。通过 FormSubmit 转发，不自动附带登录邮箱。「联系方式」里填邮箱，站长就能直接回复你。网络不通时可用「📧 邮件直发」兜底。</div>';
   const about = sec.querySelector('#set-about');
   const anchor = about ? about.closest('.panel') : null;
   if(anchor) sec.insertBefore(panel, anchor); else sec.appendChild(panel);
@@ -962,9 +993,9 @@ function submitFeedback(){
   };
   if(!content.trim()){ setSt('请先填写反馈内容', 'bad'); return; }
   const btn = $('#fb-send');
+  if(!btn || btn.disabled) return;
   if(btn){ btn.disabled = true; btn.textContent = '发送中…'; }
-  const acct = (typeof window!=='undefined' && window.__CURRENT_USER_EMAIL__) ? window.__CURRENT_USER_EMAIL__ : '';
-  const mailto = 'mailto:'+FEEDBACK_EMAIL+'?subject='+encodeURIComponent('【雅思训练器反馈】'+type)+'&body='+encodeURIComponent(content+'\n\n联系方式：'+(contact||'未填写')+(acct?('\n登录账号：'+acct):''));
+  const mailto = 'mailto:'+FEEDBACK_EMAIL+'?subject='+encodeURIComponent('【雅思训练器反馈】'+type)+'&body='+encodeURIComponent(content+'\n\n联系方式：'+(contact||'未填写'));
   const body = new FormData();
   body.append('_subject','【雅思训练器反馈】'+type);
   body.append('_template','table');
@@ -972,7 +1003,6 @@ function submitFeedback(){
   body.append('反馈类型',type);
   body.append('反馈内容',content);
   body.append('联系方式',contact||'未填写');
-  if(acct) body.append('登录账号', acct);          // 登录用户反馈自动附带账号邮箱，便于站长结合学习进度定位
   if(contact && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) body.append('_replyto', contact); // 填了邮箱→邮件「回复」直达反馈者
   fetch('https://formsubmit.co/ajax/'+FEEDBACK_EMAIL,{method:'POST',body:body})
     .then(r=>r.json().catch(()=>({})))
@@ -1873,6 +1903,12 @@ function cancelLearningSession(){
   cancelPracticeSpeech();
   if('speechSynthesis' in window) speechSynthesis.cancel();
   prac=null;
+  match=null;
+  synCombo=synBest=0;
+  for(const id of ['quiz-body','res-wrong','res-score','res-sub','res-chips','flash-front','flash-back','flash-end-msg','book-recite']){
+    const node=document.getElementById(id);
+    if(node) node.textContent='';
+  }
   flash={list:[],idx:0,known:0,fuzzy:0,unknown:0};
   flashSessionMode='';reviewMode=false;wrongMode=false;
   recite={book:'',pool:[],rep:[],wrongs:[],idx:0,correct:0,fuzzy:0,wrong:0,round:0,order:'seq'};
@@ -3003,7 +3039,8 @@ function parseCustomBookFile(filename, text){
     if(seen.has(key)) continue;
     seen.add(key);
     entries.push(norm);
-    if(entries.length >= 5000) break;
+    if(norm.w.length>10000) throw new RangeError('词头超过进度存储上限，请检查文件格式');
+    if(entries.length>5000) throw new RangeError('每本最多 5000 词，请拆分文件后重试');
   }
   if(!entries.length) return null;
   return { id, name: bookName.slice(0,40), desc: bookDesc.slice(0,80), icon: '📥', entries };
@@ -3059,7 +3096,12 @@ function syncCustomBooks(customList){
 }
 function importCustomBook(filename, text){
   let book = null;
-  try{ book = parseCustomBookFile(filename, text); }catch(e){ book = null; }
+  if(window.__progressLocked) return false;
+  try{ book = parseCustomBookFile(filename, text); }
+  catch(e){
+    if(e instanceof RangeError){ toast('导入失败：'+e.message); return false; }
+    book = null;
+  }
   if(!book){ toast('导入失败：未识别到有效词条（需包含单词与中文释义）'); return false; }
   const current = loadCustomBooks();
   if(current.length >= 20){ toast('最多保留 20 本本地自定义词书，请先删除旧词书'); return false; }
@@ -3070,6 +3112,7 @@ function importCustomBook(filename, text){
   return true;
 }
 function removeCustomBook(id){
+  if(window.__progressLocked) return false;
   const current = loadCustomBooks();
   const target = current.find(b=>b.id===id);
   if(!target) return false;
@@ -3097,7 +3140,8 @@ function removeCustomBook(id){
       if(!file) return;
       if(file.size > 5 * 1024 * 1024){ toast('自定义词书文件不能超过 5 MB'); return; }
       const reader = new FileReader();
-      reader.onload = async ()=>{ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; importCustomBook(file.name, String(reader.result||'')); };
+      const identity=progressIdentity;
+      reader.onload = async ()=>{ if(window.__ieltsStorageReady) await window.__ieltsStorageReady; if(identity!==progressIdentity || window.__progressLocked) return; importCustomBook(file.name, String(reader.result||'')); };
       reader.onerror = ()=>{ toast('文件读取失败，请重试'); };
       reader.readAsText(file);
     });

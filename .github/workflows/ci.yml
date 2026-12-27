@@ -59,7 +59,7 @@ jobs:
           mkdir -p /tmp/pw-runner
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix /tmp/pw-runner --no-save playwright@1.65.2
 
-      - name: Run Playwright E2E regression suites (6 suites)
+      - name: Run Playwright E2E regression suites (7 suites)
         env:
           NODE_PATH: /tmp/pw-runner/node_modules
           QA_OUTPUT: ${{ runner.temp }}/pw-qa-out
@@ -67,6 +67,7 @@ jobs:
           mkdir -p "$QA_OUTPUT"
           fails=0
           for s in \
+            work/qa-logout.cjs \
             work/qa-cloud-browser.cjs \
             work/e2e-progress-reliability.js \
             work/e2e-learning-reliability.js \

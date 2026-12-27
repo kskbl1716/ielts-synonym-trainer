@@ -198,6 +198,7 @@ function canResolvePlaywright() {
 function runPlaywrightSuites() {
   const suites = [
     'qa-cloud-browser.cjs',
+    'qa-logout.cjs',
     'e2e-progress-reliability.js',
     'e2e-learning-reliability.js',
     'e2e-match-reliability.js',
@@ -267,7 +268,7 @@ function runPlaywrightSuites() {
     if (canResolvePlaywright()) {
       runPlaywrightSuites();
     } else {
-      T('pw 环境', true, '本机未安装 playwright，已跳过 6 套 Playwright 用例（CI 会完整运行）');
+      T('pw 环境', true, '本机未安装 playwright，已跳过 7 套 Playwright 用例（CI 会完整运行）');
     }
   } else {
     T('e2e 环境', false, '未检测到 CDP 9223，跳过 e2e（可改跑 node work/qa-all.js --auto-browser 或 --node-only）');

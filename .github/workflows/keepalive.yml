@@ -35,13 +35,12 @@ jobs:
             echo "::error::未能从 work/cloud.js 解析出 Supabase 地址或 anon key"
             exit 1
           fi
-          echo "target: $URL"
 
           code=$(curl -sS -o /tmp/rest.json -w '%{http_code}' --max-time 30 \
             -H "apikey: $KEY" "$URL/rest/v1/user_data?select=user_id&limit=1")
-          echo "rest  status=$code body=$(cat /tmp/rest.json 2>/dev/null | head -c 200)"
-          if [ "$code" != "200" ]; then
-            echo "::error::Supabase REST 异常（$code）——项目可能又被暂停或 key 失效"
+          echo "rest status=$code"
+          if [ "$code" != "200" ] || ! jq -e '. == []' /tmp/rest.json >/dev/null; then
+            echo "::error::匿名读取未返回预期空列表（HTTP $code），请核对服务状态与访问策略"
             exit 1
           fi
 
@@ -63,8 +62,8 @@ jobs:
             echo "::error::主站不可达（$code）"
             exit 1
           fi
-          if ! grep -q 'v11\.' /tmp/site.html; then
-            echo "::error::页面里找不到版本标记 v11.x"
+          if ! grep -Eq '版本 v[0-9]+[.][0-9]+' /tmp/site.html; then
+            echo "::error::页面里找不到当前版本标记"
             exit 1
           fi
           echo "版本标记 OK"

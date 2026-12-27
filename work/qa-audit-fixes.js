@@ -8,6 +8,11 @@ const ROOT = path.join(__dirname, '..');
 const ProgressState = require('./progress-state.js');
 
 async function main() {
+  const {matchesBuild,emptyAnonymousRead}=require('./check-site');
+  assert(!matchesBuild('build-a','build-b'));
+  assert(emptyAnonymousRead({status:200,body:'[]'}));
+  for(const body of ['null','{}','bad','[{}]']) assert(!emptyAnonymousRead({status:200,body}));
+  assert(!emptyAnonymousRead({status:503,body:'[]'}));
 /* 1. P0-2: Counter resurrection after reset merges additively across devices */
 {
   const base = ProgressState.migrate({

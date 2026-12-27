@@ -86,12 +86,15 @@ node work/qa-all.js --node-only
 
 # 2. 独立无头 CDP 浏览器回归（9 个套件，需要本机 Chrome/Edge）
 node work/run-cdp-e2e.js
+
+# 3. 本机已安装 Playwright 和 Chrome 时运行完整回归，含账号切换与存储故障测试
+node work/qa-all.js --auto-browser
 ```
 
 GitHub Actions 工作流 `CI QA & Baseline`（`.github/workflows/ci.yml`）会在推送到 `main` 时自动运行：
 - `Node QA & Build Determinism`（含词库对拍、出题约束、答题事务、CAS 云同步、增量 Outbox、IndexedDB 迁移与构建幂等）
 - `Reproducible Performance & Storage Baseline`
-- `Headless Browser E2E (CDP + Playwright)`（9 套 CDP + 6 套 Playwright 回归）
+- `Headless Browser E2E (CDP + Playwright)`（9 套 CDP + 7 套 Playwright 回归）
 
 > 验证边界：自动化测试使用合成数据与模拟服务端，不操作真实账号；双设备真实账号离线同词同步和真机冷/热/离线体验需在实际设备上验收。
 

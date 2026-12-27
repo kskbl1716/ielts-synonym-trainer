@@ -3,11 +3,102 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
 const root=path.resolve(__dirname,'..'),out=process.env.QA_OUTPUT||path.resolve(root,'../../outputs/ielts-live-audit/fixes/import');fs.mkdirSync(out,{recursive:true});
 const origin='http://progress-audit.local',key='ielts-syn-trainer-v1';
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});const checks=[],errors=[];const pass=s=>{checks.push(s);console.log('PASS '+s)};
-async function setup(seed){const c=await browser.newContext({viewport:{width:1280,height:1000},acceptDownloads:true});await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();if(u.pathname.startsWith('/assets/')){const ar=path.resolve(root,'outputs','assets'),tp=path.resolve(root,'outputs',u.pathname.slice(1));if(!tp.startsWith(ar+path.sep)||!fs.existsSync(tp))return r.abort();return r.fulfill({body:fs.readFileSync(tp),contentType:tp.endsWith('.js')?'text/javascript':tp.endsWith('.json')?'application/json':'text/plain'});}const file=u.pathname==='/'?'index.html':null;return file?r.fulfill({body:fs.readFileSync(path.join(root,'outputs',file)),contentType:'text/html'}):r.abort()});await c.addInitScript(({key,seed})=>{localStorage.setItem('ielts-onboard-v1','1');if(seed&&!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(seed));},{key,seed});const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);await p.waitForFunction(()=>window.__ieltsStorageHydrated===true&&typeof state==='object'&&typeof importProgress==='function');return {c,p};}
+async function setup(seed){const c=await browser.newContext({timezoneId:'America/New_York',viewport:{width:1280,height:1000},acceptDownloads:true});await c.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();if(u.pathname.startsWith('/assets/')){const ar=path.resolve(root,'outputs','assets'),tp=path.resolve(root,'outputs',u.pathname.slice(1));if(!tp.startsWith(ar+path.sep)||!fs.existsSync(tp))return r.abort();return r.fulfill({body:fs.readFileSync(tp),contentType:tp.endsWith('.js')?'text/javascript':tp.endsWith('.json')?'application/json':'text/plain'});}const file=u.pathname==='/'?'index.html':null;return file?r.fulfill({body:fs.readFileSync(path.join(root,'outputs',file)),contentType:'text/html'}):r.abort()});await c.addInitScript(({key,seed})=>{localStorage.setItem('ielts-onboard-v1','1');if(seed&&!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(seed));},{key,seed});const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);await p.waitForFunction(()=>window.__ieltsStorageHydrated===true&&typeof state==='object'&&typeof importProgress==='function');return {c,p};}
 async function readyReload(p){await p.reload();await p.waitForFunction(()=>window.__ieltsStorageHydrated===true);}
 async function openSettings(p){await p.locator('.tab[data-view="stats"]').click();await p.locator('.subtab[data-view="settings"]').click();await p.locator('.set-tab[data-set-tab="data"]').click();}
-async function imp(p,raw){await openSettings(p);await p.locator('#set-import-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(typeof raw==='string'?raw:JSON.stringify(raw))});await p.waitForFunction(()=>/导入/.test(document.querySelector('#toast').textContent));}
+async function imp(p,raw){await openSettings(p);p.once('dialog',d=>d.accept());await p.locator('#set-import-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(typeof raw==='string'?raw:JSON.stringify(raw))});await p.waitForFunction(()=>/导入/.test(document.querySelector('#toast').textContent));}
 try{
+// A committed recovery log is authoritative even if the optional boot cache is full.
+{
+  const {c,p}=await setup();
+  const result=await p.evaluate(async()=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(k.endsWith(':boot'))throw Error('boot cache full');
+      set.call(this,k,v);
+    };
+    const ok=replaceProgressState({...defaultState(),wordbook:['thesis']});
+    Storage.prototype.setItem=set;
+    await window.__ieltsSyncOutbox.flush(DB_KEY);
+    return [ok,state.wordbook.slice()];
+  });
+  await readyReload(p);
+  const disk=await p.evaluate(()=>state.wordbook.slice());
+  assert.deepEqual([...result,disk],[true,['thesis'],['thesis']]);
+  pass('boot cache failure preserves one consistent replacement before and after reload');
+  await c.close();
+}
+{
+  const {c,p}=await setup();
+  const scores=await p.evaluate(()=>{
+    for(const [w,input] of [['blood pressure','bloodpressure'],['café','caf'],['air conditioning',' AIR   conditioning '],['thesis','the1sis']]){
+      prac={type:'dict',score:0,answered:false,wrongs:[]};
+      renderDict({w,c:'释义',s:[],k:w,e:w});
+      document.querySelector('#dict-input').value=input;
+      document.querySelector('#dict-check').click();
+      checkDict();
+    }
+    return [state.dayStats[todayStr()],state.wordbook.slice()];
+  });
+  assert.deepEqual(scores,[{n:4,c:1,w:3},['blood pressure','café','thesis']]);
+  await readyReload(p);
+  assert.deepEqual(await p.evaluate(()=>state.dayStats[todayStr()]),scores[0]);
+  pass('dictation preserves word boundaries, accent and digits, and scores once');
+  await c.close();
+}
+{
+  const {c,p}=await setup();
+  await p.evaluate(()=>{ recordAnswer('original',true); });
+  p.once('dialog',d=>d.dismiss());
+  await p.locator('#import-file').setInputFiles({name:'cancel.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(P.defaults()))});
+  await p.waitForFunction(()=>document.querySelector('#toast').textContent.includes('取消'));
+  await readyReload(p);
+  assert.equal(await p.evaluate(()=>state.stats.original.seen),1);
+  pass('cancel import preserves current records');
+  await c.close();
+}
+for(const id of ['set-reset','reset-all']){
+  const {c,p}=await setup();
+  const retained=await p.evaluate(async id=>{
+    window.confirm=()=>true;
+    let release;
+    window.__ieltsStorageReady=new Promise(resolve=>{ release=resolve; });
+    document.getElementById(id).click();
+    if(!switchProgressNamespace('other'))throw Error('switch failed');
+    recordAnswer('other',true);
+    release();
+    await new Promise(resolve=>setTimeout(resolve,50));
+    await window.__ieltsSyncOutbox.flush(DB_KEY);
+    return state.stats.other?.seen;
+  },id);
+  assert.equal(retained,1);
+  pass(id+' cannot reset a different account after waiting for storage');
+  await c.close();
+}
+{
+  const {c,p}=await setup();
+  assert.equal(await p.evaluate(()=>{
+    const actual=Date;
+    try{
+      window.Date=class extends actual {
+        constructor(...args){super(...(args.length ? args : ['2026-11-01T23:30:00-05:00']));}
+      };
+      state.checkins=['2026-10-31','2026-11-01'];
+      return checkinStreak();
+    }finally{window.Date=actual;}
+  }),2);
+  pass('consecutive check-ins count calendar days across a 25-hour day');
+  await c.close();
+}
+{
+  const {c,p}=await setup();
+  assert.deepEqual(await p.evaluate(()=>{
+    const csv=Array.from({length:5001},(_,i)=>'word'+i+',测试').join('\n');
+    return [importCustomBook('large.csv',csv),importCustomBook('long.csv','x'.repeat(10001)+',测试'),loadCustomBooks().length];
+  }),[false,false,0]);
+  pass('oversize custom books are rejected without a silent partial import');
+  await c.close();
+}
 // Existing legacy records get an untouched recovery copy before first new write.
 {const legacy=P.defaults();legacy.stats.thesis={seen:9,correct:8,wrong:1};legacy.wordbook=['thesis'];const {c,p}=await setup(legacy);assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k+':legacy-backup')),key),legacy);const before=await p.evaluate(()=>JSON.stringify(state));await imp(p,{wordbook:[],stats:{thesis:null},daily:{date:'',count:0}});assert.equal(await p.evaluate(()=>JSON.stringify(state)),before);assert((await p.locator('#toast').textContent()).includes('导入失败'));await readyReload(p);assert.equal(await p.evaluate(()=>state.stats.thesis.seen),9);pass('legacy recovery copy; invalid nested backup cannot overwrite existing records');await c.close();}
 // Invalid metadata cannot bypass clean-looking top-level state validation.
