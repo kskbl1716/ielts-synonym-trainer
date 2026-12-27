@@ -165,14 +165,14 @@ function createHarness(srv, lsSeed) {
   const client = srv.createClient(uidBox);
 
   const win = {
-    __SUPA_CONFIG__: { url: 'https://synthetic.invalid', anon: 'mock' },
+    __SUPA_CONFIG__: { url: 'https://synthetic.invalid', anon: 'mock',syncProtocol:srv.v2?2:1 },
     supabase: { createClient: () => client },
     addEventListener(n, f) { listeners.set(n, f); },
     ProgressState: P
   };
   const ctx = {
     window: win,
-    globalThis: null,
+    globalThis: null, crypto:require('node:crypto').webcrypto, TextEncoder,
     document: { hidden: false, getElementById: () => null, querySelector: () => null, addEventListener(n, f) { listeners.set(n, f); } },
     localStorage: ls,
     ProgressState: P,
@@ -929,6 +929,80 @@ async function main() {
     assert.equal(reader.state.stats.old.seen,3);
   });
 
+  function v2(){
+    const server=createIncrementalServer(), factory=server.createClient;
+    server.v2=true;
+    server.epoch='first';
+    server.createClient=box=>{
+      const c=factory.call(server,box), rpc=c.rpc;
+      c.rpc=(name,p)=>({setHeader:async(k,value)=>{
+        assert.equal(name,'sync_progress_v2');
+        assert.equal(value,'Bearer test-'+box.current);
+        assert.equal(p.p_version,2);
+        const rows=server.opsByUser.get(box.current)||[],head=rows.at(-1)?.seq||0;
+        if(p.p_action==='status')return {data:{epoch:server.epoch,head:server.head??head}};
+        assert.equal(p.p_epoch,server.epoch);
+        if(p.p_action==='pull')return {data:server.empty?[]:clone(rows.filter(o=>o.seq>p.p_after))};
+        if(p.p_action==='segments')return server.segment(p.p_after);
+        if(p.p_action==='known')return {data:rows.filter(o=>p.p_ops.includes(o.op_id)).map(o=>o.op_id)};
+        assert.equal(p.p_action,'push');
+        assert.equal(p.p_after,head);
+        return rpc('push_progress_ops',p).setHeader(k,value);
+      }});
+      return c;
+    };
+    return server;
+  }
+  const keyV2='ielts-syn-trainer-v1:user:A';
+  await check('v2-segment-integrity-retry-and-rollback',async()=>{
+    const s=v2(),d=createHarness(s);d.auth('A');
+    d.edit(x=>{x.stats.local={seen:1,correct:1,wrong:0};});
+    const meta=P.migrate({...P.defaults(),stats:{past:{seen:4,wrong:1,correct:3}}})._progress;
+    s.opsByUser.set('A',[{seq:1001,op_id:'tail',kind:'delta',payload:{cells:{},counters:{}}}]);
+    const offsets=[];
+    let bad=true;
+    s.segment=after=>{
+      offsets.push(after);
+      const body=JSON.stringify({d:{},cells:after?{}:meta.cells,
+        counters:after?Object.fromEntries(Object.entries(meta.counters).map(([k,v])=>[k,[{},v.base]])):{}});
+      const sha=bad&&after?'invalid':require('node:crypto').createHash('sha256').update(body).digest('hex');
+      return {data:[{lo:after+1,hi:after+500,sha,body}]};
+    };
+    assert.equal(await d.sync(),false);
+    const out=d.win.__ieltsSyncOutbox;
+    assert.equal((await out.getCursor(keyV2)).seq,0);
+    assert.equal((await out.list(keyV2)).length,1);
+    bad=false;s.pushDropAfterCommit=true;
+    assert.equal(await d.sync(),false);assert(await d.sync());
+    assert.deepEqual(offsets,[0,500,500]);
+    assert.equal(d.state.stats.past.seen,4);assert.equal(d.state.stats.local.seen,1);
+    s.head=1;assert.equal(await d.sync(),false);
+    delete s.head;s.epoch='restored';s.empty=true;assert.equal(await d.sync(),false);
+    s.empty=false;assert(await d.sync());assert.deepEqual(offsets,[0,500,500,0,500]);
+    assert.equal(d.state.stats.local.seen,1);assert.equal((await out.list(keyV2)).length,0);
+  });
+  await check('v2-reset-conflict-retains-only-offline-increments',async()=>{
+    const s=v2(),phone=createHarness(s),desktop=createHarness(s);
+    phone.auth('A');desktop.auth('A');assert(await phone.sync());
+    phone.edit(x=>{x.stats.old={seen:1,correct:1,wrong:0};});assert(await phone.sync());assert(await desktop.sync());
+    desktop.replace(P.defaults());assert(await desktop.sync());
+    for(let i=0;i<2;i++)phone.edit(x=>{x.stats.old.seen++;x.stats.old.wrong++;});
+    phone.win.confirm=()=>false;assert.equal(await phone.sync(),false);
+    assert.equal((await phone.win.__ieltsSyncOutbox.list(keyV2)).length,2);
+    phone.win.confirm=()=>true;s.pushDropAfterCommit=true;assert.equal(await phone.sync(),false);
+    assert(await phone.sync());assert(await desktop.sync());
+    for(const d of [phone,desktop])assert.deepEqual(clone(d.state.stats.old),{seen:2,correct:0,wrong:2});
+  });
+  await check('v2-upgrade-only-sends-missing-local-fields',async()=>{
+    const s=v2(),snapshot=P.migrate({...P.defaults(),lastDate:'2026-01-01',streak:3,stats:{past:{seen:4,correct:4,wrong:0}}});
+    s.opsByUser.set('A',[{seq:1,op_id:'past',kind:'bootstrap',payload:snapshot._progress}]);
+    const d=createHarness(s,{[keyV2]:JSON.stringify({...P.defaults(),wordbook:['entry']})});
+    d.auth('A');assert(await d.sync());assert(await d.sync());
+    assert.equal(d.state.lastDate,'2026-01-01');assert.equal(d.state.streak,3);
+    const rows=s.opsByUser.get('A');assert.equal(rows.length,2);
+    assert.equal(Object.keys(rows[1].payload.counters).length,0);
+    assert.equal(Object.keys(rows[1].payload.cells).length,1);
+  });
   console.log('PASS qa-cloud-incremental ' + JSON.stringify({ passed: checks.length, checks }));
 }
 

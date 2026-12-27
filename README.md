@@ -30,7 +30,7 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 | 复习与反馈 | 1 / 3 / 7 / 15 / 30 天间隔复习调度、五级掌握度、遗忘曲线、学习热力图、复习看板、错题主题分析与今日学习报告。 |
 | 离线与按需加载 | 词库按书拆分为 16 个内容哈希分片（`assets/book-*.json`），首页冷启动零分片、零 SDK 阻塞；Supabase SDK 仅在登录或存在历史会话时按需加载；支持一键离线缓存全部词书。 |
 | 界面与交互 | 黑曜石（深色）/ 暖纸（浅色）双主题表面层级、4px/8px 设计 Token、移动端 `≥44px` 触控热区、原位 `⌘K` 命令面板（搜词/搜词书/快捷操作）、桌面 `≥1024px` 词库与词书详情 List-Detail 双栏常驻面板、Spotlight 鼠标跟随微光卡片、分段导航弹簧滑块与零首帧闪烁主题预读。 |
-| 进度与云同步 | 本地采用 **IndexedDB 增量事务持久化**（自动兼容并迁移旧版 `localStorage` 数据与自定义词书）；登录后支持 **Supabase 增量 CRDT 云同步、离线 Outbox 队列与单调游标 RPC**（`push_progress_ops`），并保留旧版 `user_data` 兼容。 |
+| 进度与云同步 | 本地采用 **IndexedDB 增量事务持久化**（自动兼容并迁移旧版 `localStorage` 数据与自定义词书）；登录后支持 **Supabase 增量同步、离线队列和分段历史恢复**，由 `sync_progress_v2` 校验账号、同步代次和序号。 |
 | 个性化 | 每日目标与打卡日历、深浅色与跟随系统主题、5 档字号、自动/手动桌面与手机布局、英音/美音/具体语音与语速试听、键盘快捷键、手机滑动手势与 PWA 安装。 |
 
 发音取决于设备与浏览器提供的语音。每日提醒需要通知权限和打开的页面；关闭页面后不会由本站继续发送提醒。记忆曲线与复习间隔用于辅助安排学习，不构成成绩或记忆效果保证。
@@ -60,7 +60,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 | `work/lexicon-*.js` | 词库 Schema 校验、分片构建核心、按需加载运行时与旧产物对拍脚本。 |
 | `work/build.js` | 从 `work/template.html` 与 `work/lexicon/` 原子构建 `outputs/`（无 `eval()`、幂等输出、内容哈希资源与 SW 版本）。 |
 | `work/progress-state.js`、`work/progress-runtime.js` | CRDT 进度内核、IndexedDB 增量持久化、账号空间隔离与备份导入导出。 |
-| `work/cloud.js`、`work/supabase-incremental-sync.sql` | Supabase 登录、懒加载 SDK、增量 CRDT Outbox/游标同步协议及服务端迁移 SQL（`user_sync_state`、`user_progress_ops`、`push_progress_ops`）。 |
+| `work/cloud.js`、`work/supabase-incremental-sync.sql` | 登录、云同步与旧版数据结构。服务端升级见下方说明。 |
 | `work/qa-*.js`、`work/qa-*.cjs`、`work/e2e-*.js`、`work/run-cdp-e2e.js` | Node QA、规范化词库对拍、模拟云同步、独立无头 CDP 与 Playwright 浏览器回归脚本。 |
 | `work/baselines/` | 可复现的性能与存储基线记录（`e527f9a`、`phase2a-idb`、`phase2b-sharding`）。 |
 | `.github/workflows/` | `ci.yml`（Node QA、性能基线、CDP + Playwright E2E）、`pages.yml`（GitHub Pages 部署）、每日一句同步与保活任务。 |
@@ -121,7 +121,9 @@ node work/qa-all.js --auto-browser
 
 本机主要使用 IndexedDB，配合本地恢复日志和待上传队列。客户端按序拉取增量记录，重试时复用操作标识。各标签页依据自己已读取的进度决定从哪里继续同步。
 
-[增量迁移脚本](work/supabase-incremental-sync.sql) 定义了操作日志 `user_progress_ops`、序列状态 `user_sync_state` 和写入函数 `push_progress_ops`。旧表 `user_data` 用于历史进度迁移和兼容。仅在尚未使用增量同步且满足兼容条件时，客户端才可使用旧协议。权限错误和异常响应不会触发无条件覆盖。
+[新版同步协议](work/progress-v2/README.md)通过 `sync_progress_v2` 分段恢复已归档的历史。每段通过校验并持久保存后才确认同步进度。旧设备回网时如果发现另一台设备重置了进度，可以确认仅恢复尚未上传的新增计数。无法可靠区分旧总数与新增量时会暂停同步。请保留本机数据并导出备份。
+
+旧页面可能需要联网刷新，直接关闭或清除浏览器数据可能丢失未上传的答题。[原同步脚本](work/supabase-incremental-sync.sql) 仅用于旧版环境，不要在已切换的数据库重新执行。独立部署使用自备后端时，请先配置归档和新版 RPC，再将自定义配置中的 `syncProtocol` 设为 2。
 
 ## 新东方雅思乱序版词书
 

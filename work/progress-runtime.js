@@ -144,18 +144,31 @@ function makeSyncOp(nsKey, kind, payload) {
   const seq = ++_outboxSeq;
   const order = nextOutboxOrder();
   const opId = PROGRESS_WRITER + '-' + seq;
+  // Preserve exact increments across reloads. They are local evidence, not cloud totals.
+  let increments;
+  if(kind==='delta'){
+    increments={};
+    const old=progressSnapshot?._progress?.counters || {};
+    for(const [k,v] of Object.entries(payload.counters)){
+      const prior=old[k];
+      if(prior && !ProgressState.sameVal(prior.base.clock,v.base.clock)) continue;
+      const delta=(v.writers[PROGRESS_WRITER]||0)-(prior?.writers[PROGRESS_WRITER]||0);
+      if(Number.isSafeInteger(delta)&&delta>=0)increments[k]=delta;
+    }
+  }
   return {
     id: nsKey + '|' + opId,
     ns: nsKey,
     opId,
     order,
     kind,
+    ...(increments ? {increments}:{}),
     payload: progressClone(payload),
     createdAt: Date.now()
   };
 }
 function walIdentity(op) {
-  return op && {opId:op.opId, order:op.order};
+  return op && {opId:op.opId, order:op.order, increments:op.increments};
 }
 function markOpAckedInMem(nsKey, opId) {
   if (!nsKey || !opId) return;
@@ -1472,7 +1485,7 @@ if (!hasIDB) {
           if (!ref || !Number.isSafeInteger(ref.order) || typeof ref.opId !== 'string' || recorded.has(ref.opId)) continue;
           const payload = entry.kind === 'delta' ? entry.fragment : entry.state?._progress;
           if (!payload) continue;
-          opWalPairs.push({op:{ns,opId:ref.opId,order:ref.order,kind:entry.kind,payload}, key:null});
+          opWalPairs.push({op:{ns,opId:ref.opId,order:ref.order,increments:ref.increments,kind:entry.kind,payload}, key:null});
         }
         const opWalPersist = [];
         for (const pair of opWalPairs) {

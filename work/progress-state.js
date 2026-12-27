@@ -337,7 +337,7 @@
     if(p&&cmp(a.clock,ZERO)===0&&!a.deleted&&!b.deleted){
       // Legacy payloads have no edit clock. A freshly created namespace must not
       // overwrite an older non-default preference merely because it was empty.
-      const d=p[0]==='settings'?defaults().settings[p[1]]:p[0]==='goal'?defaults().goal:undefined;
+      const d=p[0]==='settings'?defaults().settings[p[1]]:['goal','streak','lastDate'].includes(p[0])?defaults()[p[0]]:undefined;
       if(d!==undefined){const ad=sameVal(a.value,d),bd=sameVal(b.value,d);if(ad!==bd)return clone(ad?b:a);}
       if(p[0]==='review'&&a.value.last!==b.value.last)return clone(a.value.last>b.value.last?a:b);
     }

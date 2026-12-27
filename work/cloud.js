@@ -9,6 +9,9 @@
   var CFG = (window.__SUPA_CONFIG__ && window.__SUPA_CONFIG__.url && window.__SUPA_CONFIG__.anon)
     ? window.__SUPA_CONFIG__
     : { url: SUPABASE_URL, anon: SUPABASE_ANON_KEY };
+  // The built-in site always uses the guarded API. Independent installations
+  // with a custom backend can opt in after upgrading their schema.
+  var useV2 = CFG.url === SUPABASE_URL || CFG.syncProtocol === 2;
   var TABLE = 'user_data';
   var OPS_TABLE = 'user_progress_ops';
   var OPS_RPC = 'push_progress_ops';
@@ -449,6 +452,11 @@
     if(!active(token)) return;
     dirty = true;
     console.error('[cloud] sync failed', error && (error.code || error.name) || 'sync_error');
+    if(useV2 && ['reset_conflict','unknown_offline_delta','unsafe_restore'].includes(error?.message)){
+      retryCount=MAX_RETRIES;
+      toast(error.message==='unsafe_restore'?'云端历史不完整，同步已暂停。请保留本机进度。':'检测到重置冲突。已暂停同步，请保留本机进度并导出备份。');
+      return;
+    }
     if(error && error.message === 'progress_batch_too_large'){
       toast('本次进度超过云端单次保存上限，仍保留在本机。请导出进度备份');
       retryCount = MAX_RETRIES;
@@ -528,6 +536,7 @@
     if(api.flush) await api.flush('ielts-syn-trainer-v1:user:' + token.userId);
   }
   async function runLegacyCasSync(token){
+    if(useV2) throw Error("upgrade_required");
     var c = getClient();
     var outbox = getOutboxApi();
     var nsKey = 'ielts-syn-trainer-v1:user:' + token.userId;
@@ -656,6 +665,148 @@
     var request = c.rpc(OPS_RPC,{p_ops:ops});
     return request.setHeader('Authorization','Bearer ' + session.access_token);
   }
+  // Only verified fragments are reused during a retry. No cursor change until durable save.
+  var resume=null;
+  function decodeWire(seg){
+    if(!seg.wire)return seg.body;
+    if(seg.wire!==1)throw Error('segment_version');
+    const codes=["[\\\"stats\\\",\\\"", "[\\\"notebook\\\",\\\"", "[\\\"review\\\",\\\"", "\\\",\\\"seen\\\"]", "\\\",\\\"wrong\\\"]", "\\\",\\\"correct\\\"]", "\\\",\\\"count\\\"]", "\\\",\\\"last\\\"]", "{\"int\": ", ", \"last\": \"", "\", \"next\": \"", "\", \"lapses\": ", "\": [{", "\": [", ", ", "\": "];
+    return seg.body.replace(/~([~0-9a-f])/g,(_,id)=>id==='~'?'~':codes[parseInt(id,16)]);
+  }
+  function unpackSegment(raw){
+    var d=raw.d,cells={},counters={};
+    if(!d || !raw.cells || !raw.counters) throw Error('segment_shape');
+    function writer(id){
+      if(!Object.prototype.hasOwnProperty.call(d,id) || typeof d[id]!=='string') throw Error('segment_dictionary');
+      return d[id];
+    }
+    for(var [k,x] of Object.entries(raw.cells)){
+      cells[k]=Array.isArray(x)?{value:x[0],clock:[x[1],x[2],writer(x[3])],deleted:false}:x;
+    }
+    for(var [key,r] of Object.entries(raw.counters)){
+      if(!Array.isArray(r)||r.length<1||r.length>2) throw Error('segment_counter');
+      var writers=Object.fromEntries(Object.entries(r[0]).map(([id,n])=>[writer(id),n]));
+      counters[key]={writers,base:r.length===2?r[1]:{clock:[0,0,'legacy'],value:0,deleted:false}};
+    }
+    return {version:1,cells,counters};
+  }
+  async function readSegments(c,token,after,until){
+    if(!resume || resume.user!==token.userId || resume.epoch!==token.epoch || resume.generation!==generation || resume.start!==after || resume.hi>until)
+      resume={user:token.userId,epoch:token.epoch,generation,start:after,hi:after,meta:{version:1,cells:{},counters:{}}};
+    var cache=resume;
+    while(cache.hi<until){
+      var reply={data:await exchange(c,token,'segments',{p_after:cache.hi,p_until:until})};
+      if(!active(token)||reply.error||!Array.isArray(reply.data)||!reply.data.length)throw Error('segment_unavailable');
+      for(var seg of reply.data){
+        if(!Number.isSafeInteger(seg.lo)||!Number.isSafeInteger(seg.hi)||seg.lo<1||seg.lo>cache.hi+1||
+           (cache.hi!==after && seg.lo!==cache.hi+1)||seg.hi<=cache.hi||seg.hi>until||typeof seg.body!=='string')
+          throw Error('segment_gap');
+        var wireBody=decodeWire(seg);
+        var hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(wireBody));
+        if(!active(token)||resume!==cache||Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==seg.sha)
+          throw Error('segment_checksum');
+        var f=unpackSegment(JSON.parse(wireBody));
+        validateOpPayload('bootstrap',f);
+        try{ProgressState.mergeMetaInto(cache.meta,f);}catch(e){resume=null;throw e;}
+        cache.hi=seg.hi;
+      }
+    }
+    resume=null;
+    return {cut:cache.hi,meta:cache.meta};
+  }
+  // The RPC is the only authenticated entry point. Identity comes from the session.
+  async function exchange(c,token,action,args){
+    const auth=await c.auth.getSession(), s=auth.data && auth.data.session;
+    if(!active(token)||auth.error||!s||s.user.id!==token.userId||!s.access_token)throw Error('sync_session_changed');
+    const response=await c.rpc('sync_progress_v2',{
+      p_version:2,p_action:action,p_epoch:token.epoch||null,...args
+    }).setHeader('Authorization','Bearer '+s.access_token);
+    if(!active(token))throw Error('sync_session_changed');
+    if(response.error)throw response.error;
+    return response.data;
+  }
+  async function fence(c,token,after){
+    const info=await exchange(c,token,'status',{});
+    if(!info||!Number.isSafeInteger(info.head)||info.head<after||typeof info.epoch!=='string'||!info.epoch)
+      throw Error('unsafe_restore');
+    if(token.epoch && token.epoch!==info.epoch) throw Error('generation_changed');
+    token.epoch=info.epoch;
+    return info.head;
+  }
+  function guardedPayload(op,merged){
+    if(op.kind!=='delta')return null;
+    let copy=null;
+    for(const [k,prev] of Object.entries(op.payload.counters)){
+      const now=merged.counters[k];
+      if(!now || ProgressState.sameVal(now.base.clock,prev.base.clock))continue;
+      const diff=op.increments && op.increments[k];
+      if(!Number.isSafeInteger(diff)||diff<0)throw Error('unknown_offline_delta');
+      if(!copy)copy=ProgressState.clone(op.payload);
+      if(diff===0)delete copy.counters[k];
+      else copy.counters[k]={base:{...now.base,deleted:false},writers:{['restored-'+op.opId]:diff}};
+    }
+    return copy;
+  }
+  // Never turn a cumulative writer count into another answer. Resolve only
+  // unacknowledged increments, against the exact server epoch and head.
+  async function reviewOffline(c,token,key,after,merged,pending){
+    const conflicts=pending.filter(op=>op.kind==='delta' && Object.entries(op.payload.counters).some(([k,v])=>{
+      const m=merged.counters[k];
+      return m&&!ProgressState.sameVal(v.base.clock,m.base.clock);
+    }));
+    for(let start=0;start<conflicts.length;start+=200){
+      const part=conflicts.slice(start,start+200);
+      const ids=part.map(op=>op.opId);
+      const known=await exchange(c,token,'known',{p_after:after,p_ops:ids});
+      if(!Array.isArray(known)||known.some(id=>!ids.includes(id)))throw Error('bad_receipts');
+      const updates=[];
+      for(const op of part){
+        if(known.includes(op.opId))continue;
+        const storageKey=key+':reset-recovery:'+op.opId;
+        const raw=JSON.stringify(op);
+        localStorage.setItem(storageKey,raw);
+        if(localStorage.getItem(storageKey)!==raw)throw Error('recovery_not_saved');
+        const payload=guardedPayload(op,merged);
+        validateOpPayload('delta',payload);
+        updates.push({op_id:op.opId,kind:'delta',payload});
+      }
+      if(!updates.length)continue;
+      if(!active(token)||typeof window.confirm!=='function'||!window.confirm(
+        '其他设备已重置学习进度。是否仅保留本机尚未同步的新增计数？取消会暂停同步，保留本机记录。'))
+        throw Error('reset_conflict');
+      let bytes=0,pack=[];
+      for(const op of updates){
+        const n=wireBytes(op.payload);
+        if(n>OP_LIMIT)throw Error('progress_batch_too_large');
+        if(bytes+n>OPS_BATCH_PUSH_MAX_BYTES)break;
+        bytes+=n;pack.push(op);
+      }
+      const ack=await exchange(c,token,'push',{p_after:after,p_ops:pack});
+      if(!ack||!Array.isArray(ack.acked)||!pack.every(o=>ack.acked.includes(o.op_id)))throw Error('incomplete_rpc_ack');
+      // Read back before accounting for the recovered IDs, including on a lost reply.
+      return true;
+    }
+    return false;
+  }
+  // Both inputs include verified remote metadata. An upgrade needs only
+  // the state that is absent from both the remote log and the pending queue.
+  function upgradeRemainder(expected,local){
+    const diff={version:1,cells:{},counters:{}};
+    let changed=false;
+    for(const part of ['cells','counters']){
+      for(const [k,v] of Object.entries(local[part])){
+        if(ProgressState.sameVal(expected[part][k],v))continue;
+        const test={version:1,cells:{},counters:{}};
+        if(expected[part][k])test[part][k]=expected[part][k];
+        ProgressState.mergeMetaInto(test,{[part]:{[k]:v}});
+        if(!ProgressState.sameVal(test[part][k],expected[part][k])){
+          diff[part][k]=ProgressState.clone(v);
+          changed=true;
+        }
+      }
+    }
+    return changed?diff:null;
+  }
   async function runIncrementalSync(token){
     var c = getClient();
     var outbox = getOutboxApi();
@@ -664,20 +815,30 @@
     if(!active(token)) return;
     var scanCursor = (cursor && Number.isSafeInteger(cursor.seq) && cursor.seq >= 0) ? cursor.seq : 0;
     var bootstrapped = !!(cursor && cursor.bootstrapped);
+    var stampKey=nsKey+':verified-epoch', head=0;
+    if(useV2){
+      head=await fence(c,token,scanCursor);
+      const stamp=localStorage.getItem(stampKey);
+      if(stamp!==token.epoch+'@'+scanCursor){
+        scanCursor=0;
+        // Rebuild the local view from the complete server history on upgrade.
+      }
+      if(!bootstrapped)scanCursor=0;
+    }
     var defaultsMigrated = ProgressState.migrate(ProgressState.defaults());
 
     for(var round = 0; round < 32; round++){
       if(!active(token)) return;
       var latestCur = await outbox.getCursor(nsKey);
       if(!active(token)) return;
-      if(latestCur && Number.isSafeInteger(latestCur.seq) && latestCur.seq > scanCursor){
+      if(!useV2 && latestCur && Number.isSafeInteger(latestCur.seq) && latestCur.seq > scanCursor){
         scanCursor = latestCur.seq;
       }
       var pulledMeta = {version:1,cells:{},counters:{}};
       var hasBootstrapOrReplace = false;
-      var pulledOpIds = [];
+      var pulledOpIds = [], recovered=false;
       while(true){
-        var res = await c.from(OPS_TABLE)
+        var res = useV2 ? {data:await exchange(c,token,'pull',{p_after:scanCursor})} : await c.from(OPS_TABLE)
           .select('seq,op_id,kind,payload')
           .eq('user_id', token.userId)
           .gt('seq', scanCursor)
@@ -695,6 +856,15 @@
         if(!batch) throw new Error('invalid_ops_response');
         incrementalMode = 'ops';
         hasUsedOps = true;
+        if(useV2 && batch.length && batch[0].seq>scanCursor+1){
+          var checkpoint=await readSegments(c,token,scanCursor,batch[0].seq-1);
+          if(!active(token)) return;
+          if(checkpoint.cut<batch[0].seq-1) throw Error('checkpoint_gap');
+          ProgressState.mergeMetaInto(pulledMeta,checkpoint.meta);
+          scanCursor=checkpoint.cut;
+          recovered=hasBootstrapOrReplace=true;
+          continue;
+        }
         for(var i = 0; i < batch.length; i++){
           var row = batch[i];
           if(!row || !Number.isSafeInteger(row.seq) || row.seq !== scanCursor + 1 || typeof row.op_id !== 'string' || !row.op_id){
@@ -715,7 +885,7 @@
       }
 
       var legacyMigrated = null;
-      if(!bootstrapped && !hasBootstrapOrReplace){
+      if(!useV2 && !bootstrapped && !hasBootstrapOrReplace){
         var legacyRead = await c.from(TABLE).select('data, updated_at').eq('user_id', token.userId).maybeSingle();
         if(!active(token)) return;
         if(legacyRead && legacyRead.error && !isIncrementalUnavailableError(legacyRead.error)){
@@ -734,14 +904,37 @@
       if(legacyMigrated){
         working = ProgressState.merge(legacyMigrated, working);
       }
-      if(pulledOpIds.length){
+      if(recovered || pulledOpIds.length){
+        if(useV2 && !bootstrapped){
+          // A raw legacy total and the same count represented by writers
+          // have no safe additive interpretation. Hold rather than double it.
+          for(const [k,v] of Object.entries(working._progress.counters)){
+            const remote=pulledMeta.counters[k];
+            if(remote && v.base.value>0 && v.base.value>remote.base.value &&
+               ProgressState.sameVal(v.base.clock,[0,0,'legacy']) &&
+               (Object.keys(remote.writers).length||remote.base.deleted))
+              throw Error('unknown_offline_delta');
+          }
+        }
         ProgressState.mergeMetaInto(working._progress, pulledMeta);
         if(!bootstrapped) ProgressState.mergeMetaInto(remoteOnly._progress, pulledMeta);
         working = ProgressState.materialize(working._progress);
         if(!bootstrapped) remoteOnly = ProgressState.materialize(remoteOnly._progress);
       }
 
-      if(pulledOpIds.length > 0 || legacyMigrated){
+      var checkedIds;
+      if(useV2){
+        head=await fence(c,token,scanCursor);
+        if(scanCursor!==head)throw Error('incomplete_history');
+        const queued=await outbox.list(nsKey);
+        if(!active(token))return;
+        checkedIds=new Set(queued.map(o=>o.opId));
+        if(await reviewOffline(c,token,nsKey,scanCursor,working._progress,queued)){
+          scanCursor=0;continue;
+        }
+        if(!active(token))return;
+      }
+      if(recovered || pulledOpIds.length > 0 || legacyMigrated){
         if(!acceptProgressState(working, { fromCloud: true })) throw new Error('local_persistence_failed');
         await confirmLocalProgress(token);
         if(!active(token)) return;
@@ -769,9 +962,14 @@
         var needLegacySeed = (legacyMigrated && !hasBootstrapPending &&
           !(ProgressState.sameVal ? ProgressState.sameVal(working, defaultsMigrated) : false));
         if((hasUnsyncedPreUpgrade || needLegacySeed) && working._progress){
-          var seed = await outbox.enqueue(nsKey, 'bootstrap', ProgressState.clone ? ProgressState.clone(working._progress) : working._progress);
-          if(!active(token)) return;
-          if(!seed || !seed.opId) throw new Error('bootstrap_not_saved');
+          const extra=useV2 ? upgradeRemainder(expectedFromCloudAndOutbox._progress,working._progress)
+            : ProgressState.clone(working._progress);
+          if(extra){
+            const seed=await outbox.enqueue(nsKey,'bootstrap',extra);
+            if(!active(token))return;
+            if(!seed || !seed.opId)throw Error('bootstrap_not_saved');
+            if(useV2)checkedIds.add(seed.opId);
+          }
         }
         bootstrapped = true;
       }
@@ -780,6 +978,7 @@
       await outbox.setCursor(nsKey, scanCursor, bootstrapped);
       if(!active(token)) return;
 
+      if(useV2)localStorage.setItem(stampKey,token.epoch+'@'+scanCursor);
       var revision = saveRevision;
       await confirmLocalProgress(token);
       if(!active(token)) return;
@@ -802,6 +1001,7 @@
         var chunkBytes = 0;
         for(var pi = 0; pi < pending.length && chunk.length < OPS_BATCH_PUSH; pi++){
           var pItem = pending[pi];
+          if(useV2&&!checkedIds.has(pItem.opId))throw Error('pending_changed');
           var itemBytes = wireBytes(pItem.payload);
           if(itemBytes > OP_LIMIT){
             if(chunk.length) break;
@@ -840,7 +1040,8 @@
             refreshProgressUI();
           }
         }
-        var rpcRes = await pushBatch(c,token,chunk.map(function(o){
+        var rpcRes = useV2 ? {data:await exchange(c,token,'push',{p_after:scanCursor,
+          p_ops:chunk.map(o=>({op_id:o.opId,kind:o.kind,payload:o.payload}))})} : await pushBatch(c,token,chunk.map(function(o){
           return { op_id:o.opId, kind:o.kind, payload:o.payload };
         }));
         if(!active(token)) return;
@@ -876,6 +1077,7 @@
           scanCursor = rdata.max_new_seq;
           await outbox.setCursor(nsKey, scanCursor, bootstrapped);
           if(!active(token)) return;
+          if(useV2)localStorage.setItem(stampKey,token.epoch+'@'+scanCursor);
         } else {
           needsPullBeforeFinish = true;
           break;
@@ -1005,7 +1207,7 @@
     var nextId = nextUser && nextUser.id;
     if(previousId !== nextId || retrySwitch){
       // Persistence keys, queued callbacks and UI learning sessions share this boundary.
-      generation++;
+      generation++; resume=null;
       clearTimeout(pushTimer); pushTimer = null;
       clearTimeout(retryTimer); retryTimer = null;
       syncFlight = null; loadingCloud = false; retryCount = 0;
