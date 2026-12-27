@@ -21,7 +21,7 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 
 ## 已实现的功能
 
-下表依据 **v13.3** 整理（词条与词书数量于 `2026-12-23` 按 `assets/lex-index.*.json` 核对）。详细变更见 [CHANGELOG.md](CHANGELOG.md)。
+当前页面版本为 **v13.4**。2026-12-27 核对了构建清单和词库分片。最近一次维护修复了跨标签页同步、账号切换期间的重置和听写判分问题。详见 [更新记录](CHANGELOG.md)。
 
 | 功能 | 说明 |
 | --- | --- |
@@ -45,7 +45,7 @@ cd ielts-synonym-trainer
 python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 ```
 
-打开 <http://localhost:8000/>，按 `Ctrl+C` 停止服务器。开发与测试时请使用独立浏览器配置文件，避免操作日常学习账号与进度。
+打开 <http://localhost:8000/>，按 `Ctrl+C` 停止服务器。**本地预览仍使用站点的云服务配置。** 请用独立浏览器配置和访客模式预览。测试登录和同步时，请先在隔离副本中切换至独立测试后端，确认连接目标后再使用测试账号。
 
 ## 项目结构
 
@@ -61,10 +61,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory outputs
 | `work/build.js` | 从 `work/template.html` 与 `work/lexicon/` 原子构建 `outputs/`（无 `eval()`、幂等输出、内容哈希资源与 SW 版本）。 |
 | `work/progress-state.js`、`work/progress-runtime.js` | CRDT 进度内核、IndexedDB 增量持久化、账号空间隔离与备份导入导出。 |
 | `work/cloud.js`、`work/supabase-incremental-sync.sql` | Supabase 登录、懒加载 SDK、增量 CRDT Outbox/游标同步协议及服务端迁移 SQL（`user_sync_state`、`user_progress_ops`、`push_progress_ops`）。 |
-| `work/qa-*.js`、`work/e2e-*.js`、`work/run-cdp-e2e.js` | Node QA、规范化词库对拍、模拟云同步、独立无头 CDP 与 Playwright 浏览器回归脚本。 |
+| `work/qa-*.js`、`work/qa-*.cjs`、`work/e2e-*.js`、`work/run-cdp-e2e.js` | Node QA、规范化词库对拍、模拟云同步、独立无头 CDP 与 Playwright 浏览器回归脚本。 |
 | `work/baselines/` | 可复现的性能与存储基线记录（`e527f9a`、`phase2a-idb`、`phase2b-sharding`）。 |
 | `.github/workflows/` | `ci.yml`（Node QA、性能基线、CDP + Playwright E2E）、`pages.yml`（GitHub Pages 部署）、每日一句同步与保活任务。 |
-| `wrangler.jsonc` | Cloudflare Workers Static Assets 部署配置。 |
+| `wrangler.jsonc` | Cloudflare Workers Static Assets 从 `outputs/` 发布主站。 |
 | `robots.txt` | 站点爬虫规则（已屏蔽 Anthropic/Claude 相关爬虫 UA）。 |
 
 ## 构建与验证
@@ -91,17 +91,37 @@ node work/run-cdp-e2e.js
 node work/qa-all.js --auto-browser
 ```
 
-GitHub Actions 工作流 `CI QA & Baseline`（`.github/workflows/ci.yml`）会在推送到 `main` 时自动运行：
+完整浏览器回归需要 Chrome 和可由 Node 解析的 Playwright。缺少 Playwright 时脚本会跳过相关套件，请检查汇总中是否包含 `qa-logout.cjs` 和 7 套 Playwright 测试。
+
+推送到 `main` 或提交面向 `main` 的拉取请求时，[CI QA & Baseline](.github/workflows/ci.yml) 会执行以下检查。
+
 - `Node QA & Build Determinism`（含词库对拍、出题约束、答题事务、CAS 云同步、增量 Outbox、IndexedDB 迁移与构建幂等）
 - `Reproducible Performance & Storage Baseline`
 - `Headless Browser E2E (CDP + Playwright)`（9 套 CDP + 7 套 Playwright 回归）
 
-> 验证边界：自动化测试使用合成数据与模拟服务端，不操作真实账号；双设备真实账号离线同词同步和真机冷/热/离线体验需在实际设备上验收。
+自动化回归使用合成数据和模拟云端。真实设备与独立测试后端的验收范围见 [更新记录](CHANGELOG.md)。
 
 ## 学习数据与云同步
 
-- **本地优先**：未登录时，全部学习进度与自定义词书保存在当前浏览器 IndexedDB 中。建议定期在「统计设置 → 偏好设置 → 账号与备份」导出 JSON 备份。
-- **增量云同步**：登录后数据按账号空间隔离，访客数据不会自动混入账号。服务端迁移脚本 [work/supabase-incremental-sync.sql](work/supabase-incremental-sync.sql) 提供幂等追加日志 `user_progress_ops`、单调序列状态 `user_sync_state` 与 `SECURITY DEFINER` RPC `push_progress_ops(JSONB)`（已启用 RLS，禁止匿名/直接写表）；当服务端尚未执行迁移 SQL 时，客户端会自动安全回退到旧版 `user_data` CAS 协议。
+### 换设备或离线学习
+
+1. 首次使用时先联网打开所需词书，或在词书页缓存全部内置词书。不同域名的浏览器缓存和本地进度相互独立。
+2. 换设备前，在「统计设置 → 偏好设置 → 账号与备份」导出 JSON 备份。登录用户可点「立即同步」，确认同步成功后，再在另一台设备登录同一账号。访客进度不会自动并入账号。
+3. 如果显示保存失败，请保持页面打开并先导出备份。如果本机已保存但云同步失败，请联网后重试。确认数据完整前，请勿清除浏览器数据、重置或反复导入备份。
+
+**导入备份会替换当前学习进度和设置。** 登录后，导入和重置结果可能同步到其他设备。操作前请核对账号，并保留原备份。
+
+### 共用设备与隐私
+
+- 退出登录后页面切回访客进度。浏览器仍保留原账号的本地离线数据。多人共用设备时建议分别使用独立浏览器配置。
+- 自定义词书保存在本机。同一浏览器配置下，同一站点的其他账号和访客也能看到。进度备份不包含自定义词书原文，请另存词书源文件。每本最多 5,000 个有效去重词条。
+- 反馈通过 FormSubmit 转发。页面不会自动附带登录邮箱，联系方式由用户自行填写。
+
+### 同步实现
+
+本机主要使用 IndexedDB，配合本地恢复日志和待上传队列。客户端按序拉取增量记录，重试时复用操作标识。各标签页依据自己已读取的进度决定从哪里继续同步。
+
+[增量迁移脚本](work/supabase-incremental-sync.sql) 定义了操作日志 `user_progress_ops`、序列状态 `user_sync_state` 和写入函数 `push_progress_ops`。旧表 `user_data` 用于历史进度迁移和兼容。仅在尚未使用增量同步且满足兼容条件时，客户端才可使用旧协议。权限错误和异常响应不会触发无条件覆盖。
 
 ## 新东方雅思乱序版词书
 
