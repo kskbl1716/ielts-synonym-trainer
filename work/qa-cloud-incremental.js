@@ -57,17 +57,21 @@ function createIncrementalServer(seed) {
       const srv = this;
       return {
         auth: {
-          getSession: () => Promise.resolve({ data: { session: null } }),
+          getSession: async () => ({data:{session:uidBox.current ? {
+            user:{id:uidBox.current},access_token:'test-'+uidBox.current
+          } : null}}),
           onAuthStateChange: () => {}
         },
-        rpc: async (fnName, params) => {
+        rpc: (fnName, params) => ({setHeader: async (header,value) => {
+          assert.equal(header,'Authorization');
+          assert.equal(value,'Bearer test-'+uidBox.current);
+          const uid=uidBox.current;
           srv.requests.push({ kind: 'rpc', fnName, params: clone(params), userId: uidBox.current });
           if (srv.gate) await srv.gate({ kind: 'rpc', fnName, userId: uidBox.current, params });
           if (srv.fail) return { error: { code: 'NETWORK', message: 'Failed to fetch' } };
           if (srv.schemaMissingOps) return { error: { code: 'PGRST202', message: 'Could not find the function public.' + fnName + ' in the schema cache' } };
           if (srv.denyOps) return { error: { code: '42501', message: 'permission denied' } };
           if (fnName !== 'push_progress_ops') return { error: { code: 'PGRST202', message: 'unknown rpc' } };
-          const uid = uidBox.current;
           if (!uid) return { error: { code: '42501', message: 'not_authenticated' } };
           const list = srv.opsByUser.get(uid) || [];
           let headSeq = list.length ? list[list.length - 1].seq : 0;
@@ -98,7 +102,7 @@ function createIncrementalServer(seed) {
             return { error: { code: 'NETWORK', message: 'network drop after commit' } };
           }
           return { data: { head_seq: headSeq, min_new_seq: minNew, max_new_seq: maxNew, acked }, error: null };
-        },
+        }}),
         from: (table) => {
           const req = { kind: 'read', table, filters: {}, _gt: null, _limit: 1000, _orderAsc: true };
           const runQuery = async () => {
@@ -115,7 +119,8 @@ function createIncrementalServer(seed) {
                 srv.malformedOpNext = false;
                 return { data: [{ seq: 1, op_id: 'bad-op', kind: 'delta', payload: { cells: { '["bad"]': { value: 1, clock: [1, 0, 'x'] } }, counters: {} } }], error: null };
               }
-              const list = (srv.opsByUser.get(uid) || []).filter(r => req._gt === null ? true : r.seq > req._gt);
+              const list = (srv.opsByUser.get(uid) || []).filter(r =>
+                req._gt === null || r.seq > req._gt);
               list.sort((a, b) => req._orderAsc ? (a.seq - b.seq) : (b.seq - a.seq));
               return { data: clone(list.slice(0, req._limit)), error: null };
             }
@@ -143,7 +148,7 @@ function createIncrementalServer(seed) {
             insert(payload) { req.kind = 'insert'; req.payload = clone(payload); return q; },
             then(res, rej) { return runQuery().then(res, rej); }
           };
-          return q;
+          return { select:q.select, update:q.update, insert:q.insert };
         }
       };
     }
@@ -303,6 +308,48 @@ async function main() {
     assert.equal(pendingAfter.length, 0);
   });
 
+  await check('SDK-select-before-filter-drains-v6-snapshot-and-offline-edit',async()=>{
+    const srv=createIncrementalServer(), d=createHarness(srv);
+    d.auth('A');
+    const pending=()=>d.ctx.window.__ieltsSyncOutbox.list('ielts-syn-trainer-v1:user:A');
+    d.edit(s=>{s.stats.delve={seen:1,correct:1,wrong:0};});
+    srv.legacyRows.set('A',{data:clone(d.state),updated_at:new Date().toISOString()});
+    d.edit(s=>{s.stats.delve.seen++;s.stats.delve.wrong++;});
+    const before=await pending();
+    assert.equal(before.length,2);
+    srv.pushDropAfterCommit=true;
+    assert.equal(await d.sync(),false);
+    assert.equal(d.a.get().mode,'ops');
+    const retained=await pending();
+    assert(before.every(o=>retained.some(r=>r.opId===o.opId)));
+    assert.equal(await d.sync(),true);
+    assert.equal((await pending()).length,0);
+    const fresh=createHarness(srv);fresh.auth('A');
+    assert.equal(await fresh.sync(),true);
+    assert.equal(fresh.state.stats.delve.seen,2);
+    assert.equal(fresh.state.stats.delve.correct,1);
+    assert.equal(fresh.state.stats.delve.wrong,1);
+  });
+
+  await check('legacy-CAS-only-ack-covered-edits',async()=>{
+    const srv=createIncrementalServer(), d=createHarness(srv);
+    srv.schemaMissingOps=true;
+    d.auth('A');
+    const pending=()=>d.ctx.window.__ieltsSyncOutbox.list('ielts-syn-trainer-v1:user:A');
+    d.edit(s=>{s.stats.delve={seen:1,correct:1,wrong:0};});
+    srv.gate=async r=>{
+      if(r.kind==='insert') d.edit(s=>{s.stats.delve.seen++;s.stats.delve.correct++;});
+      if(r.kind==='update') throw Error('offline');
+    };
+    assert.equal(await d.sync(),false);
+    assert.equal(srv.legacyRows.get('A').data.stats.delve.seen,1);
+    assert.equal((await pending()).length,1);
+    srv.gate=null;
+    assert.equal(await d.sync(),true);
+    assert.equal((await pending()).length,0);
+    assert.equal(srv.legacyRows.get('A').data.stats.delve.seen,2);
+  });
+
   // 4. Interleaved concurrent push detects min_new_seq gap and pulls skipped op
   await check('4-concurrent-push-interleaving-never-skips-seq', async () => {
     const srv = createIncrementalServer();
@@ -437,6 +484,8 @@ async function main() {
     assert.equal(await hFallback.sync(), true);
     assert(fallbackSrv.legacyRows.get('A').data.wordbook.includes('cas-edit'));
 
+    assert.equal((await hFallback.ctx.window.__ieltsSyncOutbox.list('ielts-syn-trainer-v1:user:A')).length,0);
+
     // Permission denied must NEVER fallback to user_data and must retain outbox ops
     const deniedSrv = createIncrementalServer();
     deniedSrv.denyOps = true;
@@ -548,11 +597,11 @@ async function main() {
     srvPartial.createClient = (uidBox) => {
       const c = origCreate(uidBox);
       const origRpc = c.rpc;
-      c.rpc = async (fn, params) => {
-        const res = await origRpc(fn, params);
+      c.rpc = (fn, params) => ({setHeader:async (...args) => {
+        const res = await origRpc(fn, params).setHeader(...args);
         if (res && res.data && Array.isArray(res.data.acked)) res.data.acked = [];
         return res;
-      };
+      }});
       return c;
     };
     const hPartial = createHarness(srvPartial);
@@ -619,6 +668,226 @@ async function main() {
     freshDev.auth('A');
     assert.equal(await freshDev.sync(), true);
     assert.deepEqual(freshDev.state.wordbook, []);
+  });
+
+  await check('14-failed-progress-commit-blocks-ack-and-cursor-until-replay',async()=>{
+    const seed=P.migrate({...P.defaults(),stats:{delve:{seen:4,correct:3,wrong:1}}});
+    const srv=createIncrementalServer({ops:{A:[{seq:1,op_id:'first',kind:'bootstrap',payload:seed._progress}]}});
+    const dev=createHarness(srv);
+    dev.auth('A');
+    const ob=dev.win.__ieltsSyncOutbox,ack=ob.ack,key='ielts-syn-trainer-v1:user:A';
+    let acknowledgements=0;
+    ob.ack=async (...args)=>{acknowledgements++;return ack(...args);};
+    ob.flush=async()=>{if(dev.state.stats.delve) throw Error('transaction aborted');};
+    assert.equal(await dev.sync(),false);
+    assert.equal(acknowledgements,0);
+    assert.equal((await ob.getCursor(key)).seq,0);
+    ob.flush=async()=>{};
+    assert.equal(await dev.sync(),true);
+    assert.equal(dev.state.stats.delve.seen,4);
+    assert.equal((await ob.getCursor(key)).seq,1);
+    assert.equal(acknowledgements,1);
+  });
+
+  await check('15-atomic-large-replace-retry-and-followup',async()=>{
+    const srv=createIncrementalServer(), dev=createHarness(srv);
+    const key='ielts-syn-trainer-v1:user:A', ob=dev.win.__ieltsSyncOutbox;
+    dev.auth('A');
+    const snapshot=P.defaults();
+    for(let i=0;i<8000;i++) snapshot.stats['词汇'+i+'字'.repeat(20)]={seen:5,correct:3,wrong:2};
+    assert(dev.replace(snapshot));
+    const parent=(await ob.list(key))[0];
+    assert(Buffer.byteLength(JSON.stringify(parent.payload))>4194304);
+    srv.pushDropAfterCommit=true;
+    assert.equal(await dev.sync(),false);
+    assert((await ob.list(key)).some(op=>op.opId===parent.opId));
+    const first=srv.opsByUser.get('A')[0].op_id;
+    assert.notEqual(first,parent.opId);
+    const rows=srv.opsByUser.get('A');
+    assert.equal(rows.at(-1).op_id,parent.opId);
+    assert.equal(srv.requests.filter(r=>r.kind==='rpc').length,1);
+    dev.edit(s=>{s.wordbook.push('later');});
+    assert.equal(await dev.sync(),true);
+    assert.equal((await ob.list(key)).length,0);
+    const calls=srv.requests.filter(r=>r.kind==='rpc');
+    assert(!calls.slice(1).some(r=>r.params.p_ops.some(o=>o.op_id===first)));
+    for(const call of calls){
+      let bytes=0;
+      for(const op of call.params.p_ops){
+        const size=Buffer.byteLength(JSON.stringify(op.payload).replace(/[:,]/g,'$& '));
+        assert(size<=4194304);bytes+=size;
+      }
+      assert(bytes<=8388608);
+    }
+    const reader=createHarness(srv);reader.auth('A');
+    assert.equal(await reader.sync(),true);
+    assert.deepEqual(clone(reader.state.stats),snapshot.stats);
+    assert(reader.state.wordbook.includes('later'));
+  });
+
+  await check('16-bootstrap-storage-failure-does-not-confirm-cursor',async()=>{
+    const key='ielts-syn-trainer-v1:user:A',srv=createIncrementalServer();
+    const dev=createHarness(srv,{[key]:JSON.stringify({...P.defaults(),wordbook:['preupgrade']})});
+    dev.auth('A');
+    const ob=dev.win.__ieltsSyncOutbox,set=dev.ls.setItem;
+    dev.ls.setItem=function(k,v){if(k.endsWith(':sync-outbox'))throw Error('quota');return set.call(this,k,v);};
+    assert.equal(await dev.sync(),false);
+    assert.equal((await ob.getCursor(key)).bootstrapped,false);
+    assert.equal((await ob.list(key)).length,0);
+    dev.ls.setItem=set;
+    assert.equal(await dev.sync(),true);
+    assert.equal(srv.opsByUser.get('A').length,1);
+  });
+
+  await check('17-legacy-replace-merges-unseen-same-word-journal',async()=>{
+    const key='ielts-syn-trainer-v1:user:A',base=P.migrate({...P.defaults(),stats:{word:{seen:10,correct:8,wrong:2}}});
+    const dev=createHarness(createIncrementalServer(),{[key]:JSON.stringify(base)});
+    dev.auth('A');
+    const next=clone(base);next.stats.word.seen++;next.stats.word.wrong++;
+    dev.ls.setItem(key+':journal:peer',JSON.stringify(P.commit(base,next,'peer',10)));
+    assert(dev.replace(base));
+    assert.deepEqual(clone(dev.state.stats.word),next.stats.word);
+    assert.equal(await dev.sync(),true);
+    assert.deepEqual(clone(dev.state.stats.word),next.stats.word);
+  });
+
+  await check('18-gap-and-ack-abort-retain-sync-state',async()=>{
+    const key='ielts-syn-trainer-v1:user:A', srv=createIncrementalServer();
+    const dev=createHarness(srv);dev.auth('A');
+    const ob=dev.win.__ieltsSyncOutbox;
+    srv.opsByUser.set('A',[{seq:2,op_id:'gap',kind:'delta',payload:P.migrate(P.defaults())._progress}]);
+    assert.equal(await dev.sync(),false);
+    assert.equal((await ob.getCursor(key)).seq,0);
+    srv.opsByUser.set('A',[]);
+    dev.edit(s=>{s.stats.x={seen:1,correct:1,wrong:0};});
+    const ack=ob.ack;
+    ob.ack=async()=>{throw Error('abort');};
+    assert.equal(await dev.sync(),false);
+    assert.equal((await ob.getCursor(key)).seq,0);
+    assert.equal(dev.ls.getItem('ielts-lastsync:user:A'),null);
+    assert.equal((await ob.list(key)).length,1);
+    ob.ack=ack;
+    assert.equal(await dev.sync(),true);
+    assert.equal(dev.state.stats.x.seen,1);
+    assert.equal(srv.opsByUser.get('A').length,1);
+  });
+
+  await check('19-indivisible-entry-retained-without-starving-later-edits',async()=>{
+    const key='ielts-syn-trainer-v1:user:A',srv=createIncrementalServer();
+    const dev=createHarness(srv);dev.auth('A');
+    assert.equal(await dev.sync(),true);
+    function attachCard(device){
+      const card={innerHTML:''};
+      device.ctx.document.getElementById=id=>id==='cloud-card'?card:null;
+      return card;
+    }
+    const card=attachCard(dev);
+    const ob=dev.win.__ieltsSyncOutbox;
+    const counter={base:{clock:[1,0,'x'],value:1},writers:{['x'.repeat(4194304)]:1}};
+    const huge=await ob.enqueue(key,'delta',{version:1,cells:{},counters:{'["stats","huge","seen"]':counter}});
+    dev.edit(s=>{s.wordbook.push('small');});
+    assert.equal(await dev.sync(),false);
+    const pending=await ob.list(key);
+    assert.equal(pending.length,1);
+    assert.equal(pending[0].opId,huge.opId);
+    assert.equal(srv.opsByUser.get('A').length,1);
+    assert(JSON.stringify(srv.opsByUser.get('A')[0].payload).includes('small'));
+    const warning=/超过云端单次保存上限/;
+    assert.match(card.innerHTML,warning);
+    dev.auth(null);assert.doesNotMatch(card.innerHTML,warning);
+    dev.auth('B');assert.doesNotMatch(card.innerHTML,warning);
+    const reopened=createHarness(srv,Object.fromEntries(dev.ls._raw));
+    const restored=attachCard(reopened);
+    reopened.auth('A');assert.match(restored.innerHTML,warning);
+    srv.fail=true;assert.equal(await reopened.sync(),false);
+    assert.match(restored.innerHTML,warning);
+    srv.fail=false;
+    // Simulate the operation having been acknowledged by a second tab.
+    await reopened.win.__ieltsSyncOutbox.ack(key,[huge.opId]);
+    assert(await reopened.sync());assert.doesNotMatch(restored.innerHTML,warning);
+  });
+
+  await check('20-durable-local-edit-with-failed-outbox-survives-reload',async()=>{
+    for(const mode of ['answer','replace']){
+      const srv=createIncrementalServer(),dev=createHarness(srv);
+      dev.auth('A');assert(await dev.sync());
+      const set=dev.ls.setItem;
+      dev.ls.setItem=function(k,v){
+        if(k.endsWith(':sync-outbox'))throw Error('quota');
+        return set.call(this,k,v);
+      };
+      const stats={word:{seen:1,correct:1,wrong:0}};
+      assert.equal(mode==='answer'?dev.edit(s=>{s.stats=stats;}):dev.replace({...P.defaults(),stats}),false);
+      const disk={};
+      for(let i=0;i<dev.ls.length;i++){const k=dev.ls.key(i);disk[k]=dev.ls.getItem(k);}
+      const restarted=createHarness(srv,disk);restarted.auth('A');
+      assert.equal(restarted.state.stats.word.seen,1);
+      srv.pushDropAfterCommit=true;
+      assert.equal(await restarted.sync(),false);
+      assert(await restarted.sync());
+      const reader=createHarness(srv);reader.auth('A');assert(await reader.sync());
+      assert.deepEqual(clone(reader.state.stats),stats);
+      assert.equal(srv.opsByUser.get('A').length,1);
+    }
+  });
+
+  await check('21-session-switch-during-upload-cannot-write-to-next-user',async()=>{
+    const srv=createIncrementalServer(),dev=createHarness(srv);
+    dev.auth('A');assert(await dev.sync());
+    dev.edit(s=>s.wordbook.push('only-a'));
+    srv.gate=async req=>{if(req.kind==='rpc')dev.auth('B');};
+    assert.equal(await dev.sync(),false);
+    assert(!srv.opsByUser.get('B')?.length);
+    srv.gate=null;
+    assert(await dev.sync());
+    assert(!dev.state.wordbook.includes('only-a'));
+    dev.auth('A');assert(await dev.sync());
+    assert.equal(srv.opsByUser.get('A').length,1);
+  });
+
+  await check('22-quota-does-not-delete-the-last-durable-journal',async()=>{
+    const key='ielts-syn-trainer-v1:user:A:journal:peer';
+    const raw=JSON.stringify({...P.defaults(),wordbook:['saved']});
+    const dev=createHarness(createIncrementalServer(),{[key]:raw});
+    dev.auth('A');
+    const set=dev.ls.setItem;
+    dev.ls.setItem=function(k,v){
+      if(!k.includes(':pending-sync:'))throw Error('quota');
+      set.call(this,k,v);
+    };
+    assert.equal(dev.edit(s=>s.wordbook.push('new')),false);
+    assert.equal(dev.ls.getItem(key),raw);
+    dev.ls.setItem=set;
+    assert(await dev.sync());
+    assert.deepEqual(clone(dev.state.wordbook).sort(),['new','saved']);
+  });
+
+  await check('23-failed-local-write-during-pull-is-retried-exactly-once',async()=>{
+    for(const persistFailure of [false,true]){
+      const srv=createIncrementalServer(),dev=createHarness(srv),peer=createHarness(srv);
+      dev.auth('A');assert(await dev.sync());
+      peer.auth('A');peer.edit(s=>s.wordbook.push('peer'));assert(await peer.sync());
+      const set=dev.ls.setItem;
+      let failed=false;
+      srv.gate=async req=>{
+        if(failed || req.table!=='user_progress_ops')return;
+        dev.ls.setItem=()=>{throw Error('quota');};
+        failed=dev.edit(s=>{s.stats.word={seen:1,correct:1,wrong:0};})===false;
+        if(!persistFailure)dev.ls.setItem=set;
+      };
+      const first=await dev.sync();
+      assert(failed);
+      if(persistFailure){
+        assert.equal(first,false);
+        assert.equal((await dev.win.__ieltsSyncOutbox.getCursor('ielts-syn-trainer-v1:user:A')).seq,0);
+      }
+      dev.ls.setItem=set;srv.gate=null;
+      assert(await dev.sync());assert(await dev.sync());
+      assert(dev.state.wordbook.includes('peer'));
+      const reader=createHarness(srv);reader.auth('A');assert(await reader.sync());
+      assert.deepEqual(reader.state.stats.word,{seen:1,correct:1,wrong:0});
+      assert.equal(srv.opsByUser.get('A').length,2);
+    }
   });
 
   console.log('PASS qa-cloud-incremental ' + JSON.stringify({ passed: checks.length, checks }));

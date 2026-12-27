@@ -93,8 +93,13 @@ const PRELOAD_MOCK_SCRIPT = `
           signOut() { const m = loadMock(); m.session = null; saveMock(m); authListeners.forEach(fn => fn('SIGNED_OUT', null)); return Promise.resolve({}); }
         },
         rpc(fnName, params) {
-          return Promise.resolve().then(() => {
+          // Match the SDK builder and require the verified session on each push.
+          return { async setHeader(name, value) {
             const m = loadMock();
+            if (!m.session || !m.session.access_token || name !== 'Authorization' ||
+                value !== 'Bearer ' + m.session.access_token) {
+              throw new Error('Missing or mismatched upload session');
+            }
             if (m.offline) return { error: { code: 'NETWORK', message: 'Failed to fetch' } };
             if (fnName !== 'push_progress_ops') return { error: { code: 'PGRST202', message: 'unknown rpc' } };
             let head = m.ops.length ? m.ops[m.ops.length - 1].seq : 0;
@@ -112,7 +117,7 @@ const PRELOAD_MOCK_SCRIPT = `
             }
             saveMock(m);
             return { data: { head_seq: head, min_new_seq: minNew, max_new_seq: maxNew, acked }, error: null };
-          });
+          } };
         },
         from(table) {
           const req = { table, kind: 'read', userId: null, gtSeq: null, limit: 1000, asc: true };
@@ -136,7 +141,7 @@ const PRELOAD_MOCK_SCRIPT = `
             maybeSingle() { return run(); },
             then(res, rej) { return run().then(res, rej); }
           };
-          return q;
+          return { select: q.select };
         }
       };
     }
@@ -200,7 +205,7 @@ async function waitUntilSynced(cdp, targetSeq) {
   await cdp.navigate('http://localhost:8000/');
   await cdp.eval(`(() => {
     window.__cdpCloudMock.reset({
-      session: { user: { id: 'u-inc-1', email: 'u1@example.invalid' } },
+      session: { access_token: 'synthetic-session', user: { id: 'u-inc-1', email: 'u1@example.invalid' } },
       legacy: {
         stats: { delve: { seen: 3, correct: 3, wrong: 0 } },
         daily: { date: '2026-12-13', count: 3 },

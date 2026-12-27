@@ -15,4 +15,42 @@ ok('bad fields and metadata cannot bypass structure validation',()=>{for(const p
 ok('invalid calendar dates rejected',()=>{for(const d of ['2026-99-99','2026-02-30','2025-02-29']){const s=P.defaults();s.daily.date=d;assert.throws(()=>P.validate(s));}const s=P.defaults();s.daily.date='2024-02-29';assert.equal(P.validate(s).daily.date,'2024-02-29');});
 ok('counter overflow rejected before rendering',()=>{let s=P.migrate(answer(P.defaults(),'thesis'));s._progress.counters['["stats","thesis","seen"]'].writers={x:Number.MAX_SAFE_INTEGER};assert.throws(()=>P.migrate(s));});
 ok('backup roundtrip retains metadata and merge invariants',()=>{const a=P.commit(P.defaults(),answer(P.defaults(),'prototype'),'a',30);assert.deepEqual(P.migrate(P.validate(JSON.parse(JSON.stringify(a)))),a);});
+ok('unchanged replacement keeps same-word peer edits exactly once',()=>{
+  const seed=P.commit(P.defaults(),answer(P.defaults(),'word'),'a',1);
+  const snap=P.commit(seed,copy(seed),'a',2,{replace:true});
+  const peer=P.commit(seed,answer(seed,'word'),'b',3);
+  assert.equal(P.merge(P.merge(snap,peer),peer).stats.word.seen,2);
+});
+ok('a reset backup copied onto a fresh device retains its deletions',()=>{
+  const seed=P.commit(P.defaults(),answer(P.defaults(),'word'),'a',1);
+  const reset=P.commit(seed,P.defaults(),'a',2,{replace:true});
+  const fresh=P.commit(P.defaults(),copy(reset),'b',3,{replace:true});
+  assert.equal(P.merge(fresh,seed).stats.word,undefined);
+});
+ok('replace all related counts together even when one field is unchanged',()=>{
+  const date='2026-10-25';
+  const seed=P.migrate({...P.defaults(),stats:{word:{seen:10,correct:8,wrong:2}},
+    dayStats:{[date]:{n:10,c:8,w:2}}});
+  const backup={...P.defaults(),stats:{word:{seen:9,correct:8,wrong:1}},
+    dayStats:{[date]:{n:9,c:8,w:1}}};
+  const restored=P.commit(seed,backup,'a',20,{replace:true});
+  const edited=answer(seed,'word');
+  edited.dayStats[date]={n:11,c:9,w:2};
+  const peer=P.commit(seed,edited,'b',30);
+  for(const result of [P.merge(peer,restored),P.merge(restored,peer)]){
+    assert.deepEqual(result.stats.word,backup.stats.word);
+    assert.deepEqual(result.dayStats[date],backup.dayStats[date]);
+    const later=P.commit(result,answer(result,'word'),'b',40);
+    assert.deepEqual(P.merge(later,peer).stats.word,{seen:10,correct:9,wrong:1});
+  }
+});
+ok('equal totals with changed writer history replace the entire word',()=>{
+  const base=P.migrate({...P.defaults(),stats:{word:{seen:1,correct:1,wrong:0}}});
+  const backup=copy(base);
+  const counter=backup._progress.counters['["stats","word","correct"]'];
+  counter.base.value=0;counter.writers={old:1};
+  const restored=P.commit(base,backup,'owner',10,{replace:true});
+  const peer=P.commit(base,answer(base,'word'),'peer',11);
+  assert.deepEqual(P.merge(restored,peer).stats.word,backup.stats.word);
+});
 console.log(JSON.stringify({checks}));

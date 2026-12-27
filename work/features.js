@@ -162,6 +162,8 @@ function openLearnSideDetail(word, triggerEl){
 }
 var _wmLastFocus = null;
 function openWordDetail(word){
+  if(window.__progressLocked) return;
+  const identity = progressIdentity;
   const modalEl = $('#word-modal');
   if(modalEl && modalEl.classList.contains('hidden')){
     _wmLastFocus = document.activeElement || null;
@@ -181,7 +183,7 @@ function openWordDetail(word){
       ensureWordLoaded(word),
       typeof ensureDictLoaded === 'function' ? ensureDictLoaded() : Promise.resolve({ok:true})
     ]).then(([wr, dr])=>{
-      if($('#word-modal').classList.contains('hidden') || _modalTargetWord !== word) return;
+      if(identity !== progressIdentity || $('#word-modal').classList.contains('hidden') || _modalTargetWord !== word) return;
       _modalLoadedWord = word;
       if(Object.prototype.hasOwnProperty.call(WORDS_BY_W, word) || dictOf(word)){
         openWordDetail(word);
@@ -190,7 +192,7 @@ function openWordDetail(word){
         $('#wm-body').innerHTML = '<div class="wm-sec"><div class="wm-note">'+(offline ? '⚠️ 当前处于离线状态且该词所在词书或词典尚未缓存，请联网后再试。' : '暂未收录该词条的详细释义。')+'</div></div>';
       }
     }).catch(()=>{
-      if($('#word-modal').classList.contains('hidden') || _modalTargetWord !== word) return;
+      if(identity !== progressIdentity || $('#word-modal').classList.contains('hidden') || _modalTargetWord !== word) return;
       _modalLoadedWord = word;
       $('#wm-body').innerHTML = '<div class="wm-sec"><div class="wm-note">⚠️ 词条加载失败，请检查网络后重试。</div></div>';
     });
@@ -387,6 +389,7 @@ $('#flash-back').addEventListener('click', e=>{
 
 /* ================= v2: 进度备份（导出/导入） ================= */
 function exportProgress(){
+  if(window.__progressLocked) return;
   const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
   const a = document.createElement('a');
   const d = new Date(), pad = n=>String(n).padStart(2,'0');
@@ -403,7 +406,7 @@ function importProgress(file){
   reader.onerror = ()=>toast('导入失败：无法读取文件，原进度已保留');
   reader.onload = async ()=>{
     if(window.__ieltsStorageReady) await window.__ieltsStorageReady;
-    if(DB_KEY!==namespace||progressNamespaceGeneration!==generation){toast('导入已取消：账号已切换，请重新选择备份');return;}
+    if(window.__progressLocked||DB_KEY!==namespace||progressNamespaceGeneration!==generation){toast('导入已取消：账号已切换，请重新选择备份');return;}
     try{
       const candidate=ProgressState.validate(JSON.parse(reader.result));
       // Validation and the single durable replacement happen before UI/state changes.
@@ -564,9 +567,44 @@ function defaultSettings(){ return { voice:'auto', rate:0.85, theme:'dark', font
 function sett(){ if(!state.settings || typeof state.settings!=='object') state.settings = defaultSettings(); return state.settings; }
 function saveSett(patch){ state.settings = Object.assign(sett(), patch||{}); saveState(); applyAppearance(); renderSettings(); scheduleReminder(); }
 /* v11.5 P5: 每日提醒（前台 Notification；页面打开时到点触发，浏览器会节流后台标签页定时器） */
+var progressIdentity = 0;
+function resetProgressUI(){
+  progressIdentity++;
+  clearTimeout(scheduleReminder._t);
+  scheduleReminder._t = null;
+  _modalTargetWord = _modalLoadedWord = '';
+  _wmLastFocus = null;
+  closeWordDetail();
+  closeLearnSideDetail(false);
+  closeBookSideDetail(false);
+  if(typeof window.closeCmdPalette === 'function') window.closeCmdPalette(false);
+  const feedback = $('#feedback-panel');
+  if(feedback) feedback.remove();
+  _bookDetailGen++;
+  curBookId = null;
+  curBookQuery = '';
+  const detail = $('#books-detail');
+  if(detail){
+    showBookShelf();
+    detail.textContent = '';
+    if(location.hash.startsWith('#/book/')) history.replaceState(null, '', '#/books');
+  }
+  clearTimeout(_learnSearchTimer);
+  learnQuery = '';
+  const search = $('#learn-search');
+  if(search) search.value = '';
+  for(const id of ['wm-word-head','wm-body','wm-wb','wm-star','dp-head','dp-body','dp-wb','dp-star',
+                   'bdp-head','bdp-body','bdp-wb','bdp-star','cmd-list']){
+    const el = document.getElementById(id);
+    if(el){ el.textContent = ''; delete el.dataset.w; }
+  }
+  const input = $('#cmd-input');
+  if(input) input.value = '';
+}
 function scheduleReminder(){
   if(scheduleReminder._t) clearTimeout(scheduleReminder._t);
-  if(!('Notification' in window)) return;
+  if(window.__progressLocked || !('Notification' in window)) return;
+  const identity = progressIdentity;
   const s = sett();
   if(!s.remindOn || Notification.permission !== 'granted') return;
   const now = new Date();
@@ -574,6 +612,7 @@ function scheduleReminder(){
   const target = new Date(now); target.setHours(parts[0]||20, parts[1]||0, 0, 0);
   if(target <= now) target.setDate(target.getDate() + 1);
   scheduleReminder._t = setTimeout(()=>{
+    if(window.__progressLocked || identity !== progressIdentity) return;
     let due = 0;
     try { due = (typeof dueWords==='function') ? dueWords().length : 0; } catch(e){}
     try { new Notification('📚 每日复习提醒', { body: due ? '今天有 '+due+' 个词待复习，点开继续学习！' : '今日待复习已清空，继续保持！' }); } catch(e){}
@@ -908,6 +947,8 @@ function renderFeedbackPanel(){
   if(fbc) fbc.addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)) submitFeedback(); });
 }
 function submitFeedback(){
+  if(window.__progressLocked) return;
+  const identity = progressIdentity;
   const contentEl = $('#fb-content'), typeEl = $('#fb-type'), contactEl = $('#fb-contact'), st = $('#fb-status');
   const content = contentEl ? contentEl.value : '';
   const type = typeEl ? typeEl.value : '其他';
@@ -936,6 +977,7 @@ function submitFeedback(){
   fetch('https://formsubmit.co/ajax/'+FEEDBACK_EMAIL,{method:'POST',body:body})
     .then(r=>r.json().catch(()=>({})))
     .then(res=>{
+      if(identity !== progressIdentity || window.__progressLocked) return;
       if(btn){ btn.disabled=false; btn.textContent='📨 发送反馈'; }
       if(res && (res.success==='true' || res.success===true)){
         setSt('✅ 发送成功！感谢你的反馈 💚','ok');
@@ -946,6 +988,7 @@ function submitFeedback(){
       }
     })
     .catch(()=>{
+      if(identity !== progressIdentity || window.__progressLocked) return;
       if(btn){ btn.disabled=false; btn.textContent='📨 发送反馈'; }
       setSt('⚠️ 网络发送失败，请用邮件直发','bad',mailto);
     });
@@ -2605,6 +2648,7 @@ renderSettings = function(){
 
 /* ---- D. 导出图片 / 打印 PDF（学习小结） ---- */
 function exportImage(){
+  if(window.__progressLocked) return;
   const t = todayStr();
   const ds = dayStatsStore()[t] || {n:0,c:0,w:0};
   const acc = ds.n ? Math.round(ds.c/ds.n*100) : 0;
@@ -2643,6 +2687,7 @@ function exportImage(){
   toast('已导出学习小结图片 ✅');
 }
 function exportPDF(){
+  if(window.__progressLocked) return;
   const t = todayStr();
   const ds = dayStatsStore()[t] || {n:0,c:0,w:0};
   const acc = ds.n ? Math.round(ds.c/ds.n*100) : 0;

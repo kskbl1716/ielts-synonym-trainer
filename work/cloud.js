@@ -180,6 +180,21 @@
     var activeTab = v.querySelector('#settings-tabs .set-tab.active');
     if(activeTab && activeTab.dataset.setTab !== 'data') card.classList.add('hidden');
   }
+  // UI hint only. The outbox remains the source of truth for sync.
+  var sizeWarnings = new Set();
+  function sizeWarningKey(){ return 'ielts-sync-oversize:user:' + sessionUser.id; }
+  function setSizeWarning(show){
+    var key = sizeWarningKey();
+    if(show) sizeWarnings.add(key); else sizeWarnings.delete(key);
+    try{
+      if(show) localStorage.setItem(key,'1'); else localStorage.removeItem(key);
+    }catch(e){ /* Keep the warning in memory when storage is full. */ }
+  }
+  function hasSizeWarning(){
+    var key = sizeWarningKey();
+    try{ if(localStorage.getItem(key) === '1') return true; }catch(e){}
+    return sizeWarnings.has(key);
+  }
   function renderCloudCard(){
     var card = document.getElementById('cloud-card');
     if(!card) return;
@@ -202,9 +217,12 @@
     var syncInfo = '<div class="cc-row"><span>🔄 ' + (loadingCloud ? '正在同步' : (dirty && !dirtyInitialProbe) ? '有本机修改待同步' : '上次同步：<b>' + (lastSyncText() || '尚未同步') + '</b>') + '</span><button class="btn btn-ghost btn-sm" id="cc-sync" type="button">立即同步</button></div>';
     var html = '';
     if(sessionUser){
-      html = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">只同步当前账号的进度。未登录时的本机数据单独保留；退出后可查看和导出。清缓存前请确认同步成功或导出备份。</div>' + syncInfo;
+      html = '<div class="cc-row"><span>☁️ 已登录：<b>' + esc(sessionUser.email || sessionUser.id) + '</b></span><button class="btn btn-ghost btn-sm" id="cc-logout" type="button">退出登录</button></div><div class="cc-sub">学习进度按账号分开保存。自定义词书在此浏览器内共享。清缓存前请确认同步成功或导出备份。</div>' + syncInfo;
+      if(hasSizeWarning()){
+        html += '<div class="cc-sub" role="alert">⚠️ 有进度超过云端单次保存上限，尚未上传。请先导出进度备份，暂时不要清除浏览器数据。</div>';
+      }
     } else {
-      html = '<div class="cc-row"><span>☁️ 未登录（数据仅存本机）</span><button class="btn btn-primary btn-sm" id="cc-login" type="button">登录 / 注册</button></div><div class="cc-sub">登录后进度自动云端备份，换设备不丢失。</div>';
+      html = '<div class="cc-row"><span>☁️ 未登录（数据仅存本机）</span><button class="btn btn-primary btn-sm" id="cc-login" type="button">登录 / 注册</button></div><div class="cc-sub">登录后可同步学习进度。换设备前请确认同步成功。</div>';
     }
     /* 2026-09-30：后端不可达时把「云端备份」的承诺说清楚，别让用户以为已经备份了 */
     if(cloudUp === false){
@@ -254,9 +272,15 @@
     var msg = document.getElementById('lm-msg'); if(msg){ msg.textContent = ''; msg.className = 'auth-msg'; }
     var em = document.getElementById('lm-email'); if(em) em.focus();
   }
+  var formRevision = 0;
   function closeLoginModal(){
+    formRevision++;
     var m = document.getElementById('login-modal');
     if(m) m.classList.add('hidden');
+    for(var id of ['lm-email','lm-pass','lm-msg']){
+      var field = document.getElementById(id);
+      if(field){ if(id === 'lm-msg') field.textContent = ''; else field.value = ''; }
+    }
     if(typeof document.querySelector === 'function'){
       document.body.style.overflow = document.querySelector('.modal-mask:not(.hidden)') ? 'hidden' : '';
     } else {
@@ -290,11 +314,13 @@
     if(pass.length < 6){ lmMsg('密码至少需要 6 位', false); return; }
     var c = getClient();
     if(!c){ lmMsg('云服务未就绪，请检查网络后重试', false); return; }
+    var submitGeneration = formRevision;
     var btn = document.getElementById('lm-submit');
     if(btn){ btn.disabled = true; btn.textContent = '请稍候…'; }
     try{
       if(authMode === 'login'){
         var r = await c.auth.signInWithPassword({ email: email, password: pass });
+        if(submitGeneration !== formRevision) return;
         if(r.error){
           lmMsg(r.error.message === 'Invalid login credentials' ? '邮箱或密码错误' : (r.error.message || '登录失败，请重试'), false);
         } else {
@@ -303,6 +329,7 @@
         }
       } else {
         var r2 = await c.auth.signUp({ email: email, password: pass });
+        if(submitGeneration !== formRevision) return;
         if(r2.error){
           lmMsg(r2.error.message || '注册失败，请重试', false);
         } else if(r2.data && r2.data.session){
@@ -314,10 +341,11 @@
         }
       }
     }catch(e){
-      console.error('[cloud] auth error', e);
-      lmMsg(netHint(e), false);
+      if(submitGeneration === formRevision) lmMsg(netHint(e), false);
+    }finally{
+      if(submitGeneration === formRevision && passEl && passEl.value === pass) passEl.value = '';
+      if(btn){ btn.disabled = false; btn.textContent = authMode === 'login' ? '登 录' : '注 册'; }
     }
-    if(btn){ btn.disabled = false; btn.textContent = authMode === 'login' ? '登 录' : '注 册'; }
   }
   async function doForgot(){
     var emailEl = document.getElementById('lm-email');
@@ -326,15 +354,23 @@
     var c = getClient();
     if(!c) return;
     try{
+      var requestGeneration = formRevision;
       var r = await c.auth.resetPasswordForEmail(email);
+      if(requestGeneration !== formRevision) return;
       lmMsg(r && r.error ? (r.error.message || '发送失败') : '重置邮件已发送，请查收邮箱操作', !(r && r.error));
-    }catch(e){ lmMsg(netHint(e), false); }
+    }catch(e){ if(requestGeneration === formRevision) lmMsg(netHint(e), false); }
   }
   async function doLogout(){
     var c = getClient();
     if(!c) return;
-    try{ await c.auth.signOut(); }catch(e){ console.error('[cloud] signOut', e); }
-    /* SIGNED_OUT 事件里会更新 UI */
+    var serial = authSerial;
+    try{
+      var result = await c.auth.signOut();
+      if(result && result.error) throw result.error;
+      if(serial === authSerial && sessionUser) onAuth('SIGNED_OUT', null);
+    }catch(e){
+      if(serial === authSerial) toast('退出登录未成功。请重试，暂时不要将设备交给他人');
+    }
   }
 
   /* ---------- 按账号隔离的版本合并与条件同步 ---------- */
@@ -366,7 +402,13 @@
   }
   saveState = function(){
     var saved = origSaveState();
-    if(saved === false) return false;
+    if(saved === false){
+      if(sessionUser) retrySync(syncToken());
+      saveRevision++;
+      dirty = true;
+      dirtyInitialProbe = false;
+      return false;
+    }
     saveRevision++;
     dirty = true;
     dirtyInitialProbe = false;
@@ -402,6 +444,11 @@
     if(!active(token)) return;
     dirty = true;
     console.error('[cloud] sync failed', error && (error.code || error.name) || 'sync_error');
+    if(error && error.message === 'progress_batch_too_large'){
+      toast('本次进度超过云端单次保存上限，仍保留在本机。请导出进度备份');
+      retryCount = MAX_RETRIES;
+      return;
+    }
     var now = Date.now();
     if(now - lastPushErrAt > 15000){
       lastPushErrAt = now;
@@ -419,8 +466,9 @@
   function canIncrementalClient(c){
     if(!c || typeof c.from !== 'function' || typeof c.rpc !== 'function') return false;
     try{
-      var q = c.from(OPS_TABLE);
-      return !!(q && typeof q.select === 'function' && typeof q.eq === 'function' && typeof q.gt === 'function' && typeof q.order === 'function' && typeof q.limit === 'function');
+      // supabase-js exposes filters on the unexecuted select builder.
+      var q = c.from(OPS_TABLE).select('seq,op_id,kind,payload');
+      return !!(q && typeof q.eq === 'function' && typeof q.gt === 'function' && typeof q.order === 'function' && typeof q.limit === 'function');
     }catch(e){ return false; }
   }
   function validateOpPayload(kind, payload){
@@ -470,8 +518,17 @@
     if(!fallbackOutbox) fallbackOutbox = getFallbackOutbox();
     return fallbackOutbox;
   }
+  async function confirmLocalProgress(token){
+    var api = getOutboxApi();
+    if(api.flush) await api.flush('ielts-syn-trainer-v1:user:' + token.userId);
+  }
   async function runLegacyCasSync(token){
     var c = getClient();
+    var outbox = getOutboxApi();
+    var nsKey = 'ielts-syn-trainer-v1:user:' + token.userId;
+    var cursor = await outbox.getCursor(nsKey);
+    if(!active(token)) return;
+    if(hasUsedOps || (cursor && (cursor.seq || cursor.bootstrapped))) throw new Error('incremental_sync_unavailable');
     // A limited CAS loop prevents two devices from overwriting an unseen revision.
     // No unconditional upsert fallback: permission/schema errors must retain local data.
     for(var conflict = 0; conflict < 4; conflict++){
@@ -485,13 +542,22 @@
       // A malformed remote record is an error, never an empty account to overwrite.
       if(row) ProgressState.validate(remote);
       if(row && !row.updated_at) throw new Error('missing_cloud_revision');
+      // Include even edits queued by another tab. Never acknowledge a later list.
+      var covered = await outbox.list(nsKey);
+      if(!active(token)) return;
       var merged = remote ? mergeState(remote, state) : ProgressState.migrate(state);
+      for(var i = 0; i < covered.length; i++){
+        var item = covered[i];
+        ProgressState.mergeMetaInto(merged._progress, validateOpPayload(item.kind, item.payload));
+      }
+      if(covered.length) merged = ProgressState.materialize(merged._progress);
       if(!acceptProgressState(merged, { fromCloud: true })) throw new Error('local_persistence_failed');
+      await confirmLocalProgress(token);
       if(!active(token)) return;
       refreshProgressUI();
       var revision = saveRevision;
       var snapshot = ProgressState.clone ? ProgressState.clone(state) : JSON.parse(JSON.stringify(state));
-      var needsWrite = dirty || !row;
+      var needsWrite = dirty || !row || covered.length > 0;
       if(!needsWrite){
         var migratedRemote = ProgressState.migrate(remote);
         needsWrite = !(ProgressState.sameVal ? ProgressState.sameVal(migratedRemote, snapshot) : (JSON.stringify(migratedRemote) === JSON.stringify(snapshot)));
@@ -522,6 +588,17 @@
       }
       var changed = write && write.data;
       if(!changed || (Array.isArray(changed) && !changed.length)) continue;
+      if(covered.length){
+        if(!Array.isArray(changed) || changed.length !== 1 || !changed[0] ||
+           Date.parse(changed[0].updated_at) !== Date.parse(stamp)) throw new Error('invalid_snapshot_ack');
+        await confirmLocalProgress(token);
+        if(!active(token)) return;
+        await outbox.ack(nsKey, covered.map(function(o){ return o.opId; }));
+        if(!active(token)) return;
+        var remaining = await outbox.list(nsKey);
+        if(!active(token)) return;
+        if(remaining.length){ dirty = true; continue; }
+      }
       if(revision !== saveRevision){ dirty = true; continue; }
       dirty = false;
       retryCount = 0;
@@ -529,6 +606,50 @@
       return;
     }
     throw new Error('cloud_revision_conflict');
+  }
+  // PostgreSQL counts jsonb::text, including whitespace. Counting punctuation
+  // inside strings as well gives a conservative bound for our integer records.
+  function wireBytes(value){
+    var text = JSON.stringify(value), n = estimateUtf8Bytes(text);
+    for(var i=0;i<text.length;i++) if(text[i] === ':' || text[i] === ',') n++;
+    return n;
+  }
+  var OP_LIMIT = 4 * 1024 * 1024;
+  function splitOperation(op){
+    // Stable key order and versioned IDs make retries independent of object order.
+    // Never split a counter between requests. Each part is valid v1 metadata.
+    var parts = [], current, bytes;
+    function start(){
+      current = {version:1,cells:{},counters:{}};
+      bytes = 64;
+      parts.push(current);
+    }
+    start();
+    for(var kind of ['cells','counters']){
+      var entries = op.payload[kind];
+      for(var key of Object.keys(entries).sort()){
+        var size = wireBytes(key) + wireBytes(entries[key]) + 4;
+        if(size + 64 > OP_LIMIT) return null;
+        if(bytes + size > OP_LIMIT) start();
+        current[kind][key] = entries[key];
+        bytes += size;
+      }
+    }
+    return parts.map(function(payload,i){
+      return {op_id:i === parts.length-1 ? op.opId : op.opId + ':batch:' + i,
+        kind:i === parts.length-1 ? op.kind : 'delta',payload:payload};
+    });
+  }
+  // Pin the request to the verified session. A later SDK account switch must
+  // not supply another user's Authorization header to this in-flight upload.
+  async function pushBatch(c,token,ops){
+    var result = await c.auth.getSession();
+    if(!active(token)) return;
+    var session = result && !result.error && result.data && result.data.session;
+    if(!session || !session.user || session.user.id !== token.userId || !session.access_token)
+      throw new Error('sync_session_changed');
+    var request = c.rpc(OPS_RPC,{p_ops:ops});
+    return request.setHeader('Authorization','Bearer ' + session.access_token);
   }
   async function runIncrementalSync(token){
     var c = getClient();
@@ -570,7 +691,7 @@
         hasUsedOps = true;
         for(var i = 0; i < batch.length; i++){
           var row = batch[i];
-          if(!row || !Number.isSafeInteger(row.seq) || row.seq <= scanCursor || typeof row.op_id !== 'string' || !row.op_id){
+          if(!row || !Number.isSafeInteger(row.seq) || row.seq !== scanCursor + 1 || typeof row.op_id !== 'string' || !row.op_id){
             throw new Error('invalid_op_row');
           }
           if(row.kind !== 'delta' && row.kind !== 'replace' && row.kind !== 'bootstrap'){
@@ -608,21 +729,17 @@
       }
       for(var j = 0; j < pulledOps.length; j++){
         var op = pulledOps[j];
-        if(op.kind === 'delta'){
-          if(!working._progress) working = ProgressState.migrate(working);
-          ProgressState.mergeMetaInto(working._progress, op.payload);
-          working = ProgressState.materialize(working._progress);
-          ProgressState.mergeMetaInto(remoteOnly._progress, op.payload);
-          remoteOnly = ProgressState.materialize(remoteOnly._progress);
-        } else {
-          var mat = ProgressState.materialize(op.payload);
-          working = ProgressState.merge(working, mat);
-          remoteOnly = ProgressState.merge(remoteOnly, mat);
-        }
+        ProgressState.mergeMetaInto(working._progress, op.payload);
+        if(!bootstrapped) ProgressState.mergeMetaInto(remoteOnly._progress, op.payload);
+      }
+      if(pulledOps.length){
+        working = ProgressState.materialize(working._progress);
+        if(!bootstrapped) remoteOnly = ProgressState.materialize(remoteOnly._progress);
       }
 
       if(pulledOps.length > 0 || legacyMigrated){
         if(!acceptProgressState(working, { fromCloud: true })) throw new Error('local_persistence_failed');
+        await confirmLocalProgress(token);
         if(!active(token)) return;
         refreshProgressUI();
       }
@@ -637,33 +754,36 @@
         var hasBootstrapPending = false;
         for(var k = 0; k < curPending.length; k++){
           var pOp = curPending[k];
-          if(pOp && (pOp.kind === 'replace' || pOp.kind === 'bootstrap')){
-            hasBootstrapPending = true;
-            expectedFromCloudAndOutbox = ProgressState.merge(expectedFromCloudAndOutbox, ProgressState.materialize(pOp.payload));
-          } else if(pOp && pOp.kind === 'delta' && pOp.payload){
-            ProgressState.mergeMetaInto(expectedFromCloudAndOutbox._progress, pOp.payload);
-            expectedFromCloudAndOutbox = ProgressState.materialize(expectedFromCloudAndOutbox._progress);
-          }
+          if(pOp.kind === 'bootstrap') hasBootstrapPending = true;
+          ProgressState.mergeMetaInto(expectedFromCloudAndOutbox._progress, validateOpPayload(pOp.kind, pOp.payload));
         }
+        // A v6 backlog may contain many deltas already represented in the snapshot.
+        if(curPending.length) expectedFromCloudAndOutbox = ProgressState.materialize(expectedFromCloudAndOutbox._progress);
         var hasUnsyncedPreUpgrade = !(ProgressState.sameVal
           ? ProgressState.sameVal(expectedFromCloudAndOutbox, working)
           : JSON.stringify(expectedFromCloudAndOutbox) === JSON.stringify(working));
         var needLegacySeed = (pulledOps.length === 0 && legacyMigrated && !hasBootstrapPending &&
           !(ProgressState.sameVal ? ProgressState.sameVal(working, defaultsMigrated) : false));
         if((hasUnsyncedPreUpgrade || needLegacySeed) && working._progress){
-          await outbox.enqueue(nsKey, 'bootstrap', ProgressState.clone ? ProgressState.clone(working._progress) : working._progress);
+          var seed = await outbox.enqueue(nsKey, 'bootstrap', ProgressState.clone ? ProgressState.clone(working._progress) : working._progress);
           if(!active(token)) return;
+          if(!seed || !seed.opId) throw new Error('bootstrap_not_saved');
         }
         bootstrapped = true;
       }
+      await confirmLocalProgress(token);
+      if(!active(token)) return;
       await outbox.setCursor(nsKey, scanCursor, bootstrapped);
       if(!active(token)) return;
 
+      var revision = saveRevision;
+      await confirmLocalProgress(token);
+      if(!active(token)) return;
       var pending = await outbox.list(nsKey);
       if(!active(token)) return;
-      var revision = saveRevision;
       if(!pending.length){
         if(revision !== saveRevision){ dirty = true; continue; }
+        setSizeWarning(false);
         dirty = false;
         retryCount = 0;
         localStorage.setItem(syncStampKey(), new Date().toISOString());
@@ -674,22 +794,33 @@
       var pushRounds = 0;
       while(pending.length && pushRounds < 32){
         pushRounds++;
-        var chunk = [];
+        var chunk = [], parent = null;
         var chunkBytes = 0;
         for(var pi = 0; pi < pending.length && chunk.length < OPS_BATCH_PUSH; pi++){
           var pItem = pending[pi];
-          var itemBytes = 0;
-          try{ itemBytes = estimateUtf8Bytes(JSON.stringify({ op_id: pItem.opId, kind: pItem.kind, payload: pItem.payload })); }
-          catch(e){ itemBytes = 0; }
+          var itemBytes = wireBytes(pItem.payload);
+          if(itemBytes > OP_LIMIT){
+            if(chunk.length) break;
+            // All rows commit in ONE server transaction. No staged reads or
+            // partial uploads. The final row carries the original operation ID.
+            var parts = itemBytes > 2*OP_LIMIT ? null : splitOperation(pItem);
+            if(!parts || parts.length > OPS_BATCH_PUSH ||
+               parts.reduce(function(n,p){return n+wireBytes(p.payload);},0) > 2*OP_LIMIT){
+              setSizeWarning(true);
+              continue;
+            }
+            parent = pItem;
+            chunk = parts.map(function(p){return {opId:p.op_id,kind:p.kind,payload:p.payload};});
+            break;
+          }
           if(chunk.length > 0 && chunkBytes + itemBytes > OPS_BATCH_PUSH_MAX_BYTES) break;
           chunk.push(pItem);
           chunkBytes += itemBytes;
         }
-        var rpcRes = await c.rpc(OPS_RPC, {
-          p_ops: chunk.map(function(o){
-            return { op_id: o.opId, kind: o.kind, payload: o.payload };
-          })
-        });
+        if(!chunk.length) throw new Error('progress_batch_too_large');
+        var rpcRes = await pushBatch(c,token,chunk.map(function(o){
+          return { op_id:o.opId, kind:o.kind, payload:o.payload };
+        }));
         if(!active(token)) return;
         if(rpcRes && rpcRes.error){
           if(!hasUsedOps && incrementalMode === 'auto' && isIncrementalUnavailableError(rpcRes.error)){
@@ -704,19 +835,22 @@
         hasUsedOps = true;
         var ackedSet = new Set(rdata.acked);
         var allChunkAcked = chunk.every(function(o){ return ackedSet.has(o.opId); });
-        if(rdata.acked.length > 0){
-          await outbox.ack(nsKey, rdata.acked);
-          if(!active(token)) return;
-        }
-        if(!allChunkAcked){
+        if(!allChunkAcked || rdata.acked.length !== chunk.length){
           throw new Error('incomplete_rpc_ack');
         }
+        if(!Number.isSafeInteger(rdata.head_seq) || rdata.head_seq < Math.max(scanCursor,chunk.length))
+          throw new Error('invalid_rpc_head');
+        await confirmLocalProgress(token);
+        if(!active(token)) return;
+        await outbox.ack(nsKey, parent ? [parent.opId] : rdata.acked);
+        if(!active(token)) return;
         if(rdata.min_new_seq == null){
-          if(Number.isSafeInteger(rdata.head_seq) && rdata.head_seq > scanCursor){
+          if(rdata.head_seq > scanCursor){
             needsPullBeforeFinish = true;
             break;
           }
-        } else if(Number.isSafeInteger(rdata.min_new_seq) && Number.isSafeInteger(rdata.max_new_seq) && rdata.min_new_seq === scanCursor + 1){
+        } else if(Number.isSafeInteger(rdata.min_new_seq) && Number.isSafeInteger(rdata.max_new_seq) && rdata.min_new_seq === scanCursor + 1 &&
+                  rdata.max_new_seq === scanCursor + chunk.length && rdata.head_seq === rdata.max_new_seq){
           scanCursor = rdata.max_new_seq;
           await outbox.setCursor(nsKey, scanCursor, bootstrapped);
           if(!active(token)) return;
@@ -732,12 +866,15 @@
         dirty = true;
         continue;
       }
+      await confirmLocalProgress(token);
+      if(!active(token)) return;
       var finalPending = await outbox.list(nsKey);
       if(!active(token)) return;
       if(finalPending.length > 0 || revision !== saveRevision){
         dirty = true;
         continue;
       }
+      setSizeWarning(false);
       dirty = false;
       retryCount = 0;
       localStorage.setItem(syncStampKey(), new Date().toISOString());
@@ -756,6 +893,11 @@
       if(!active(token)) return;
     }
     var c = getClient();
+    await confirmLocalProgress(token);
+    if(!active(token)) return;
+    var api = getOutboxApi();
+    if(api.recover) await api.recover(nsKey);
+    if(!active(token)) return;
     if(incrementalMode === 'legacy' || !canIncrementalClient(c)){
       incrementalMode = 'legacy';
       return await runLegacyCasSync(token);
@@ -789,29 +931,77 @@
   }
   function pushNow(){ return synchronize(); }
   function loadFromCloud(){ return synchronize(); }
+  var retrySwitch = null;
+  function suppressShortcuts(event){ event.stopImmediatePropagation(); }
+  function blockProgress(nextId){
+    // Never sign out a newly authenticated account because the old one is dirty.
+    // A later auth event invalidates both the storage and session callbacks.
+    var serial = authSerial;
+    function resume(){
+      if(!retrySwitch || serial !== authSerial) return;
+      if(!nextId){ onAuth('SIGNED_OUT', null); return; }
+      var cl = getClient();
+      if(!cl || !cl.auth) return;
+      Promise.resolve().then(function(){ return cl.auth.getSession(); }).then(function(res){
+        if(serial !== authSerial || !retrySwitch || !res || res.error || !res.data) return;
+        var current = res.data.session;
+        if(current && current.user && current.user.id === nextId) onAuth('SIGNED_IN', current);
+        else {
+          // A stale SDK session must never reopen the previous account.
+          onAuth('SIGNED_OUT', null);
+          if(current && !retrySwitch) toast('账号状态已变化，当前仅显示访客进度。请重新登录');
+        }
+      }).catch(function(){ /* Keep the page locked until identity is confirmed. */ });
+    }
+    var commit = window.__ieltsPendingCommit && window.__ieltsPendingCommit();
+    if(commit) commit.then(function(saved){ if(saved) resume(); });
+    window.__progressLocked = true;
+    if(retrySwitch){ retrySwitch.onclick = resume; return; }
+    window.addEventListener('keydown', suppressShortcuts, true);
+    document.body.inert = true;
+    document.body.style.setProperty('display', 'none', 'important');
+    retrySwitch = document.createElement('button');
+    retrySwitch.type = 'button';
+    retrySwitch.textContent = '进度已锁定，可能仍在保存。请勿关闭或刷新页面。点击重试本机存储。';
+    retrySwitch.onclick = resume;
+    document.documentElement.appendChild(retrySwitch);
+    retrySwitch.focus();
+  }
+  function unblockProgress(){
+    if(!retrySwitch) return;
+    retrySwitch.remove();
+    retrySwitch = null;
+    document.body.style.removeProperty('display');
+    window.removeEventListener('keydown', suppressShortcuts, true);
+    document.body.inert = false;
+    window.__progressLocked = false;
+  }
   function onAuth(event, session){
     authSerial++;
     var nextUser = session ? session.user : null;
     var previousId = sessionUser && sessionUser.id;
     var nextId = nextUser && nextUser.id;
-    if(previousId !== nextId){
+    if(previousId !== nextId || retrySwitch){
       // Persistence keys, queued callbacks and UI learning sessions share this boundary.
       generation++;
       clearTimeout(pushTimer); pushTimer = null;
       clearTimeout(retryTimer); retryTimer = null;
       syncFlight = null; loadingCloud = false; retryCount = 0;
-      if(typeof cancelLearningSession === 'function') cancelLearningSession();
-      if(!switchProgressNamespace(nextId || null)){
-        if(!previousId){
-          sessionUser = null;
-          dirty = false;
-          window.__CURRENT_USER_EMAIL__ = '';
-          var cl = getClient();
-          if(cl && cl.auth && typeof cl.auth.signOut === 'function'){
-            try{ Promise.resolve(cl.auth.signOut()).catch(function(){}); }catch(e){}
-          }
-        }
-        toast('无法切换当前账号的本机数据，请先导出备份或重试存储保存。');
+      sessionUser = null;
+      dirty = dirtyInitialProbe = false;
+      window.__CURRENT_USER_EMAIL__ = '';
+      try{ localStorage.removeItem('ielts-cloud-active-session'); }catch(e){}
+      var email = document.getElementById('user-email');
+      if(email) email.textContent = email.title = '';
+      if(document.getElementById('login-modal')) closeLoginModal();
+      var switched = false;
+      try{
+        if(typeof resetProgressUI === 'function') resetProgressUI();
+        if(typeof cancelLearningSession === 'function') cancelLearningSession();
+        switched = switchProgressNamespace(nextId || null);
+      }catch(e){ switched = false; }
+      if(!switched){
+        blockProgress(nextId);
         renderAuthUI(); renderCloudCard();
         return;
       }
@@ -854,6 +1044,8 @@
     }
     refreshProgressUI();
     renderAuthUI(); renderCloudCard();
+    unblockProgress();
+    if(typeof scheduleReminder === 'function') scheduleReminder();
   }
   function initAuth(){
     if(authInited) return;

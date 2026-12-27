@@ -364,11 +364,29 @@
     bumpClocks(m);
     if(next._progress)bumpClocks(next._progress);
     const stamp=[ms,seq,writer];const replace=!!(options&&options.replace);
-    for(const k of new Set(Object.keys(a).concat(Object.keys(b),replace?Object.keys(m.cells):[],replace?Object.keys(m.counters):[]))){
+    const imported=replace&&next._progress;
+    const keys=new Set([...Object.keys(a),...Object.keys(b)]);
+    // Include tombstones from a backup even when this device is empty.
+    if(replace)for(const meta of [m,imported])if(meta){
+      for(const group of [meta.cells,meta.counters])for(const k of Object.keys(group))keys.add(k);
+    }
+    // A total and its breakdown share one replacement decision. Keep the
+    // previous epoch only if all fields (including writer history) match.
+    const resetRows={stats:new Set(),dayStats:new Set()};
+    if(replace)for(const k of keys){
+      const [group,id]=JSON.parse(k);
+      if(own(resetRows,group) && (a[k]!==b[k] ||
+          (imported&&!sameVal(m.counters[k],imported.counters[k]))))resetRows[group].add(id);
+    }
+    for(const k of keys){
       const has=own(b,k),was=own(a,k);if(!replace&&has===was&&sameVal(a[k],b[k]))continue;
       const p=JSON.parse(k);
       if(isCounter(p)){
         let r=m.counters[k];const diff=has?(b[k]-(was?a[k]:0)):0;
+        // Replacing other fields must not invalidate concurrent increments
+        // on a counter whose value and history are unchanged.
+        if(replace&&has&&was&&diff===0&&(!imported||sameVal(r,imported.counters[k]))&&
+           !resetRows[p[0]]?.has(p[1]))continue;
         if(replace||!has||diff<0){m.counters[k]={base:{value:has?b[k]:0,clock:stamp.slice(),deleted:!has},writers:{}};}
         else if(diff>0||!was){if(!r||r.base.deleted)r={base:{value:0,clock:r?r.base.clock.slice():ZERO.slice(),deleted:false},writers:{}};if(diff>0)r.writers[writer]=(own(r.writers,writer)?r.writers[writer]:0)+diff;m.counters[k]=r;}
       }else m.cells[k]={value:has?clone(b[k]):null,clock:stamp.slice(),deleted:!has};

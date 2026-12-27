@@ -63,6 +63,44 @@ const tick=()=>new Promise(r=>setImmediate(r));
 const checks=[];
 async function check(name,fn){await fn();checks.push(name);}
 async function main(){
+  await check('failed switch revokes identity and sync until guest storage opens',async()=>{
+    const s=server(),h=harness(s),d=h.ctx.document,w=h.ctx.window;
+    let retry,marker;
+    w.removeEventListener=name=>h.listeners.delete(name);
+    d.body={style:{setProperty(){},removeProperty(){}}};
+    d.createElement=()=>({focus(){},remove(){retry=null;}});
+    d.documentElement={appendChild(el){retry=el;}};
+    h.ctx.localStorage.setItem=(k,v)=>{if(k==='ielts-cloud-active-session')marker=v;};
+    h.ctx.localStorage.removeItem=k=>{if(k==='ielts-cloud-active-session')marker=null;};
+    h.auth('A');assert.equal(marker,'1');
+    const open=h.ctx.switchProgressNamespace;
+    h.ctx.switchProgressNamespace=()=>false;
+    h.auth(null);
+    assert.equal(h.a.get().user,null);assert.equal(w.__CURRENT_USER_EMAIL__,'');assert.equal(marker,null);
+    assert(d.body.inert && w.__progressLocked);
+    assert.equal(await h.sync(),false);assert.equal(s.requests.length,0);
+    h.ctx.switchProgressNamespace=()=>{throw Error('storage unavailable');};
+    retry.onclick();assert(w.__progressLocked);
+    h.ctx.switchProgressNamespace=open;
+    retry.onclick();assert(!d.body.inert && !w.__progressLocked && !retry);
+    const late=deferred();
+    h.api.auth.getSession=()=>late.promise;
+    h.auth('A');
+    h.ctx.switchProgressNamespace=()=>false;
+    h.auth('B');retry.onclick();await tick();
+    h.ctx.switchProgressNamespace=open;
+    h.auth('C');
+    late.resolve({data:{session:{user:{id:'B'}}}});await tick();
+    assert.equal(h.a.get().user.id,'C');
+    assert(!w.__progressLocked && !retry);
+    h.ctx.switchProgressNamespace=()=>false;
+    h.auth('D');
+    h.ctx.switchProgressNamespace=open;
+    h.api.auth.getSession=async()=>({data:{session:{user:{id:'C'}}}});
+    retry.onclick();await tick();
+    assert.equal(h.a.get().user,null);
+    assert(!w.__progressLocked && !retry);
+  });
   await check('ordinary account switch isolates guest/A/B and preserves guest recovery',async()=>{
     const guest={...P.defaults(),wordbook:['guest-only']},a={...P.defaults(),wordbook:['A-only']};
     const s=server({A:a,B:P.defaults()}),h=harness(s,{guest});
