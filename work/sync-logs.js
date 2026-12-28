@@ -1,46 +1,32 @@
 'use strict';
-/* 日志同步检查：确认四处（AGENTS.md 当前状态 / DEPLOY.md 当前版本 / UPDATES / FEATURE_LOG）都同步到最新版本
-   用法：node work/sync-logs.js
-   只读，不改任何东西。漏哪处输出哪处。 */
+// node work/sync-logs.js 仅检查仓库内的页面、更新记录和构建产物。
 const fs = require('fs');
 const path = require('path');
-const ROOT = path.join(__dirname, '..');
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const features = read('work/features.js');
+const version = features.match(/版本 (v\d+\.\d+(?:\.\d+)?)<br>/)?.[1];
+if (!version) throw new Error('无法读取设置页「关于」的版本号');
 
-const features = fs.readFileSync(path.join(__dirname, 'features.js'), 'utf8');
-
-/* 1. 权威版本号：从页面「关于」文本提取（"版本 vX.Y"） */
-const verMatch = features.match(/版本 v(\d+)\.(\d+)/);
-const ver = verMatch ? 'v' + verMatch[1] + '.' + verMatch[2] : null;
-if (!ver){ console.log('FAIL| 无法从 features.js 提取版本号'); process.exit(1); }
-console.log('当前版本:', ver, '\n');
-
-/* 2. 检查四处是否同步 */
-const results = [];
-
-// AGENTS.md「当前线上状态」行
-const agents = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
-const agentsLine = (agents.match(/当前线上状态[^\n]*/) || [''])[0];
-results.push(['AGENTS.md 当前线上状态', agentsLine.includes(ver), agentsLine.slice(0, 60)]);
-
-// DEPLOY.md「当前版本」行
-const deploy = fs.readFileSync(path.join(ROOT, 'DEPLOY.md'), 'utf8');
-const deployLine = (deploy.match(/当前版本[^\n]*/) || [''])[0];
-results.push(['DEPLOY.md 当前版本', deployLine.includes(ver), deployLine.slice(0, 60)]);
-
-// features.js UPDATES 顶部第一条
-const upMatch = features.match(/var UPDATES = \[\s*\{[^}]*v:'(v\d+\.\d+)'/);
-results.push(['features.js UPDATES 顶部', upMatch && upMatch[1] === ver, upMatch ? '顶部=' + upMatch[1] : '未匹配']);
-
-// features.js FEATURE_LOG 顶部第一条
-const flMatch = features.match(/var FEATURE_LOG = \[\s*\{v:'(v\d+\.\d+)'/);
-results.push(['features.js FEATURE_LOG 顶部', flMatch && flMatch[1] === ver, flMatch ? '顶部=' + flMatch[1] : '未匹配']);
-
-/* 输出 */
-let fail = 0;
-console.log('==== 日志同步检查 ====');
-for (const [name, ok, detail] of results){
-  console.log((ok ? 'OK  ' : 'FAIL') + '| ' + name + (detail ? ' — ' + detail : ''));
-  if (!ok) fail++;
+function check(label, actual) {
+  if (actual !== version) {
+    console.error('FAIL| ' + label + ' 应为 ' + version + '，实际为 ' + (actual || '未找到'));
+    process.exitCode = 1;
+  }
 }
-console.log('==== FAILS: ' + fail + ' ====');
-process.exit(fail ? 1 : 0);
+
+function checkPage(html, file) {
+  check(file + ' 侧栏', html.match(/class="rail-ver">([^<]+)</)?.[1]);
+  if (!html.includes('id="home-updates"')) throw new Error(file + ' 缺少首页更新栏');
+}
+
+checkPage(read('work/template.html'), 'work/template.html');
+check('首页最近更新', features.match(/var UPDATES = \[\s*\{[^}]*?v:'([^']+)'/)?.[1]);
+check('功能说明更新记录', features.match(/var FEATURE_LOG = \[\s*\{[^}]*?v:'([^']+)'/)?.[1]);
+check('README.md', read('README.md').match(/当前页面版本为 \*\*([^*]+)\*\*/)?.[1]);
+check('CHANGELOG.md', read('CHANGELOG.md').match(/^## (v[\d.]+)\s/m)?.[1]);
+for (const file of ['outputs/index.html', 'index.html']) {
+  const html = read(file);
+  checkPage(html, file);
+  check(file + ' 关于', html.match(/版本 (v[\d.]+)<br>/)?.[1]);
+}
+if (!process.exitCode) console.log('OK  | 页面与更新记录版本一致 ' + version);

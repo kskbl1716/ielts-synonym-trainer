@@ -251,6 +251,8 @@ function runPlaywrightSuites() {
   catch(e) { T('增量CRDT与分区 roundtrip',false,e.message); }
   try { execSync('node work/qa-audit-fixes.js', {cwd:ROOT,stdio:'inherit'}); T('对抗式审查回归测试',true); }
   catch(e) { T('对抗式审查回归测试',false,e.message); }
+  try { execSync('node work/sync-logs.js', {cwd:ROOT,stdio:'inherit'}); T('页面版本与更新记录',true); }
+  catch(e) { T('页面版本与更新记录',false,e.message); }
   checkReleaseArtifacts();
   checkBuildIdempotent();
   if (NODE_ONLY) {

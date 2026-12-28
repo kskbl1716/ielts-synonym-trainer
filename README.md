@@ -21,7 +21,7 @@ IELTS Synonym Trainer is a browser-based, offline-capable study tool for vocabul
 
 ## 已实现的功能
 
-当前页面版本为 **v13.4**。2026-12-27 核对了构建清单和词库分片。2026-12-28 更新了云端历史压缩和回执校验，页面版本不变。详见 [更新记录](CHANGELOG.md)。
+当前页面版本为 **v13.5**。云端自动压缩学习历史，换设备时可分段恢复已同步的进度。登录后支持离线进度续传，同一条答题记录重试上传不会重复计数。详见 [更新记录](CHANGELOG.md)。
 
 | 功能 | 说明 |
 | --- | --- |

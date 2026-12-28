@@ -242,14 +242,12 @@ html[data-theme="dark"] .q-hint{background:var(--card);border-color:var(--line)}
 .announce-bar{background:linear-gradient(120deg,var(--amber-l),var(--primary-l));border-bottom:1px solid var(--line);color:var(--ink);text-align:center;font-size:12.5px;padding:7px 14px;line-height:1.5}
 .announce-bar a{color:var(--primary);font-weight:700;text-decoration:underline}
 html[data-theme="dark"] .announce-bar{background:var(--card-2);border-color:var(--line)}
-/* ===== 首页顶部更新内容（横条） ===== */
-.updates-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(120deg,var(--primary-l),#f3efe0);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 16px;line-height:1.4}
-.upd-label{font-weight:700;color:var(--primary);font-size:13px;white-space:nowrap}
-.upd-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;max-width:100%}
-.upd-v{font-weight:700;color:var(--primary);background:var(--primary-l);border-radius:6px;padding:0 6px;font-size:11px;white-space:nowrap}
-.upd-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
-html[data-theme="dark"] .updates-bar{background:var(--card);border-color:var(--line)}
-html[data-theme="dark"] .upd-item{background:var(--card-2);border-color:var(--line)}
+/* ===== 每日一词下方的最近更新 ===== */
+.updates-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:18px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:13px;line-height:1.65}
+.updates-bar:empty{display:none}
+.upd-label{font-weight:700}
+.upd-v{font-weight:700;color:var(--primary);background:var(--primary-l);border-radius:6px;padding:0 6px;font-size:12px}
+.upd-t{flex:1 1 26rem;min-width:0;overflow-wrap:anywhere}
 /* ===== v10.4: 难度分级徽章（基础/进阶/高级） ===== */
 .lv-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.7;border:1px solid transparent;white-space:nowrap;vertical-align:middle}
 .lv-badge.lv-1{color:#0a7d4f;background:#e5f6ec;border-color:#bfe8d2}

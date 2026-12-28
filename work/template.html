@@ -345,7 +345,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
   <button class="tab" data-view="stats" data-group="me" data-views="stats,settings"><span class="tab-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span> <span class="tab-tx">统计设置</span></button>
 </nav>
 <button class="rail-book hidden" id="rail-book" type="button" aria-label="查看当前词书详情"></button>
-<div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v13.4</span></div>
+<div class="rail-foot"><button class="rail-theme-btn" id="rail-theme-btn" type="button" title="切换深浅色主题">🌓 切换主题</button><span class="rail-ver">v13.5</span></div>
 </aside>
 <div class="app-content">
 <main>
@@ -408,6 +408,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
     </div>
     <div class="home-sec-title"><h2>📌 每日一词</h2><a href="#/learn" data-goto="learn">浏览全库 →</a></div>
     <div class="daily-card" id="home-daily-word"></div>
+    <div class="updates-bar" id="home-updates"></div>
     <div class="home-hint">💡 更新日志与完整功能说明请前往「统计设置 → 偏好设置 → 账号与备份」。</div>
   </section>
   <section id="view-books" class="view">
@@ -572,7 +573,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
       <h3>⚙️ 数据</h3>
       <div class="danger-zone">
         <button class="btn btn-red btn-sm" id="reset-all">重置全部数据</button>
-        <span style="font-size:12px;color:var(--muted);align-self:center">数据保存在本机浏览器；登录账号后会自动云端同步，清除浏览器数据也不怕丢。</span>
+        <span style="font-size:12px;color:var(--muted);align-self:center">进度保存在本机。登录后自动同步到云端，确认同步成功前请勿清除浏览器数据。</span>
       </div>
     </div>
   </section>
@@ -655,7 +656,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
             <input type="file" id="set-import-file" accept="application/json" hidden>
             <button class="btn btn-red btn-sm" id="set-reset">🗑️ 重置全部数据</button>
           </div>
-          <div class="set-hint">进度自动保存在本机；登录账号后同步到云端，清除浏览器数据也不怕，仍建议定期导出备份。</div>
+          <div class="set-hint">访客进度只保存在本机。换设备前，请导出备份或确认当前账号已同步成功。</div>
         </div>
       </div>
     </div>
@@ -665,7 +666,7 @@ footer{max-width:980px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
     </div>
     <div class="panel hidden" data-set-group="data">
       <details class="feature-guide" id="feature-guide">
-        <summary>📖 网站功能说明 <span class="fg-hint">（点击展开 · 所有功能都在这里）</span></summary>
+        <summary>📖 网站功能说明与更新记录 <span class="fg-hint">（点击展开）</span></summary>
         <div class="fg-body" id="feature-guide-body"></div>
       </details>
     </div>
